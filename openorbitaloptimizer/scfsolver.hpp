@@ -437,7 +437,7 @@ namespace OpenOrbitalOptimizer {
         settings_, "maximum_history_length",
         "DIIS and L-BFGS history depth", 10};
 
-    /// Steps with no DIIS energy improvement after which to use ODA. Previously maximum_history_length_/2
+    /// Steps with no DIIS energy improvement after which to use ODA.
     Setting<int> oda_restart_steps_{
         settings_, "oda_restart_steps",
         "steps of no DIIS progress before switching to ODA", 5};
@@ -1790,12 +1790,10 @@ namespace OpenOrbitalOptimizer {
       const size_t max_iter = 1000000;
       const Tbase df_tol = Tbase(1e-8);
 
-      // Function to evaluate function value
       std::function<Tbase(const Vector<Tbase> & x)> fx = [b, A](const Vector<Tbase> & x) {
         return Tbase(1)/Tbase(2)*(x.transpose()*A*x).value() + b.dot(x);
       };
 
-      // Function to determine optimal step
       std::function<Tbase(const Vector<Tbase> &, const Vector<Tbase> &)> optimal_step = [b, A](const Vector<Tbase> & current_direction, const Vector<Tbase> & x) {
         return -((current_direction.transpose()*A*x).value() + b.dot(current_direction))
                / (current_direction.transpose()*A*current_direction).value();
@@ -2464,20 +2462,19 @@ namespace OpenOrbitalOptimizer {
                                    best_evaluated, skeletons);
     }
 
-    /// Optimal damping algorithm step. For each particle type, builds
-    /// a list of skeleton density matrices corresponding to the
-    /// extreme integer fillings of every degenerate orbital group at
-    /// the current Fock matrix; then minimizes the energy on the
-    /// product of per-particle simplices spanned by (P_reference,
-    /// P_skel_1, ..., P_skel_n) using analytic-gradient cubic line
-    /// searches along axes and pairwise vertex-vertex diagonals.
-    /// Returns true if an entry strictly below the reference was
-    /// added to the orbital history.
-    /// One ODA step. ``force_full`` skips the cheap "collapsed
-    /// skeleton" pass and goes straight to the full polytope search;
-    /// used by ``run()`` for the one-shot check that ``converged()``
-    /// really is a stationary point of the full skeleton set and not
-    /// of the collapsed one.
+    /// One optimal-damping step. For each particle type, builds the
+    /// skeleton density matrices of the extreme integer fillings of
+    /// every degenerate orbital group at the current Fock matrix, then
+    /// minimises the energy over the product of per-particle simplices
+    /// spanned by (P_reference, P_skel_1, ..., P_skel_n) with
+    /// analytic-gradient cubic line searches along the axes and the
+    /// pairwise vertex-vertex diagonals. Returns true if an entry
+    /// strictly below the reference reached the orbital history.
+    ///
+    /// ``force_full`` skips the cheap "collapsed skeleton" pass and
+    /// goes straight to the full polytope search; ``run()`` uses it
+    /// for the one-shot check that ``converged()`` is a stationary
+    /// point of the full skeleton set and not of the collapsed one.
     ///
     /// ``exclude_reference`` replaces the current density at the
     /// polytope's lambda = 0 vertex with the plain Aufbau filling of
@@ -2487,6 +2484,7 @@ namespace OpenOrbitalOptimizer {
     /// combination of such fillings -- full below the Fermi level,
     /// zero above it, fractional only inside the degenerate cluster
     /// the Fermi level lands in. See ``aufbau_cleanup_step``.
+    ///
     /// ``best_evaluated`` receives the lowest-energy density this step
     /// built, whether or not it beat the reference and so whether or
     /// not the step reports success. Only filled under
@@ -2507,6 +2505,7 @@ namespace OpenOrbitalOptimizer {
     /// ``optimal_damping_degeneracy_threshold_``, after which the walk
     /// no longer recognises it and hands back a simplex of dimension
     /// zero with nothing left to optimise.
+    ///
     /// With ``enumerate_only`` the call stops once ``skeletons`` has
     /// been filled and reports failure without having built a single
     /// Fock matrix. Enumeration needs the orbital energies and nothing
@@ -5171,14 +5170,12 @@ namespace OpenOrbitalOptimizer {
     /// monotonically increasing index.
     ///
     /// The index is a per-solver member rather than a function-local
-    /// static. It was originally a static, which was harmless while
-    /// the index served only to order the history stack; but the DIIS
-    /// caches key on it, so it is now correctness-critical that it be
-    /// unique within a solver. A static is shared by every instance of
-    /// a given instantiation and ``index++`` is a non-atomic
-    /// read-modify-write, so two solvers driven from different threads
-    /// could lose an update and hand one solver a repeated index --
-    /// which would make a cache return another entry's commutator and
+    /// static. The DIIS caches key on it, so it is correctness-critical
+    /// that it be unique within a solver, and a static is shared by
+    /// every instance of a given instantiation while ``index++`` is a
+    /// non-atomic read-modify-write: two solvers driven from different
+    /// threads could lose an update and hand one solver a repeated
+    /// index, making a cache return another entry's commutator and
     /// silently corrupt the DIIS extrapolation.
     OrbitalHistoryEntry<Torb, Tbase> make_history_entry(const DensityMatrix<Torb, Tbase> & density_matrix, const FockBuilderReturn<Torb, Tbase> & fock) const {
       return std::make_tuple(density_matrix, fock, next_history_index_++);
@@ -5857,6 +5854,7 @@ namespace OpenOrbitalOptimizer {
     /// Aufbau-occupied state, which a variational fractional-occupation
     /// functional should not permit, so a rejection is reported rather
     /// than passed over in silence.
+    ///
     /// ``must_stay_converged`` says the caller arrived here converged,
     /// and so has a gradient criterion to lose: settling the
     /// occupations perturbs the orbitals, and the cleanup trades on
@@ -6609,52 +6607,37 @@ namespace OpenOrbitalOptimizer {
           // Both tests are needed, and neither is comfortable.
           //
           // The residual is first order in the occupation step, the
-          // energy second: near the stationary point a step changes
-          // the residual by H*dn but the energy only by H*dn^2/2. The
-          // energy signal therefore dies as the *square* of the
-          // residual and drops below the noise floor while the
-          // residual is still far above its own. With a curvature of
-          // 0.3 and an energy reproducible to about 1e-9, the energy
-          // comparison carries signal only while the residual exceeds
-          // 2e-5, yet it is asked to veto steps at 3e-6. Those
-          // verdicts are noise, and each one either wastes a
-          // relaxation or quarters the trust radius, which then takes
-          // two more sweeps to win back.
+          // energy second: a step changes the residual by H*dn but the
+          // energy only by H*dn^2/2, so the energy signal dies as the
+          // *square* of the residual and sinks below the noise floor
+          // while the residual is still far above its own. With a
+          // curvature of 0.3 and an energy reproducible to about 1e-9
+          // the energy carries signal only above a residual of 2e-5,
+          // yet it is asked to veto steps at 3e-6; each noise verdict
+          // wastes a relaxation or quarters the trust radius, which
+          // takes two more sweeps to win back.
           //
           // Dropping the energy test is nonetheless wrong. It lets a
           // spin-restricted iron atom converge two orders further, to
           // 1e-8 in 260 Fock builds rather than 1e-6 in 302, but costs
-          // the M = 5 case an order of magnitude, ending at 1e-5 where
-          // the energy test holds it below 1e-6. The residual cannot
-          // see which of several stationary points is the lower one;
-          // only the energy can. Admitting a margin does not split the
-          // difference either -- any margin wide enough to silence the
-          // noise verdicts is wide enough to admit the steps that
-          // wander, and reproduces the dropped-test numbers exactly.
+          // the M = 5 case an order, ending at 1e-5 where the energy
+          // test holds it below 1e-6: the residual cannot see which of
+          // several stationary points is the lower one, and only the
+          // energy can. Nor does a margin split the difference -- any
+          // margin wide enough to silence the noise verdicts admits
+          // the steps that wander, reproducing those numbers exactly.
           //
-          // What this wants is a criterion that knows which question
-          // it is answering: the energy while the step is large enough
-          // to be heard and the stationary point is still in doubt,
-          // the residual once the point is settled and only its
-          // precision is at stake.
-          // Accept a move that lowers the residual unless it costs
-          // real energy. Uphill within the convergence threshold is
-          // not a cost: the residual is first order in the occupation
-          // step where the energy is second, so near the solution the
-          // energy difference is smaller than the scale the solver
-          // acts on anywhere else, while the residual still carries
-          // thousands of times its own noise. Insisting on a strictly
-          // downhill energy threw away the best step in the run --
-          // the trace shows the residual offered 2.9e-6 -> 3.4e-8,
-          // eighty-five fold, refused over an energy rise of 1e-10.
-          // The budget is spent against where the refinement began,
-          // not against the previous step. A per-step allowance is a
-          // per-step licence to drift: each move stays inside it and
-          // the sum walks off, which cost 3e-7 to 7e-7 on the iron
-          // atoms -- above what the energy tolerance of their own
-          // regression tests permits. Measured cumulatively the
-          // budget bounds the total climb instead, and the steps
-          // worth having cost around 1e-10, four orders inside it.
+          // So accept a move that lowers the residual unless it costs
+          // real energy, counting uphill within the convergence
+          // threshold as free: insisting on strictly downhill threw
+          // away the best step in the run, a residual of 2.9e-6 ->
+          // 3.4e-8 refused over a rise of 1e-10. The budget is spent
+          // against where the refinement began, not the previous step.
+          // A per-step allowance is a per-step licence to drift -- each
+          // move stays inside it while the sum walks off, which cost
+          // 3e-7 to 7e-7 on the iron atoms, above what their own
+          // regression tests permit. Cumulatively it bounds the total
+          // climb, and the steps worth having cost around 1e-10.
           if(residual_after < residual_before
              && E_after <= entry_energy + minimum_useful_descent_()) {
             // Double on success, quarter on failure. Tying the radius
@@ -7533,7 +7516,6 @@ namespace OpenOrbitalOptimizer {
             break;
           }
         }
-        // Do cleanup
         cleanup();
       }
 
