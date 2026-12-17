@@ -1342,7 +1342,6 @@ namespace OpenOrbitalOptimizer {
         fock_guess[i+radial_basis.size()] = fock_guess[i];
       }
 
-      // Fock builder
       OpenOrbitalOptimizer::FockBuilder<double, double> fock_builder = [radial_basis, X, Ngrid, x_func_id, c_func_id, Hcore, verbosity](const OpenOrbitalOptimizer::DensityMatrix<double, double> & dm) {
         const auto & orbitals = dm.first;
         const auto & occupations = dm.second;
@@ -1510,7 +1509,6 @@ namespace OpenOrbitalOptimizer {
         block_descriptions[l+2*radial_basis.size()] = oss.str();
       }
 
-      // Fock builder
       OpenOrbitalOptimizer::FockBuilder<double, double> fock_builder = [radial_basis, protonic_basis, X, Xp, Ngrid, x_func_id, c_func_id, epc_func_id, Hcore, Hpcore, verbosity](const OpenOrbitalOptimizer::DensityMatrix<double, double> & dm) {
         const auto & orbitals = dm.first;
         const auto & occupations = dm.second;
@@ -1702,7 +1700,6 @@ std::vector<std::shared_ptr<const OpenOrbitalOptimizer::AtomicSolver::RadialBasi
       std::getline(file, line);
       std::vector<std::string> entries=split(line);
       while(line.find("END") == std::string::npos) {
-        // Quantum number is
         std::string quantum_number(std::string(1,entries[0][0]));
         int n = std::stoi(quantum_number);
         // Angular momentum is
@@ -1715,7 +1712,6 @@ std::vector<std::shared_ptr<const OpenOrbitalOptimizer::AtomicSolver::RadialBasi
         }
         functions[am].push_back(std::make_pair(n, expn));
 
-        // Next line
         std::getline(file, line);
         entries=split(line);
       }
@@ -1751,7 +1747,6 @@ std::vector<std::shared_ptr<const OpenOrbitalOptimizer::AtomicSolver::RadialBasi
     throw std::logic_error("Error opening " + basisfile + "!\n");
   auto data = nlohmann::json::parse(basisf);
 
-  // Need string representation of Z
   std::string Z_string;
   {
     std::ostringstream Z_ostring;

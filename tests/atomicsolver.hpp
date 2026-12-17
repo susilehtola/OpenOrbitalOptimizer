@@ -137,7 +137,6 @@ namespace OpenOrbitalOptimizer {
       /// Evaluate two-electron integral
       inline double Rmnv(int m, int n, int v, double x, double y) const {
         double value = std::tgamma(m+n)/(x*y*std::pow(x+y,m+n-1))*(1+Enk(m+n-1,n-v-1,y/x)+Enk(m+n-1,m-v-1,x/y));
-        //printf("Rmnv(%i,%i,%i,%e,%e) = %e\n",m,n,v,x,y,value);
         return value;
       }
       /// Pairs of basis functions
@@ -392,7 +391,6 @@ namespace OpenOrbitalOptimizer {
       /// Evaluate two-electron integral
       inline double Rmnv(int m, int n, int v, double x, double y) const {
         double value = std::tgamma((m+n-1)/2.0)/(x*y*std::pow(x+y,(m+n-3)/2.0))*(1+Enk(0.5*(m+n-3),0.5*(n-v-2),y/x)+Enk(0.5*(m+n-3),0.5*(m-v-2),x/y))/4.0;
-        //printf("Rmnv(%i,%i,%i,%e,%e) = %e\n",m,n,v,x,y,value);
         return value;
       }
       /// Pairs of basis functions
