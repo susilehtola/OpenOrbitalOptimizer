@@ -49,6 +49,9 @@ message(STATUS "Showing option ${ooo}_BUILD_TESTING: ${${ooo}_BUILD_TESTING}")
 option(${ooo}_BUILD_PYTHON "Build Python bindings via pybind11" OFF)
 message(STATUS "Showing option ${ooo}_BUILD_PYTHON: ${${ooo}_BUILD_PYTHON}")
 
+option(${ooo}_USE_OPENMP "Enable OpenMP block-level parallelism in tests" OFF)
+message(STATUS "Showing option ${ooo}_USE_OPENMP: ${${ooo}_USE_OPENMP}")
+
 # Fully numerical regression tests, run through HelFEM's finite-element
 # drivers. Off by default: HelFEM wants BLAS/LAPACK, HDF5, libxc and
 # OpenMP on top of what the rest of the suite needs, and building it

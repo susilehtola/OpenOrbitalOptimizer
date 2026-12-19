@@ -12,12 +12,17 @@ The library is templated on two types: `SCFSolver<Torb, Tbase>` where `Torb` is 
 
 - `openorbitaloptimizer/scfsolver.hpp` — the entire SCF solver as one header (~4800 lines). All public API lives in `class SCFSolver`; the `public:` section starts around line 3440. Includes DIIS/EDIIS/ADIIS history mixing, the optimal-damping (ODA) polytope step, preconditioned CG / L-BFGS orbital rotations, and Aufbau occupation logic across arbitrary numbers of particle types and symmetry blocks.
 - `openorbitaloptimizer/types.hpp` — library typedefs (`Matrix<T>`, `Vector<T>`, `IndexVector`, `FockBuilder`, and the per-block container shorthands) over Eigen.
-- `openorbitaloptimizer/eigen_compat.hpp` — small inline helpers filling gaps in Eigen's API (`vectorise_real_imag`, `find_indices_where`, `sort_index_ascending`, `has_nan`/`has_inf`, `expm_antihermitian`).
+- `openorbitaloptimizer/eigen_compat.hpp` — small inline helpers filling gaps in Eigen's API (`vectorise_real_imag`, `find_indices_where`, `sort_index_ascending`, `has_nan`/`has_inf`, `expm_antihermitian`, `sym_eig`, `spectral_norm_antihermitian`, `apply_expm_antihermitian_lowrank`).
 - `openorbitaloptimizer/quad_support.hpp` — opt-in `_Float128` glue: `numeric_limits`, math overloads and `Eigen::NumTraits`. Only include it if you want quad precision.
 - `openorbitaloptimizer/armadillo_compat.hpp` — opt-in compatibility shim exposing the pre-Eigen Armadillo-typed API, kept so downstream Armadillo-only codes (e.g. ERKALE) need not migrate. The core library does not depend on Armadillo.
 - `tests/atomtest.cpp` — the main functional test: an atomic SCF/DFT driver using a radial grid (IntegratorXX), Libxc functionals, and BSE-format JSON or ADF-format STO basis sets. Has restricted, unrestricted, and nuclear-electronic-orbital (NEO) drivers. CLI parsed via `tests/cmdline.h`.
 - `tests/atomicsolver.hpp` — radial basis abstractions (GTO + STO) used only by `atomtest`.
 - `tests/settings_roundtrip.cpp` — runtime coverage of the string-keyed settings façade: `options()` catalog round-trip, unknown/wrong-type key rejection, `print_settings`, citation, and the log-sink callback.
+- `tests/degenerate_occupations.cpp` — Aufbau cleanup on a Fermi level degenerate across more than two orbitals (polytope dimension > 1).
+- `tests/arh_hessian.cpp` — validates ARH curvature-pair conventions against numerically differentiated gradients on a coupled two-particle-type model.
+- `tests/fixed_block_counts.cpp` — verifies that `fixed_number_of_particles_per_block()` pins per-block electron counts across DIIS, ODA, orbital rotations, and post-convergence checks while preserving within-block Aufbau and degeneracy handling.
+- `tests/lowrank_and_eig.cpp` — unit tests for `sym_eig`, `spectral_norm_antihermitian` (including the exact eigensolve fallback on clustered spectra), `apply_expm_antihermitian_lowrank`, zero-GEMM `diis_error_norm` (including verbosity 20/30 diagnostics), and large degenerate-frontier ODA.
+- `tests/parallel_determinism.cpp` — verifies that `#ifdef _OPENMP` block-level parallel loops produce bit-identical results against a single-threaded run across real and complex coupled multi-block SCF models.
 - `tests/{float_real,float_complex,double_complex,quad_real,quad_complex}.cpp` — compile-only template instantiation tests for the non-default `(Torb,Tbase)` pairs.
 - `tests/settings_api_check.hpp` — included by every instantiation test; forces instantiation of the settings-façade member templates, which explicit class instantiation does not cover.
 - `cmake/` — `OpenOrbitalOptimizerConfig.cmake.in` and an Armadillo-target healing helper for Conda Windows builds.
@@ -40,7 +45,9 @@ CTest targets defined in `tests/CMakeLists.txt`:
 - `openorbopt/atomtest/build` — builds `openorbopt-atomtest`.
 - `openorbopt/atomtest/run1` — closed-shell oxygen with PBE/cc-pVDZ.
 - `openorbopt/atomtest/run2` — open-shell oxygen (M=3) with PBE/cc-pVDZ.
-- `openorbopt/{float-float,cplxfloat-float,cplxdouble-double}/build` — compile-only checks for the alternate template instantiations (these targets are `EXCLUDE_FROM_ALL`).
+- `openorbopt/atomtest/iron-unrestricted`, `openorbopt/atomtest/iron-restricted` — transition-metal fractional-occupation tests with `ODA + ARH`.
+- `openorbopt/settings/roundtrip`, `openorbopt/degenerate-occupations`, `openorbopt/arh-hessian`, `openorbopt/fixed-block-counts`, `openorbopt/lowrank-eig`, `openorbopt/parallel-determinism` — standalone solver unit and determinism tests.
+- `openorbopt/{float-real,float-complex,double-complex,quad-real,quad-complex}/build` and `openorbopt/armadillo-compat/build` — compile-only checks for alternate template instantiations and the Armadillo shim (these targets are `EXCLUDE_FROM_ALL`).
 
 Run a single test by name, e.g.:
 ```bash
