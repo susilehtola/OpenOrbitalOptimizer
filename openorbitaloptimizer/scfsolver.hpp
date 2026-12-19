@@ -16,6 +16,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdarg>
+#include <cstdint>
 #include <cstdio>
 #include <deque>
 #include <functional>
@@ -30,6 +31,7 @@
 #include <string>
 #include <tuple>
 #include <type_traits>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -110,7 +112,16 @@ namespace OpenOrbitalOptimizer {
 
   }
 
-  /// SCF solver class
+  /// SCF solver class.
+  ///
+  /// Parallelism: when compiled with OpenMP enabled (``-fopenmp`` / ``_OPENMP``
+  /// defined), per-block linear-algebra loops across symmetry blocks execute in
+  /// parallel via ``#pragma omp parallel for`` with serial fixed-order
+  /// reductions so floating-point summation order stays bit-reproducible across
+  /// thread counts. The library takes no position on OpenMP nesting: a caller
+  /// that already parallelises over outer work should set
+  /// ``omp_set_max_active_levels(1)`` (or ``OMP_MAX_ACTIVE_LEVELS=1``) or
+  /// accept oversubscription.
   template<typename Torb, typename Tbase> class SCFSolver {
     static_assert(std::is_same_v<Torb, Tbase> ||
                   std::is_same_v<Torb, std::complex<Tbase>>,
@@ -834,6 +845,23 @@ namespace OpenOrbitalOptimizer {
     /// ``density_matrix_difference``.
     mutable std::map<std::pair<size_t, size_t>, Tbase> density_diff_cache_;
 
+    /// Cache for ``pseudo_canonicalise_`` at history entry 0, keyed by
+    /// ``get_index(0)`` and ``occupation_change_threshold_``. Eliminates
+    /// redundant pseudo-canonicalisations across ``compute_active_rotation_count``,
+    /// burst watch checks, ``build_rotation_step_context_``, and convergence
+    /// diagnostics on the same iterate.
+    struct PseudoCanonCache {
+      bool valid = false;
+      bool has_vectors = false;
+      bool has_F_pseudo = false;
+      size_t history_index = 0;
+      Tbase occ_tol = Tbase(0);
+      Orbitals<Torb> C_pseudo;
+      OrbitalEnergies<Tbase> eps;
+      FockMatrix<Torb> F_pseudo;
+    };
+    mutable PseudoCanonCache pseudo_canon_cache_;
+
     /// Set by ``optimal_damping_step`` when the collapsed skeleton
     /// pass accepted the step; cleared when the fallback full pass
     /// runs. ``run()``'s convergence-time full-polytope check
@@ -1079,7 +1107,7 @@ namespace OpenOrbitalOptimizer {
     /// natural-orbital / occupation representation. Used to hoist the
     /// C * diag(n) * C^dagger builds out of the O(npars^2) ODA
     /// Hessian loop so each vertex density is constructed once;
-    /// combined with ``tr_of_product_`` this collapses the axis-
+    /// combined with ``tr_of_adjoint_product_`` this collapses the axis-
     /// Hessian construction from O(npars^2 * N^3) to
     /// O(npars * N^3 + npars^2 * N^2).
     std::vector<Matrix<Torb>> build_density_blocks_(
@@ -1087,12 +1115,17 @@ namespace OpenOrbitalOptimizer {
       const auto & orbitals = dm.first;
       const auto & occupations = dm.second;
       std::vector<Matrix<Torb>> blocks(orbitals.size());
-      for(size_t iblock=0; iblock<orbitals.size(); iblock++) {
-        if(empty_block(iblock))
+      const Index nblocks = static_cast<Index>(orbitals.size());
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic) if(nblocks > 1)
+#endif
+      for(Index iblock=0; iblock<nblocks; iblock++) {
+        const size_t ub = static_cast<size_t>(iblock);
+        if(empty_block(ub))
           continue;
-        blocks[iblock] = build_density_block_(
-            orbitals[iblock], occupations[iblock],
-            maximum_occupation_(iblock));
+        blocks[ub] = build_density_block_(
+            orbitals[ub], occupations[ub],
+            maximum_occupation_(ub));
       }
       return blocks;
     }
@@ -1105,14 +1138,18 @@ namespace OpenOrbitalOptimizer {
           maximum_occupation_(iblock));
     }
 
-    /// Trace of ``A * B``, evaluated as
-    ///   sum_{ij} A(i,j) * B(j,i) = (A .* B.transpose()).sum()
-    /// -- O(N^2) instead of the O(N^3) matmul-then-trace form.
-    /// The real part is returned; callers rely on the trace being
-    /// real (both A and B are Hermitian in every current use site).
-    Tbase tr_of_product_(const Matrix<Torb> & A,
-                         const Matrix<Torb> & B) const {
-      return std::real((A.array() * B.transpose().array()).sum());
+    /// Real part of ``tr(A^dagger * B) = Re(vec(A)^dagger * vec(B))``,
+    /// evaluated as a contiguous unit-stride vector dot product (SIMD/BLAS,
+    /// zero transpose and zero heap allocation). For Hermitian ``A`` this
+    /// equals ``Re(tr(A * B))``; for anti-Hermitian ``A = -A^dagger`` it
+    /// equals ``-Re(tr(A * B))``.
+    Tbase tr_of_adjoint_product_(const Matrix<Torb> & A,
+                                 const Matrix<Torb> & B) const {
+      if(A.rows() != B.rows() || A.cols() != B.cols())
+        throw std::logic_error("Dimension mismatch in tr_of_adjoint_product_!\n");
+      return std::real(
+          Eigen::Map<const Vector<Torb>>(A.data(), A.size())
+              .dot(Eigen::Map<const Vector<Torb>>(B.data(), B.size())));
     }
 
     /// Extract the natural orbitals carrying a non-negligible
@@ -1308,6 +1345,12 @@ namespace OpenOrbitalOptimizer {
       trace_DF_cache_.clear();
       diis_matrix_cache_.clear();
       density_diff_cache_.clear();
+      pseudo_canon_cache_.valid = false;
+      pseudo_canon_cache_.has_vectors = false;
+      pseudo_canon_cache_.has_F_pseudo = false;
+      pseudo_canon_cache_.C_pseudo.clear();
+      pseudo_canon_cache_.eps.clear();
+      pseudo_canon_cache_.F_pseudo.clear();
     }
 
     /// Drop cache entries belonging to history entries that no longer
@@ -1344,6 +1387,15 @@ namespace OpenOrbitalOptimizer {
       prune_pair_keyed(trace_DF_cache_);
       prune_pair_keyed(diis_matrix_cache_);
       prune_pair_keyed(density_diff_cache_);
+      if(pseudo_canon_cache_.valid &&
+         (orbital_history_.empty() || get_index(0) != pseudo_canon_cache_.history_index)) {
+        pseudo_canon_cache_.valid = false;
+        pseudo_canon_cache_.has_vectors = false;
+        pseudo_canon_cache_.has_F_pseudo = false;
+        pseudo_canon_cache_.C_pseudo.clear();
+        pseudo_canon_cache_.eps.clear();
+        pseudo_canon_cache_.F_pseudo.clear();
+      }
     }
 
     /// Ordered index pair for symmetric caches, so lookups agree
@@ -1385,15 +1437,24 @@ namespace OpenOrbitalOptimizer {
       return FP - FP.adjoint();
     }
 
+    /// Ensure the per-entry vector in ``diis_commutator_cache_`` exists and is
+    /// sized to ``number_of_blocks_`` before entering a parallel block loop so
+    /// ``std::map`` is never mutated concurrently.
+    std::vector<Matrix<Torb>> &
+    ensure_commutator_cache_entry_(size_t ihist) const {
+      const size_t idx = get_index(ihist);
+      auto & blocks = diis_commutator_cache_[idx];
+      if(blocks.empty())
+        blocks.resize(number_of_blocks_);
+      return blocks;
+    }
+
     /// The same-entry commutator ``[F_i, D_i]`` -- the DIIS error
     /// matrix -- cached by the entry's stable iteration index, so
     /// subsequent DIIS-matrix accesses at the same entry cost nothing.
     const Matrix<Torb> &
     diis_commutator_cached_(size_t ihist, size_t iblock) const {
-      const size_t idx = get_index(ihist);
-      auto & blocks = diis_commutator_cache_[idx];
-      if(blocks.empty())
-        blocks.resize(number_of_blocks_);
+      auto & blocks = ensure_commutator_cache_entry_(ihist);
       if(blocks[iblock].size() != 0)
         return blocks[iblock];
       blocks[iblock] = commutator_block_(ihist, ihist, iblock);
@@ -1408,13 +1469,21 @@ namespace OpenOrbitalOptimizer {
       const auto key = std::make_pair(idx_a, idx_b);
       auto it = trace_DF_cache_.find(key);
       if(it != trace_DF_cache_.end()) return it->second;
-      Tbase tr = Tbase(0);
-      for(size_t iblock = 0; iblock < number_of_blocks_; iblock++) {
-        if(empty_block(iblock)) continue;
-        tr += tr_of_product_(
-            get_density_matrix_block(ihist_a, iblock),
-            get_fock_matrix_block(ihist_b, iblock));
+      const Index nblocks = static_cast<Index>(number_of_blocks_);
+      std::vector<Tbase> block_tr(number_of_blocks_, Tbase(0));
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic) if(nblocks > 1)
+#endif
+      for(Index iblock = 0; iblock < nblocks; iblock++) {
+        const size_t ub = static_cast<size_t>(iblock);
+        if(empty_block(ub)) continue;
+        block_tr[ub] = tr_of_adjoint_product_(
+            get_density_matrix_block(ihist_a, ub),
+            get_fock_matrix_block(ihist_b, ub));
       }
+      Tbase tr = Tbase(0);
+      for(size_t iblock = 0; iblock < number_of_blocks_; iblock++)
+        tr += block_tr[iblock];
       trace_DF_cache_[key] = tr;
       return tr;
     }
@@ -1433,10 +1502,19 @@ namespace OpenOrbitalOptimizer {
     /// Compute DIIS residual
     std::vector<Matrix<Torb>> diis_residual(size_t ihist) const {
       std::vector<Matrix<Torb>> residuals(number_of_blocks_);
-      for(size_t iblock=0; iblock<number_of_blocks_; iblock++) {
-        if(empty_block(iblock))
+      auto & X_blocks = ensure_commutator_cache_entry_(ihist);
+      const auto & C0 = std::get<0>(orbital_history_[0]).first;
+      const Index nblocks = static_cast<Index>(number_of_blocks_);
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic) if(nblocks > 1)
+#endif
+      for(Index iblock=0; iblock<nblocks; iblock++) {
+        const size_t ub = static_cast<size_t>(iblock);
+        if(empty_block(ub))
           continue;
-        residuals[iblock] = diis_residual(ihist, iblock);
+        if(X_blocks[ub].size() == 0)
+          X_blocks[ub] = commutator_block_(ihist, ihist, ub);
+        residuals[ub] = C0[ub].adjoint() * X_blocks[ub] * C0[ub];
       }
       return residuals;
     }
@@ -1448,10 +1526,12 @@ namespace OpenOrbitalOptimizer {
 
     /// Form DIIS error vector for ihist:th entry
     Vector<Tbase> diis_error_vector(size_t ihist) const {
-      // Form error vectors
+      // Compute all block residuals (in parallel when OpenMP is active),
+      // then vectorise and log sequentially.
+      auto residuals = diis_residual(ihist);
       std::vector<Vector<Tbase>> error_vectors(number_of_blocks_);
       for(size_t iblock = 0; iblock<number_of_blocks_;iblock++) {
-        error_vectors[iblock] = diis_error_vector(ihist, iblock);
+        error_vectors[iblock] = vectorise(residuals[iblock]);
         log_(20, "ihist %i block %i error vector norm %e\n", (int) ihist, (int) iblock, (double) (norm(error_vectors[iblock])));
         log_stream_(30) << error_vectors[iblock] << std::endl;
       }
@@ -1521,14 +1601,26 @@ namespace OpenOrbitalOptimizer {
       const auto key = sorted_pair_(get_index(ihist), get_index(jhist));
       auto it = diis_matrix_cache_.find(key);
       if(it != diis_matrix_cache_.end()) return it->second;
-      Tbase el=Tbase(0);
-      for(size_t iblock=0; iblock<number_of_blocks_; iblock++) {
-        if(empty_block(iblock))
+      auto & Xi_blocks = ensure_commutator_cache_entry_(ihist);
+      auto & Xj_blocks = ensure_commutator_cache_entry_(jhist);
+      const Index nblocks = static_cast<Index>(number_of_blocks_);
+      std::vector<Tbase> block_el(number_of_blocks_, Tbase(0));
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic) if(nblocks > 1)
+#endif
+      for(Index iblock=0; iblock<nblocks; iblock++) {
+        const size_t ub = static_cast<size_t>(iblock);
+        if(empty_block(ub))
           continue;
-        const Matrix<Torb> & Xi = diis_commutator_cached_(ihist, iblock);
-        const Matrix<Torb> & Xj = diis_commutator_cached_(jhist, iblock);
-        el -= tr_of_product_(Xi, Xj);
+        if(Xi_blocks[ub].size() == 0)
+          Xi_blocks[ub] = commutator_block_(ihist, ihist, ub);
+        if(ihist != jhist && Xj_blocks[ub].size() == 0)
+          Xj_blocks[ub] = commutator_block_(jhist, jhist, ub);
+        block_el[ub] = tr_of_adjoint_product_(Xi_blocks[ub], Xj_blocks[ub]);
       }
+      Tbase el=Tbase(0);
+      for(size_t iblock=0; iblock<number_of_blocks_; iblock++)
+        el += block_el[iblock];
       diis_matrix_cache_[key] = el;
       return el;
     }
@@ -1679,7 +1771,7 @@ namespace OpenOrbitalOptimizer {
           for(size_t iblock = 0; iblock < number_of_blocks_; iblock++) {
             if(empty_block(iblock))
               continue;
-            el -= tr_of_product_(A[ij][iblock], A[kl][iblock]);
+            el += tr_of_adjoint_product_(A[ij][iblock], A[kl][iblock]);
           }
           T[ij * M2 + kl] = el;
           T[kl * M2 + ij] = el;
@@ -2181,13 +2273,95 @@ namespace OpenOrbitalOptimizer {
                            Matrix<Torb> & orbitals,
                            Vector<Tbase> & occupations) const {
       Matrix<Torb> neg_dm = -dm_block;
-      Eigen::SelfAdjointEigenSolver<Matrix<Torb>> es(neg_dm);
-      occupations = es.eigenvalues();
-      orbitals = es.eigenvectors();
+      sym_eig(neg_dm, occupations, orbitals, true);
       occupations *= Tbase{-1};
       for(Index k=0; k<occupations.size(); k++)
         if(std::abs(occupations(k)) <= zero_tol)
           occupations(k) = Tbase{0};
+    }
+
+    /// Permute an already-orthonormal orbital block and its occupation vector
+    /// into descending occupation order without running an eigensolve.
+    void sort_natural_orbitals_descending_(
+        const Matrix<Torb> & C,
+        const Vector<Tbase> & occ,
+        Matrix<Torb> & orbitals_out,
+        Vector<Tbase> & occupations_out) const {
+      const Index n = occ.size();
+      bool sorted = true;
+      for(Index k = 1; k < n; k++) {
+        if(occ(k) > occ(k - 1)) {
+          sorted = false;
+          break;
+        }
+      }
+      if(sorted) {
+        orbitals_out = C;
+        occupations_out = occ;
+        return;
+      }
+      std::vector<Index> perm(static_cast<size_t>(n));
+      std::iota(perm.begin(), perm.end(), Index{0});
+      std::stable_sort(perm.begin(), perm.end(),
+                       [&](Index a, Index b) { return occ(a) > occ(b); });
+      orbitals_out.resize(C.rows(), C.cols());
+      occupations_out.resize(n);
+      for(Index k = 0; k < n; k++) {
+        const Index src = perm[static_cast<size_t>(k)];
+        orbitals_out.col(k) = C.col(src);
+        occupations_out(k) = occ(src);
+      }
+    }
+
+    /// Low-rank natural-orbital eigendecomposition for
+    ///   D = A * diag(signs) * A^dagger
+    /// where A is N x r (0 < r < N / 3), column j is scaled by sqrt(|w_j|),
+    /// and signs(j) in {-1, +1}. Uses Householder QR A = Q [R; 0],
+    /// diagonalises the r x r Hermitian matrix R * diag(signs) * R^dagger, and
+    /// applies the r Householder reflectors to obtain the full N x N unitary
+    /// natural orbitals in O(N^2 r) time with descending occupations.
+    void natural_orbitals_lowrank_(
+        const Matrix<Torb> & A,
+        const Vector<Tbase> & signs,
+        Tbase zero_tol,
+        Matrix<Torb> & orbitals,
+        Vector<Tbase> & occupations) const {
+      const Index N = A.rows();
+      const Index r = A.cols();
+      Eigen::HouseholderQR<Matrix<Torb>> qr(A);
+      Matrix<Torb> R = qr.matrixQR().topRows(r).template triangularView<Eigen::Upper>();
+      Matrix<Torb> M = R * signs.asDiagonal() * R.adjoint();
+      Matrix<Torb> neg_M = -(Tbase(1)/Tbase(2)) * (M + M.adjoint().eval());
+      Vector<Tbase> evals_r;
+      Matrix<Torb> V;
+      sym_eig(neg_M, evals_r, V, true);
+      evals_r *= Tbase(-1);
+
+      for(Index k = 0; k < r; k++)
+        if(std::abs(evals_r(k)) <= zero_tol)
+          evals_r(k) = Tbase(0);
+
+      Index npos = 0;
+      while(npos < r && evals_r(npos) >= Tbase(0))
+        ++npos;
+      const Index nneg = r - npos;
+      const Index nzero = N - r;
+
+      occupations = Vector<Tbase>::Zero(N);
+      if(npos > 0)
+        occupations.head(npos) = evals_r.head(npos);
+      if(nneg > 0)
+        occupations.tail(nneg) = evals_r.tail(nneg);
+
+      orbitals = Matrix<Torb>::Zero(N, N);
+      if(npos > 0)
+        orbitals.topLeftCorner(r, npos) = V.leftCols(npos);
+      for(Index k = 0; k < nzero; k++)
+        orbitals(r + k, npos + k) = Torb(Tbase(1));
+      if(nneg > 0)
+        orbitals.topRightCorner(r, nneg) = V.rightCols(nneg);
+
+      qr.householderQ().applyThisOnTheLeft(orbitals);
     }
 
     /// Throw unless every occupation in the block is non-negative to
@@ -2247,27 +2421,69 @@ namespace OpenOrbitalOptimizer {
       // Form DIIS extrapolated density matrix
       std::vector<Matrix<Torb>> orbitals(number_of_blocks_);
       std::vector<Vector<Tbase>> occupations(number_of_blocks_);
-      for(size_t iblock = 0; iblock < number_of_blocks_; iblock++) {
+      const Index nblocks = static_cast<Index>(number_of_blocks_);
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic) if(nblocks > 1)
+#endif
+      for(Index ib = 0; ib < nblocks; ib++) {
+        const size_t iblock = static_cast<size_t>(ib);
         if(empty_block(iblock))
           continue;
 
-        Matrix<Torb> dm_block;
-        for(size_t ihist = 0; ihist < orbital_history_.size(); ihist++) {
-          Matrix<Torb> block = weights(ihist) * get_density_matrix_block(ihist, iblock);
-          if(ihist==0) {
-            dm_block = block;
-          } else {
-            dm_block += block;
-          }
-        }
-
-        // The extrapolation weights may be negative, so this is an
-        // affine and not a convex combination: negative natural
-        // occupations are legitimate here and are left alone.
         const Tbase zero_tol = Tbase(10) * maximum_occupation_(iblock)
                              * std::numeric_limits<Tbase>::epsilon();
-        natural_orbitals_(dm_block, zero_tol,
-                          orbitals[iblock], occupations[iblock]);
+        const Index N = std::get<0>(orbital_history_[0]).first[iblock].rows();
+        const Tbase act_tol = zero_tol;
+        Index total_active = 0;
+        for(size_t ihist = 0; ihist < orbital_history_.size(); ihist++) {
+          const Tbase w = weights(ihist);
+          if(std::abs(w) <= std::numeric_limits<Tbase>::epsilon()) continue;
+          const auto & occ_h = std::get<0>(orbital_history_[ihist]).second[iblock];
+          for(Index k = 0; k < occ_h.size(); k++)
+            if(std::abs(w * occ_h(k)) > act_tol)
+              ++total_active;
+        }
+
+        if(total_active == 0) {
+          orbitals[iblock] = Matrix<Torb>::Identity(N, N);
+          occupations[iblock] = Vector<Tbase>::Zero(N);
+        } else if(total_active * 3 < N) {
+          Matrix<Torb> A(N, total_active);
+          Vector<Tbase> signs(total_active);
+          Index col = 0;
+          for(size_t ihist = 0; ihist < orbital_history_.size(); ihist++) {
+            const Tbase w = weights(ihist);
+            if(std::abs(w) <= std::numeric_limits<Tbase>::epsilon()) continue;
+            const auto & C_h = std::get<0>(orbital_history_[ihist]).first[iblock];
+            const auto & occ_h = std::get<0>(orbital_history_[ihist]).second[iblock];
+            for(Index k = 0; k < occ_h.size(); k++) {
+              const Tbase wn = w * occ_h(k);
+              if(std::abs(wn) > act_tol) {
+                A.col(col) = std::sqrt(std::abs(wn)) * C_h.col(k);
+                signs(col) = (wn >= Tbase(0)) ? Tbase(1) : Tbase(-1);
+                ++col;
+              }
+            }
+          }
+          natural_orbitals_lowrank_(A, signs, zero_tol,
+                                    orbitals[iblock], occupations[iblock]);
+        } else {
+          Matrix<Torb> dm_block;
+          for(size_t ihist = 0; ihist < orbital_history_.size(); ihist++) {
+            Matrix<Torb> block = weights(ihist) * get_density_matrix_block(ihist, iblock);
+            if(ihist==0) {
+              dm_block = block;
+            } else {
+              dm_block += block;
+            }
+          }
+
+          // The extrapolation weights may be negative, so this is an
+          // affine and not a convex combination: negative natural
+          // occupations are legitimate here and are left alone.
+          natural_orbitals_(dm_block, zero_tol,
+                            orbitals[iblock], occupations[iblock]);
+        }
       }
 
       return std::make_pair(orbitals,occupations);
@@ -2286,7 +2502,7 @@ namespace OpenOrbitalOptimizer {
             lorb[iblock], locc[iblock], maximum_occupation_(iblock));
         Matrix<Torb> Pr = build_density_block_(
             rorb[iblock], rocc[iblock], maximum_occupation_(iblock));
-        ovl += tr_of_product_(Pl, Pr);
+        ovl += tr_of_adjoint_product_(Pl, Pr);
       }
       return ovl;
     }
@@ -2513,9 +2729,23 @@ namespace OpenOrbitalOptimizer {
     bool optimal_damping_step(bool force_full = false) {
       std::pair<DensityMatrix<Torb, Tbase>, FockBuilderReturn<Torb, Tbase>>
         best_evaluated;
-      SkeletonOccupations skeletons;
       return optimal_damping_step_(force_full, /*exclude_reference=*/false,
-                                   best_evaluated, skeletons);
+                                   best_evaluated);
+    }
+
+    /// Optimal damping algorithm step without returning the skeleton set
+    /// (allowing the collapsed pass to skip full vertex enumeration when it
+    /// succeeds). See the five-argument overload for full documentation.
+    bool optimal_damping_step_(bool force_full,
+                               bool exclude_reference,
+                               std::pair<DensityMatrix<Torb, Tbase>,
+                                         FockBuilderReturn<Torb, Tbase>>
+                                 & best_evaluated) {
+      SkeletonOccupations unused_skeletons;
+      return optimal_damping_step_impl_(force_full, exclude_reference,
+                                        best_evaluated, unused_skeletons,
+                                        /*keep_skeletons=*/false,
+                                        /*enumerate_only=*/false);
     }
 
     /// One optimal-damping step. For each particle type, builds the
@@ -2575,6 +2805,20 @@ namespace OpenOrbitalOptimizer {
                                  & best_evaluated,
                                SkeletonOccupations & skeletons,
                                bool enumerate_only = false) {
+      return optimal_damping_step_impl_(force_full, exclude_reference,
+                                        best_evaluated, skeletons,
+                                        /*keep_skeletons=*/true,
+                                        enumerate_only);
+    }
+
+    bool optimal_damping_step_impl_(bool force_full,
+                                    bool exclude_reference,
+                                    std::pair<DensityMatrix<Torb, Tbase>,
+                                              FockBuilderReturn<Torb, Tbase>>
+                                      & best_evaluated,
+                                    SkeletonOccupations & skeletons,
+                                    bool keep_skeletons,
+                                    bool enumerate_only) {
       auto particles_left = [](Tbase n) {
         return n >= 10*std::numeric_limits<Tbase>::epsilon();
       };
@@ -2593,58 +2837,125 @@ namespace OpenOrbitalOptimizer {
         reference_orbitals = new_orbitals;
 
       // Skeleton occupations per particle type: [iparticle][itrial][iblock_within_particle]
-      SkeletonOccupations trial_occupations_per_particle(number_of_blocks_per_particle_type_.size());
+      const size_t n_particle_types = number_of_blocks_per_particle_type_.size();
+      SkeletonOccupations full_skeletons(n_particle_types);
+      SkeletonOccupations single_skeletons(n_particle_types);
 
-      const bool reuse_skeletons = !skeletons.empty();
+      struct GroupOrb {
+        size_t local_block;     // block_index - iblock_start
+        size_t slot_offset;     // position among this block's group orbitals
+        Tbase capacity;
+      };
+      struct BlockGroup {
+        size_t local_block;
+        size_t ifill;
+        size_t n_group;
+        Tbase capacity;
+        Tbase num_left;
+      };
+      struct DegenerateGroupInfo {
+        bool has_group = false;
+        bool is_per_block = false;
+        std::vector<Vector<Tbase>> base_occupations;
+        IndexVector orbital_index;
+        std::vector<GroupOrb> group_orbs;
+        std::vector<BlockGroup> block_groups;
+        Tbase num_left = Tbase(0);
+        Tbase maximum_capacity = Tbase(0);
+      };
+      std::vector<DegenerateGroupInfo> group_info(n_particle_types);
+      bool any_degenerate_group = false;
+
+      const bool reuse_skeletons = keep_skeletons && !skeletons.empty();
+      const bool caller_wants_skeletons = keep_skeletons && skeletons.empty();
       if(reuse_skeletons)
-        trial_occupations_per_particle = skeletons;
+        full_skeletons = skeletons;
 
       // Enumerate the extremal vertices of a single degenerate cluster's
-      // filling polytope V = { n in R^N : 0 <= n_k <= c_k, sum_k n_k = m }.
-      // Each vertex has a subset S fully filled (n_k = c_k) and at most one
-      // residual index carrying m - sum_{k in S} c_k.
+      // filling polytope V = { n in R^N : 0 <= n_k <= c_k, sum_k n_k = m }
+      // via branch-and-bound DFS with O(K * N_group) compact-key
+      // deduplication (no 63-orbital bitmask ceiling, no O(K^2) full-block
+      // comparisons). Each vertex has a subset S fully filled (n_k = c_k)
+      // and at most one residual index carrying m - sum_{k in S} c_k.
       auto enumerate_cluster_vertices = [&](const std::vector<Tbase> & capacities,
                                             Tbase cluster_particles,
+                                            Tbase max_cap,
                                             auto && emit) {
         const size_t N_group = capacities.size();
-        if(N_group > 8 * sizeof(size_t) - 1)
-          throw std::logic_error("Degenerate group too large for subset enumeration; raise the degeneracy threshold or split the group.\n");
-
         const Tbase tol = occupation_change_threshold_;
-        const size_t n_subsets = size_t(1) << N_group;
-        for(size_t mask = 0; mask < n_subsets; mask++) {
-          Tbase filled = Tbase(0);
-          for(size_t k = 0; k < N_group; k++)
-            if(mask & (size_t(1) << k))
-              filled += capacities[k];
-          Tbase residual = cluster_particles - filled;
-          if(residual < -tol)
-            continue;  // S overfills
+        const Tbase qstep = std::max(
+            tol, Tbase(1e-12) * std::max(Tbase(1), max_cap));
 
-          std::vector<Tbase> fills(N_group, Tbase(0));
-          for(size_t k = 0; k < N_group; k++)
-            if(mask & (size_t(1) << k))
-              fills[k] = capacities[k];
+        struct VecLongHash {
+          size_t operator()(const std::vector<long long> & v) const noexcept {
+            size_t h = 1469598103934665603ULL;
+            for(long long x : v)
+              h ^= static_cast<size_t>(x) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
+            return h;
+          }
+        };
+        std::unordered_set<std::vector<long long>, VecLongHash> seen_fills;
+        std::vector<long long> qkey(N_group);
 
-          if(std::abs(residual) < tol) {
-            emit(fills);
-          } else {
-            // residual > 0: pick one orbital not in S to take it.
-            // residual >= c_k is equivalent to flipping k into S,
-            // which is enumerated by a different mask, so skip it
-            // here to avoid trivial duplicates.
-            for(size_t k = 0; k < N_group; k++) {
-              if(mask & (size_t(1) << k))
-                continue;
-              Tbase cap_k = capacities[k];
-              if(residual < cap_k - tol) {
-                auto fills_with_frac = fills;
-                fills_with_frac[k] = residual;
-                emit(fills_with_frac);
+        auto try_emit = [&](const std::vector<Tbase> & fills) {
+          for(size_t k = 0; k < N_group; k++)
+            qkey[k] = std::llround(static_cast<double>(fills[k] / qstep));
+          if(!seen_fills.insert(qkey).second)
+            return;
+          emit(fills);
+        };
+
+        std::vector<Tbase> prefix_cap(N_group + 1, Tbase(0));
+        for(size_t k = 0; k < N_group; k++)
+          prefix_cap[k + 1] = prefix_cap[k] + capacities[k];
+
+        std::vector<Tbase> fills(N_group, Tbase(0));
+        std::vector<uint8_t> in_S(N_group, 0);
+
+        auto dfs = [&](auto && self, size_t idx, Tbase filled,
+                       Tbase max_excl_cap) -> void {
+          if(idx == 0) {
+            const Tbase residual = cluster_particles - filled;
+            if(std::abs(residual) < tol) {
+              try_emit(fills);
+            } else if(residual >= tol) {
+              // residual > 0: pick one orbital not in S to take it.
+              // residual >= c_k is equivalent to flipping k into S, which is
+              // visited by another branch, so skip it here.
+              for(size_t k = 0; k < N_group; k++) {
+                if(in_S[k]) continue;
+                const Tbase cap_k = capacities[k];
+                if(residual < cap_k - tol) {
+                  fills[k] = residual;
+                  try_emit(fills);
+                  fills[k] = Tbase(0);
+                }
               }
             }
+            return;
           }
-        }
+          // Lower-bound prune: remaining capacities plus the largest already-
+          // excluded orbital cannot reach cluster_particles - tol.
+          if(filled + prefix_cap[idx] + max_excl_cap < cluster_particles - tol)
+            return;
+
+          const size_t cur = idx - 1;
+          const Tbase cap_cur = capacities[cur];
+
+          // Branch 1: exclude cur
+          self(self, cur, filled, std::max(max_excl_cap, cap_cur));
+
+          // Branch 2: include cur (upper-bound prune if overfills)
+          const Tbase next_filled = filled + cap_cur;
+          if(next_filled <= cluster_particles + tol) {
+            in_S[cur] = 1;
+            fills[cur] = cap_cur;
+            self(self, cur, next_filled, max_excl_cap);
+            fills[cur] = Tbase(0);
+            in_S[cur] = 0;
+          }
+        };
+        dfs(dfs, N_group, Tbase(0), Tbase(0));
       };
 
       for(Index iparticle=0; !reuse_skeletons && iparticle<number_of_blocks_per_particle_type_.size(); iparticle++) {
@@ -2656,16 +2967,19 @@ namespace OpenOrbitalOptimizer {
           // pinned particle count in ascending orbital-energy order. Only a
           // partially filled degenerate cluster inside a single block
           // produces more than one skeleton for that block, so ODA never
-          // transfers charge between blocks.
+          // transfers charge between blocks. Degenerate clusters are recorded
+          // lazily so the collapsed pass fills each block proportionally in
+          // O(N_group) without enumerating vertices unless the full pass runs.
           bool has_particles = false;
-          std::vector<std::vector<Vector<Tbase>>> per_block_trials(nblocks_iparticle);
+          std::vector<Vector<Tbase>> base_occupations(nblocks_iparticle);
+          auto & ginfo = group_info[iparticle];
           for(size_t iblock_local = 0; iblock_local < nblocks_iparticle; iblock_local++) {
             const size_t iblock = iblock_start + iblock_local;
             const size_t n_orb = (size_t) new_orbital_energies[iblock].size();
             Vector<Tbase> base_occ = Vector<Tbase>::Zero(n_orb);
             Tbase num_left = fixed_number_of_particles_per_block_(iblock);
             if(!particles_left(num_left) || n_orb == 0) {
-              per_block_trials[iblock_local].push_back(std::move(base_occ));
+              base_occupations[iblock_local] = std::move(base_occ);
               continue;
             }
             has_particles = true;
@@ -2684,8 +2998,6 @@ namespace OpenOrbitalOptimizer {
                   if(!particles_left(num_left))
                     break;
                 }
-                if(!particles_left(num_left) || jfill == n_orb)
-                  per_block_trials[iblock_local].push_back(base_occ);
               } else {
                 if(verbosity_ >= 5) {
                   log_(5, "Degenerate orbitals: iblock iorb E\n");
@@ -2695,43 +3007,22 @@ namespace OpenOrbitalOptimizer {
                          (int) iorb,
                          (double) (new_orbital_energies[iblock](iorb)));
                 }
-                const size_t N_group = jfill - ifill;
-                std::vector<Tbase> capacities(N_group, cap);
-                auto & trials_b = per_block_trials[iblock_local];
-                enumerate_cluster_vertices(
-                    capacities, num_left, [&](const std::vector<Tbase> & fills) {
-                      Vector<Tbase> cand = base_occ;
-                      for(size_t k = 0; k < N_group; k++)
-                        cand(ifill + k) = fills[k];
-                      auto match = [this, &cand](const Vector<Tbase> & prev) {
-                        return (prev - cand).norm() < occupation_change_threshold_;
-                      };
-                      if(std::find_if(trials_b.begin(), trials_b.end(), match) == trials_b.end())
-                        trials_b.push_back(std::move(cand));
-                    });
+                ginfo.has_group = true;
+                ginfo.is_per_block = true;
+                ginfo.block_groups.push_back(
+                    {iblock_local, ifill, jfill - ifill, cap, num_left});
+                any_degenerate_group = true;
                 num_left = Tbase(0);
               }
               ifill = jfill;
             }
-            if(per_block_trials[iblock_local].empty())
-              per_block_trials[iblock_local].push_back(std::move(base_occ));
+            base_occupations[iblock_local] = std::move(base_occ);
           }
           if(has_particles) {
-            std::vector<std::vector<Vector<Tbase>>> combined(1);
-            combined[0].reserve(nblocks_iparticle);
-            for(size_t iblock_local = 0; iblock_local < nblocks_iparticle; iblock_local++) {
-              std::vector<std::vector<Vector<Tbase>>> next;
-              next.reserve(combined.size() * per_block_trials[iblock_local].size());
-              for(const auto & prefix : combined) {
-                for(const auto & blk_occ : per_block_trials[iblock_local]) {
-                  auto extended = prefix;
-                  extended.push_back(blk_occ);
-                  next.push_back(std::move(extended));
-                }
-              }
-              combined = std::move(next);
-            }
-            trial_occupations_per_particle[iparticle] = std::move(combined);
+            if(ginfo.has_group)
+              ginfo.base_occupations = std::move(base_occupations);
+            else
+              single_skeletons[iparticle].push_back(std::move(base_occupations));
           }
           continue;
         }
@@ -2768,7 +3059,7 @@ namespace OpenOrbitalOptimizer {
                 break;
             }
             if(not particles_left(num_left))
-              trial_occupations_per_particle[iparticle].push_back(particle_occupations);
+              single_skeletons[iparticle].push_back(particle_occupations);
           } else {
             if(verbosity_>=5) {
               log_(5, "Degenerate orbitals: iblock iorb E\n");
@@ -2779,50 +3070,24 @@ namespace OpenOrbitalOptimizer {
                        (double) (std::get<0>(all_energies[iorb])));
             }
 
-            // Enumerate the extremal vertices of the integer-filling
-            // polytope across whichever blocks the degenerate group spans.
-            // The dedup check below collapses gauge-equivalent skeletons in
-            // symmetric cases.
-            struct GroupOrb {
-              size_t local_block;     // block_index - iblock_start
-              size_t slot_offset;     // position among this block's group orbitals
-              Tbase capacity;
-            };
-            std::vector<GroupOrb> group_orbs;
-            std::vector<Tbase> capacities;
+            // Record the degenerate cluster so the collapsed attempt can build
+            // a single proportional filling in O(N_group) without enumerating
+            // all extremal vertices unless the full-polytope pass is needed.
+            auto & ginfo = group_info[iparticle];
+            ginfo.has_group = true;
+            ginfo.base_occupations = std::move(particle_occupations);
+            ginfo.orbital_index = orbital_index;
+            ginfo.num_left = num_left;
+            ginfo.maximum_capacity = maximum_capacity;
             std::map<size_t, size_t> next_offset_per_block;
             for(size_t iorb_idx=ifill; iorb_idx<jfill; iorb_idx++) {
               auto block_index = std::get<1>(all_energies[iorb_idx]);
               size_t local_block = block_index - iblock_start;
               size_t offset = next_offset_per_block[local_block]++;
-              const Tbase cap_i = maximum_occupation_(block_index);
-              group_orbs.push_back({local_block, offset, cap_i});
-              capacities.push_back(cap_i);
+              ginfo.group_orbs.push_back({local_block, offset,
+                                          maximum_occupation_(block_index)});
             }
-            const size_t N_group = group_orbs.size();
-
-            auto try_emit = [&](const std::vector<Tbase> & fills) {
-              auto iter_occupations = particle_occupations;
-              for(size_t k=0; k<N_group; k++) {
-                const auto & g = group_orbs[k];
-                iter_occupations[g.local_block](
-                  orbital_index(g.local_block) + g.slot_offset) = fills[k];
-              }
-              auto match = [this, &iter_occupations](const std::vector<Vector<Tbase>> & list_occ) {
-                Tbase sqdiff=Tbase(0);
-                for(size_t iblock=0; iblock<list_occ.size(); iblock++)
-                  sqdiff += (list_occ[iblock]-iter_occupations[iblock]).norm();
-                return sqdiff < occupation_change_threshold_;
-              };
-              auto idx = std::find_if(trial_occupations_per_particle[iparticle].begin(),
-                                      trial_occupations_per_particle[iparticle].end(),
-                                      match);
-              if(idx == trial_occupations_per_particle[iparticle].end())
-                trial_occupations_per_particle[iparticle].push_back(iter_occupations);
-            };
-
-            enumerate_cluster_vertices(capacities, num_left, try_emit);
-
+            any_degenerate_group = true;
             num_left = Tbase(0);
           }
 
@@ -2830,52 +3095,165 @@ namespace OpenOrbitalOptimizer {
         }
       }
 
-      // Hand the enumerated set back so later calls can hold it fixed.
-      if(!reuse_skeletons)
-        skeletons = trial_occupations_per_particle;
+      // Lazy full-vertex enumeration, invoked only when force_full,
+      // enumerate_only, or after the collapsed attempt fails to descend.
+      bool full_enumerated = reuse_skeletons;
+      auto enumerate_full_skeletons = [&]() {
+        if(full_enumerated) return;
+        full_enumerated = true;
+        for(size_t iparticle = 0; iparticle < n_particle_types; iparticle++) {
+          const auto & ginfo = group_info[iparticle];
+          if(!ginfo.has_group) {
+            full_skeletons[iparticle] = single_skeletons[iparticle];
+            continue;
+          }
+          if(ginfo.is_per_block) {
+            const size_t nblocks_iparticle = ginfo.base_occupations.size();
+            std::vector<std::vector<Vector<Tbase>>> per_block_trials(nblocks_iparticle);
+            for(size_t b = 0; b < nblocks_iparticle; b++)
+              per_block_trials[b].push_back(ginfo.base_occupations[b]);
+            for(const auto & bg : ginfo.block_groups) {
+              per_block_trials[bg.local_block].clear();
+              std::vector<Tbase> capacities(bg.n_group, bg.capacity);
+              const Tbase max_cap = Tbase(bg.n_group) * bg.capacity;
+              enumerate_cluster_vertices(
+                  capacities, bg.num_left, max_cap,
+                  [&](const std::vector<Tbase> & fills) {
+                    Vector<Tbase> cand = ginfo.base_occupations[bg.local_block];
+                    for(size_t k = 0; k < bg.n_group; k++)
+                      cand(bg.ifill + k) = fills[k];
+                    per_block_trials[bg.local_block].push_back(std::move(cand));
+                  });
+              if(per_block_trials[bg.local_block].empty())
+                per_block_trials[bg.local_block].push_back(
+                    ginfo.base_occupations[bg.local_block]);
+            }
+            std::vector<std::vector<Vector<Tbase>>> combined(1);
+            combined[0].reserve(nblocks_iparticle);
+            for(size_t b = 0; b < nblocks_iparticle; b++) {
+              std::vector<std::vector<Vector<Tbase>>> next;
+              next.reserve(combined.size() * per_block_trials[b].size());
+              for(const auto & prefix : combined) {
+                for(const auto & blk_occ : per_block_trials[b]) {
+                  auto extended = prefix;
+                  extended.push_back(blk_occ);
+                  next.push_back(std::move(extended));
+                }
+              }
+              combined = std::move(next);
+            }
+            full_skeletons[iparticle] = std::move(combined);
+            continue;
+          }
+
+          const size_t N_group = ginfo.group_orbs.size();
+          std::vector<Tbase> capacities(N_group);
+          for(size_t k = 0; k < N_group; k++)
+            capacities[k] = ginfo.group_orbs[k].capacity;
+          enumerate_cluster_vertices(
+              capacities, ginfo.num_left, ginfo.maximum_capacity,
+              [&](const std::vector<Tbase> & fills) {
+                auto iter_occupations = ginfo.base_occupations;
+                for(size_t k = 0; k < N_group; k++) {
+                  const auto & g = ginfo.group_orbs[k];
+                  iter_occupations[g.local_block](
+                      ginfo.orbital_index(g.local_block) + g.slot_offset) = fills[k];
+                }
+                full_skeletons[iparticle].push_back(std::move(iter_occupations));
+              });
+        }
+      };
 
       // Everything past this point evaluates densities. A caller that
-      // only wanted to know the shape of the polytope stops here.
-      if(enumerate_only)
+      // only wanted to know the shape of the polytope enumerates and stops here.
+      if(enumerate_only) {
+        enumerate_full_skeletons();
+        if(caller_wants_skeletons)
+          skeletons = full_skeletons;
         return false;
+      }
 
       // Skeleton-set attempts. When the full enumeration would yield
       // more skeletons than there are particle types (i.e. at least
       // one particle has a degenerate group whose integer occupation
       // patterns produce multiple vertices), first try a "smudged"
-      // pass where each particle's skeleton set collapses to its
-      // arithmetic mean: one skeleton per particle, one lambda per
-      // particle. That reduces npars from the enumerated total down
-      // to n_particle_types, cutting the vertex-evaluation cost from
-      // the pathological "high-symmetry guess" case (28 dimensions
-      // in the trace that motivated this) to a handful. Trust-region
-      // refits are only enabled on the fallback full-skeleton pass;
-      // the collapsed pass is a coarse first-approximation escape.
-      const size_t n_particle_types = number_of_blocks_per_particle_type_.size();
-      size_t full_npars = 0;
-      for(auto & trial: trial_occupations_per_particle)
-        full_npars += trial.size();
-      std::vector<std::vector<std::vector<std::vector<Vector<Tbase>>>>> attempts;
-      if(!force_full && full_npars > n_particle_types) {
-        auto collapsed = trial_occupations_per_particle;
-        for(auto & particle : collapsed) {
-          if(particle.size() < 2) continue;
-          auto avg = particle[0];
-          for(size_t s = 1; s < particle.size(); s++)
-            for(size_t b = 0; b < avg.size(); b++)
-              avg[b] += particle[s][b];
-          for(size_t b = 0; b < avg.size(); b++)
-            avg[b] /= Tbase(particle.size());
-          particle = { std::move(avg) };
+      // pass with one collapsed skeleton per particle (built lazily in
+      // O(N_group) without enumerating 2^N_group vertices when skeletons
+      // are not reused). Only if the collapsed attempt fails to descend
+      // do we enumerate and run the full-skeleton pass. Trust-region
+      // refits are only enabled on the fallback full-skeleton pass.
+      bool try_collapsed = false;
+      if(!force_full) {
+        if(reuse_skeletons) {
+          size_t full_npars = 0;
+          for(const auto & trial : full_skeletons)
+            full_npars += trial.size();
+          try_collapsed = (full_npars > n_particle_types);
+        } else {
+          try_collapsed = any_degenerate_group;
         }
-        attempts.push_back(std::move(collapsed));
       }
-      attempts.push_back(std::move(trial_occupations_per_particle));
+      const size_t n_attempts = try_collapsed ? 2 : 1;
 
+      SkeletonOccupations trial_occupations_per_particle(n_particle_types);
       last_oda_via_collapsed_ = false;
       bool overall_succ = false;
-      for(size_t iattempt = 0; iattempt < attempts.size() && !overall_succ; iattempt++) {
-        trial_occupations_per_particle = std::move(attempts[iattempt]);
+      for(size_t iattempt = 0; iattempt < n_attempts && !overall_succ; iattempt++) {
+        const bool this_attempt_is_collapsed = (try_collapsed && iattempt == 0);
+        const bool refits_enabled = (iattempt == n_attempts - 1);
+
+        if(this_attempt_is_collapsed) {
+          if(reuse_skeletons) {
+            trial_occupations_per_particle = full_skeletons;
+            for(auto & particle : trial_occupations_per_particle) {
+              if(particle.size() < 2) continue;
+              auto avg = particle[0];
+              for(size_t s = 1; s < particle.size(); s++)
+                for(size_t b = 0; b < avg.size(); b++)
+                  avg[b] += particle[s][b];
+              for(size_t b = 0; b < avg.size(); b++)
+                avg[b] /= Tbase(particle.size());
+              particle = { std::move(avg) };
+            }
+          } else {
+            trial_occupations_per_particle.assign(n_particle_types, {});
+            for(size_t iparticle = 0; iparticle < n_particle_types; iparticle++) {
+              const auto & ginfo = group_info[iparticle];
+              if(!ginfo.has_group) {
+                trial_occupations_per_particle[iparticle] = single_skeletons[iparticle];
+              } else if(ginfo.is_per_block) {
+                // Proportional interior filling within each block's own
+                // degenerate cluster: preserves every block's pinned count
+                // exactly while avoiding full vertex enumeration.
+                auto smudged = ginfo.base_occupations;
+                for(const auto & bg : ginfo.block_groups) {
+                  const Tbase occ_each = bg.num_left / Tbase(bg.n_group);
+                  for(size_t k = 0; k < bg.n_group; k++)
+                    smudged[bg.local_block](bg.ifill + k) = occ_each;
+                }
+                trial_occupations_per_particle[iparticle].push_back(std::move(smudged));
+              } else {
+                // Proportional interior filling n_k = c_k * num_left / max_cap:
+                // strictly inside the polytope, exact particle conservation,
+                // and identical to the vertex centroid for equal capacities.
+                auto smudged = ginfo.base_occupations;
+                const Tbase frac = ginfo.num_left / ginfo.maximum_capacity;
+                for(size_t k = 0; k < ginfo.group_orbs.size(); k++) {
+                  const auto & g = ginfo.group_orbs[k];
+                  smudged[g.local_block](
+                      ginfo.orbital_index(g.local_block) + g.slot_offset) =
+                      g.capacity * frac;
+                }
+                trial_occupations_per_particle[iparticle].push_back(std::move(smudged));
+              }
+            }
+          }
+        } else {
+          enumerate_full_skeletons();
+          if(caller_wants_skeletons)
+            skeletons = full_skeletons;
+          trial_occupations_per_particle = std::move(full_skeletons);
+        }
 
         if(exclude_reference) {
           // Reparametrise the polytope so the current density drops
@@ -2922,9 +3300,6 @@ namespace OpenOrbitalOptimizer {
                   "energy % .10f\n", (double) (reference_energy));
         }
 
-        const bool refits_enabled = (iattempt == attempts.size() - 1);
-        const bool this_attempt_is_collapsed =
-            (iattempt == 0 && attempts.size() > 1);
         if(iattempt > 0)
           log_(5, "Collapsed polytope did not descend; retrying with full skeleton set.\n");
         size_t npars = 0;
@@ -2935,7 +3310,7 @@ namespace OpenOrbitalOptimizer {
         // orbital_rotation_steps_after_oda_.
         last_polytope_dimension_ = npars;
         log_(5, "%i parameters in optimal damping (attempt %s)\n", (int) npars,
-             attempts.size() > 1
+             n_attempts > 1
                ? (iattempt == 0 ? "collapsed" : "full")
                : "full");
         log_flush_();
@@ -2945,7 +3320,7 @@ namespace OpenOrbitalOptimizer {
         // Build mixed density from a parameter vector lambda. Per
         // particle type, the lambda subvector has one entry per skeleton;
         // the residual (1 - sum) goes to the reference density.
-        auto interpolate_density = [this, &reference_orbitals, &reference_occupations, &new_orbitals, &trial_occupations_per_particle](const Vector<Tbase> & lambda) {
+        auto interpolate_density = [this, exclude_reference, &reference_orbitals, &reference_occupations, &new_orbitals, &trial_occupations_per_particle](const Vector<Tbase> & lambda) {
           Orbitals<Torb> interp_orbs(reference_orbitals.size());
           OrbitalOccupations<Tbase> interp_occs(reference_orbitals.size());
 
@@ -2984,60 +3359,135 @@ namespace OpenOrbitalOptimizer {
             Vector<Tbase> lam_p = lambda.segment(iparam, ntrial);
             HelperRoutines::project_onto_unit_simplex<Tbase>(lam_p);
             const Tbase lambda_sum = lam_p.sum();
+            const Tbase simplex_tol =
+                std::max<Tbase>(Tbase(10), Tbase(ntrial))
+                * std::numeric_limits<Tbase>::epsilon();
+            const Tbase w_old = std::max(Tbase(0), Tbase(1) - lambda_sum);
+            const bool at_new_vertex = (Tbase(1) - lambda_sum <= simplex_tol);
+            const bool at_old_vertex = (lambda_sum <= simplex_tol);
+            const Index nblocks_p = number_of_blocks_per_particle_type_(iparticle);
+            const size_t block_offset_p = particle_block_offset(iparticle);
+            std::vector<std::string> block_errors(static_cast<size_t>(nblocks_p));
 
-            for(size_t iblock_particle = 0; iblock_particle < (size_t)number_of_blocks_per_particle_type_(iparticle); iblock_particle++) {
-              size_t iblock = iblock_particle + particle_block_offset(iparticle);
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic) if(nblocks_p > 1)
+#endif
+            for(Index ibp = 0; ibp < nblocks_p; ibp++) {
+              const size_t iblock_particle = static_cast<size_t>(ibp);
+              size_t iblock = iblock_particle + block_offset_p;
               if(empty_block(iblock))
                 continue;
-
-              Matrix<Torb> old_dm = build_density_block_(
-                  reference_orbitals[iblock], reference_occupations[iblock],
-                  maximum_occupation_(iblock));
 
               Vector<Tbase> new_occ = lam_p(0)*trial_occupations_per_particle[iparticle][0][iblock_particle];
               for(size_t itrial=1; itrial<ntrial; itrial++)
                 new_occ += lam_p(itrial)*trial_occupations_per_particle[iparticle][itrial][iblock_particle];
 
-              Matrix<Torb> new_dm = build_density_block_(
-                  new_orbitals[iblock], new_occ, maximum_occupation_(iblock));
-              Matrix<Torb> mix_dm = (Tbase(1) - lambda_sum)*old_dm + new_dm;
-
-              // Unlike the DIIS extrapolation this *is* a convex
-              // combination -- lam_p was just projected onto its
-              // simplex -- so the mixed density must be positive
-              // semidefinite and must carry the trace its ingredients
-              // carried. Both are invariants of the step, so they are
-              // enforced below rather than left to the accuracy of the
-              // eigendecomposition.
-              //
-              // The abort guard is what distinguishes noise from a
-              // genuinely corrupt density, and it fires below
-              // -eps^(1/4) (~1.2e-4 in double, 1e-8 in quad). That is
-              // deliberately loose: a density projected between basis
-              // sets and then mixed has an eigendecomposition carrying
-              // error of order cond * eps, which can be thousands of
-              // epsilons. It is checked on the raw occupations, before
-              // the clean-up below hides anything from it.
               const Tbase eps_occ   = std::numeric_limits<Tbase>::epsilon();
               const Tbase occ_scale = std::max(Tbase(1), maximum_occupation_(iblock));
               const Tbase fail_tol  = std::sqrt(std::sqrt(eps_occ)) * occ_scale;
+              const Tbase target_trace =
+                  w_old * reference_occupations[iblock].sum() + new_occ.sum();
 
-              // Nothing is snapped to zero here: see
-              // conserve_block_occupations_ for why discarding small
-              // occupations is not free.
-              natural_orbitals_(mix_dm, Tbase(0),
-                                interp_orbs[iblock], interp_occs[iblock]);
-              require_nonnegative_occupations_(interp_occs[iblock], iblock,
-                                               fail_tol);
+              // Fast path when the mixed density is already diagonal in a
+              // single orthonormal basis: canonical ODA axis vertices
+              // (1 - lambda_sum == 0), lambda == 0, or exclude_reference
+              // (where reference_orbitals == new_orbitals).
+              if(at_new_vertex &&
+                 new_orbitals[iblock].rows() == new_orbitals[iblock].cols()) {
+                sort_natural_orbitals_descending_(
+                    new_orbitals[iblock], new_occ,
+                    interp_orbs[iblock], interp_occs[iblock]);
+              } else if(at_old_vertex &&
+                        reference_orbitals[iblock].rows() == reference_orbitals[iblock].cols()) {
+                sort_natural_orbitals_descending_(
+                    reference_orbitals[iblock], reference_occupations[iblock],
+                    interp_orbs[iblock], interp_occs[iblock]);
+              } else if(exclude_reference &&
+                        new_orbitals[iblock].rows() == new_orbitals[iblock].cols()) {
+                Vector<Tbase> comb_occ =
+                    w_old * reference_occupations[iblock] + new_occ;
+                sort_natural_orbitals_descending_(
+                    new_orbitals[iblock], comb_occ,
+                    interp_orbs[iblock], interp_occs[iblock]);
+              } else {
+                // Interior mixture of two distinct orbital bases. Use the
+                // low-rank QR + r x r eigensolve path whenever total active
+                // rank r < N / 3, falling back to dense natural_orbitals_
+                // otherwise.
+                const Index N = new_orbitals[iblock].rows();
+                const Tbase act_tol = Tbase(10) * maximum_occupation_(iblock) * eps_occ;
+                const auto & ref_occ_b = reference_occupations[iblock];
+                Index k_old = 0;
+                for(Index k = 0; k < ref_occ_b.size(); k++)
+                  if(std::abs(w_old * ref_occ_b(k)) > act_tol) ++k_old;
+                Index k_new = 0;
+                for(Index k = 0; k < new_occ.size(); k++)
+                  if(std::abs(new_occ(k)) > act_tol) ++k_new;
+                const Index r = k_old + k_new;
+
+                if(r == 0) {
+                  if(new_orbitals[iblock].rows() == new_orbitals[iblock].cols())
+                    interp_orbs[iblock] = new_orbitals[iblock];
+                  else
+                    interp_orbs[iblock] = Matrix<Torb>::Identity(N, N);
+                  interp_occs[iblock] = Vector<Tbase>::Zero(N);
+                } else if(r * 3 < N) {
+                  Matrix<Torb> A(N, r);
+                  Vector<Tbase> signs(r);
+                  Index col = 0;
+                  for(Index k = 0; k < ref_occ_b.size(); k++) {
+                    const Tbase wn = w_old * ref_occ_b(k);
+                    if(std::abs(wn) > act_tol) {
+                      A.col(col) = std::sqrt(std::abs(wn)) * reference_orbitals[iblock].col(k);
+                      signs(col) = (wn >= Tbase(0)) ? Tbase(1) : Tbase(-1);
+                      ++col;
+                    }
+                  }
+                  for(Index k = 0; k < new_occ.size(); k++) {
+                    const Tbase wn = new_occ(k);
+                    if(std::abs(wn) > act_tol) {
+                      A.col(col) = std::sqrt(std::abs(wn)) * new_orbitals[iblock].col(k);
+                      signs(col) = (wn >= Tbase(0)) ? Tbase(1) : Tbase(-1);
+                      ++col;
+                    }
+                  }
+                  natural_orbitals_lowrank_(A, signs, Tbase(0),
+                                            interp_orbs[iblock], interp_occs[iblock]);
+                } else {
+                  Matrix<Torb> old_dm = build_density_block_(
+                      reference_orbitals[iblock], reference_occupations[iblock],
+                      maximum_occupation_(iblock));
+                  Matrix<Torb> new_dm = build_density_block_(
+                      new_orbitals[iblock], new_occ, maximum_occupation_(iblock));
+                  Matrix<Torb> mix_dm = w_old * old_dm + new_dm;
+                  // Nothing is snapped to zero here: see
+                  // conserve_block_occupations_ for why discarding small
+                  // occupations is not free.
+                  natural_orbitals_(mix_dm, Tbase(0),
+                                    interp_orbs[iblock], interp_occs[iblock]);
+                }
+              }
+
+              // Capture non-negativity violation rather than throwing across
+              // an OpenMP barrier; rethrow deterministically after the loop.
+              if(interp_occs[iblock].size() > 0 &&
+                 interp_occs[iblock].minCoeff() < -fail_tol) {
+                std::ostringstream oss;
+                oss << "Negative natural occupation numbers in block " << iblock
+                    << "!\n" << interp_occs[iblock];
+                block_errors[iblock_particle] = oss.str();
+                continue;
+              }
               // The target trace comes from the ingredients, not from
               // mix_dm: the orbitals are orthonormal, so each block's
               // density has the trace its occupation vector sums to,
               // and reading it off the inputs keeps the target free of
               // the very roundoff being corrected for.
-              conserve_block_occupations_(
-                  interp_occs[iblock],
-                  (Tbase(1) - lambda_sum) * reference_occupations[iblock].sum()
-                    + new_occ.sum());
+              conserve_block_occupations_(interp_occs[iblock], target_trace);
+            }
+            for(Index ibp = 0; ibp < nblocks_p; ibp++) {
+              if(!block_errors[static_cast<size_t>(ibp)].empty())
+                throw std::logic_error(block_errors[static_cast<size_t>(ibp)]);
             }
             iparam += ntrial;
           }
@@ -3053,22 +3503,32 @@ namespace OpenOrbitalOptimizer {
           return std::make_pair(dm, fock);
         };
 
-        // Trace of ``(D_a - D_b) F`` given pre-materialised density
-        // blocks. Uses tr(A F) = sum_{ij} A(i,j) * F(j,i) evaluated as
-        // an element-wise product sum -- O(N^2) instead of the O(N^3)
-        // matmul-then-trace form. Combined with the pre-materialised
-        // density blocks this collapses the axis-Hessian construction
-        // from O(npars^2 * N^3) to O(npars * N^3 + npars^2 * N^2).
-        auto trace_diff = [this](const std::vector<Matrix<Torb>> & D_a,
-                                 const std::vector<Matrix<Torb>> & D_b,
-                                 const FockMatrix<Torb> & fock) {
+        // Trace of ``(D_a - D_b) F`` over blocks [b_begin, b_end) given
+        // pre-materialised Hermitian density blocks: since D_a - D_b is
+        // Hermitian, Re(tr((D_a - D_b) F)) equals Re(vec(D_a - D_b)^dagger
+        // vec(F)), evaluated as a contiguous unit-stride dot product with
+        // zero temporary matrix allocation.
+        auto trace_diff_range = [this](const std::vector<Matrix<Torb>> & D_a,
+                                       const std::vector<Matrix<Torb>> & D_b,
+                                       const FockMatrix<Torb> & fock,
+                                       size_t b_begin, size_t b_end) {
           Tbase tr = Tbase(0);
-          for(size_t iblock=0; iblock<fock.size(); iblock++) {
+          for(size_t iblock = b_begin; iblock < b_end; iblock++) {
             if(empty_block(iblock))
               continue;
-            tr += tr_of_product_(D_a[iblock] - D_b[iblock], fock[iblock]);
+            const Index sz = fock[iblock].size();
+            const Eigen::Map<const Vector<Torb>> va(D_a[iblock].data(), sz);
+            const Eigen::Map<const Vector<Torb>> vb(D_b[iblock].data(), sz);
+            const Eigen::Map<const Vector<Torb>> vf(fock[iblock].data(), sz);
+            tr += std::real((va - vb).dot(vf));
           }
           return tr;
+        };
+        auto trace_diff = [&trace_diff_range](
+                              const std::vector<Matrix<Torb>> & D_a,
+                              const std::vector<Matrix<Torb>> & D_b,
+                              const FockMatrix<Torb> & fock) {
+          return trace_diff_range(D_a, D_b, fock, 0, fock.size());
         };
 
         Vector<Tbase> x0 = Vector<Tbase>::Zero(npars);
@@ -3117,18 +3577,61 @@ namespace OpenOrbitalOptimizer {
         for(size_t i=0; i<npars; i++)
           D_axis[i] = build_density_blocks_(evaluations[i].first);
 
+        // Map each axis parameter to its owning particle type, local trial
+        // index, and block slice [b_begin, b_end). Because axis i leaves all
+        // other particle types at D_orig, D_axis[i] - D_orig vanishes outside
+        // that particle's blocks.
+        std::vector<size_t> axis_particle(npars);
+        std::vector<size_t> axis_trial(npars);
+        std::vector<size_t> axis_b_begin(npars);
+        std::vector<size_t> axis_b_end(npars);
+        {
+          size_t idx_ax = 0;
+          for(size_t p = 0; p < n_particle_types; p++) {
+            const size_t b0 = static_cast<size_t>(particle_block_offset(p));
+            const size_t b1 = b0 + static_cast<size_t>(number_of_blocks_per_particle_type_(p));
+            for(size_t t = 0; t < trial_occupations_per_particle[p].size(); t++) {
+              axis_particle[idx_ax] = p;
+              axis_trial[idx_ax] = t;
+              axis_b_begin[idx_ax] = b0;
+              axis_b_end[idx_ax] = b1;
+              ++idx_ax;
+            }
+          }
+        }
+
         Vector<Tbase> grad(npars);
-        for(size_t i=0; i<npars; i++)
-          grad(i) = trace_diff(D_axis[i], D_orig, F_orig);
+        const Index npars_idx = static_cast<Index>(npars);
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic) if(npars_idx > 1)
+#endif
+        for(Index ii = 0; ii < npars_idx; ii++) {
+          const size_t i = static_cast<size_t>(ii);
+          grad(i) = trace_diff_range(D_axis[i], D_orig, F_orig,
+                                     axis_b_begin[i], axis_b_end[i]);
+        }
+        // Precompute T_mat(i, j) = tr((D_axis[i] - D_orig) * F_j) once in
+        // parallel (summed only over axis i's particle blocks). This supplies
+        // both the off-diagonal Hessian entries and all 1D axis slopes at t=1
+        // in npars^2 traces total without loss of precision.
+        Matrix<Tbase> T_mat(npars, npars);
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic) if(npars_idx > 1)
+#endif
+        for(Index ii = 0; ii < npars_idx; ii++) {
+          const size_t i = static_cast<size_t>(ii);
+          for(size_t j = 0; j < npars; j++)
+            T_mat(i, j) = trace_diff_range(D_axis[i], D_orig,
+                                           evaluations[j].second.second,
+                                           axis_b_begin[i], axis_b_end[i]);
+        }
         Matrix<Tbase> hess(npars, npars);
-        for(size_t i=0; i<npars; i++) {
+        for(size_t i = 0; i < npars; i++) {
           Tbase E_i = evaluations[i].second.first;
           hess(i, i) = 2*(E_i - E_orig - grad(i));
-          for(size_t j=i+1; j<npars; j++) {
-            const auto & F_j = evaluations[j].second.second;
-            const auto & F_i = evaluations[i].second.second;
-            Tbase from_j = trace_diff(D_axis[i], D_orig, F_j) - grad(i);
-            Tbase from_i = trace_diff(D_axis[j], D_orig, F_i) - grad(j);
+          for(size_t j = i + 1; j < npars; j++) {
+            Tbase from_j = T_mat(i, j) - grad(i);
+            Tbase from_i = T_mat(j, i) - grad(j);
             hess(i, j) = (Tbase(1)/Tbase(2))*(from_j + from_i);
             hess(j, i) = hess(i, j);
           }
@@ -3246,28 +3749,127 @@ namespace OpenOrbitalOptimizer {
         for(size_t i=0; i<npars; i++) {
           Tbase E_i = evaluations[i].second.first;
           Tbase g_i = grad(i);
-          Tbase slope_at_1 = trace_diff(D_axis[i], D_orig, evaluations[i].second.second);
-          add_cubic_candidates(E_orig, g_i, E_i, slope_at_1,
+          add_cubic_candidates(E_orig, g_i, E_i, T_mat(i, i),
                                std::string("cubic axis ") + std::to_string(i),
                                [i](Tbase z, Vector<Tbase> & xc) { xc(i) = z; });
         }
         // Pair-diagonal cubics along each edge from vertex e_i to vertex
         // e_j, parameterised by t with lambda = (1-t) e_i + t e_j.
-        for(size_t i=0; i<npars; i++) {
-          for(size_t j=i+1; j<npars; j++) {
+        //
+        // For intra-particle edges (axis_particle[i] == axis_particle[j]),
+        // both vertices share the exact same orthonormal basis new_orbitals
+        // and differ only on the small set of varying orbitals (typically the
+        // degenerate cluster). Computing
+        //   tr((D_j - D_i) * F) = sum_v (n_j(v) - n_i(v)) * Re(c_v^dag F c_v)
+        // differences the occupations directly (preserving full relative
+        // accuracy even for coalescing skeletons, with zero core-orbital
+        // cancellation) in O(npars * N_var * N^2 + npars^2 * N_var) instead
+        // of npars*(npars-1) full N^2 traces. Inter-particle edges use
+        // direct trace_diff(D_axis[j], D_axis[i], F) in parallel.
+        bool all_new_orbs_square = true;
+        for(size_t b = 0; b < new_orbitals.size(); b++) {
+          if(!empty_block(b) && new_orbitals[b].rows() != new_orbitals[b].cols()) {
+            all_new_orbs_square = false;
+            break;
+          }
+        }
+        using VaryingOrb = std::tuple<size_t, size_t, Index>; // (iblock, local_block, iorb)
+        std::vector<std::vector<VaryingOrb>> varying_orbs(n_particle_types);
+        std::vector<std::vector<Tbase>> eps_var(npars);
+        if(all_new_orbs_square) {
+          for(size_t p = 0; p < n_particle_types; p++) {
+            const auto & trials_p = trial_occupations_per_particle[p];
+            if(trials_p.size() < 2) continue;
+            const size_t b0 = static_cast<size_t>(particle_block_offset(p));
+            const size_t nb = static_cast<size_t>(number_of_blocks_per_particle_type_(p));
+            for(size_t bp = 0; bp < nb; bp++) {
+              const size_t iblock = b0 + bp;
+              if(empty_block(iblock)) continue;
+              const Index norb = trials_p[0][bp].size();
+              for(Index iorb = 0; iorb < norb; iorb++) {
+                const Tbase n0 = trials_p[0][bp](iorb);
+                bool varies = false;
+                for(size_t t = 1; t < trials_p.size(); t++) {
+                  if(trials_p[t][bp](iorb) != n0) {
+                    varies = true;
+                    break;
+                  }
+                }
+                if(varies)
+                  varying_orbs[p].emplace_back(iblock, bp, iorb);
+              }
+            }
+          }
+          // Evaluate Re(c_v^dag F_k c_v) once per vertex k for its particle's
+          // varying orbitals.
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic) if(npars_idx > 1)
+#endif
+          for(Index ki = 0; ki < npars_idx; ki++) {
+            const size_t k = static_cast<size_t>(ki);
+            const size_t p = axis_particle[k];
+            const auto & vorbs = varying_orbs[p];
+            eps_var[k].resize(vorbs.size());
+            const auto & F_k = evaluations[k].second.second;
+            for(size_t v = 0; v < vorbs.size(); v++) {
+              const size_t iblock = std::get<0>(vorbs[v]);
+              const Index iorb = std::get<2>(vorbs[v]);
+              const auto c_v = new_orbitals[iblock].col(iorb);
+              eps_var[k][v] = std::real(c_v.dot(F_k[iblock] * c_v));
+            }
+          }
+        }
+
+        std::vector<std::pair<size_t, size_t>> edge_pairs;
+        edge_pairs.reserve(npars * (npars > 0 ? npars - 1 : 0) / 2);
+        for(size_t i = 0; i < npars; i++)
+          for(size_t j = i + 1; j < npars; j++)
+            edge_pairs.emplace_back(i, j);
+        std::vector<std::pair<Tbase, Tbase>> edge_slopes(edge_pairs.size());
+        const Index nedges_idx = static_cast<Index>(edge_pairs.size());
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic) if(nedges_idx > 1)
+#endif
+        for(Index ei = 0; ei < nedges_idx; ei++) {
+          const size_t e = static_cast<size_t>(ei);
+          const size_t i = edge_pairs[e].first;
+          const size_t j = edge_pairs[e].second;
+          if(all_new_orbs_square && axis_particle[i] == axis_particle[j]) {
+            const size_t p = axis_particle[i];
+            const size_t ti = axis_trial[i];
+            const size_t tj = axis_trial[j];
+            const auto & vorbs = varying_orbs[p];
+            Tbase s_i = Tbase(0);
+            Tbase s_j = Tbase(0);
+            for(size_t v = 0; v < vorbs.size(); v++) {
+              const size_t bp = std::get<1>(vorbs[v]);
+              const Index iorb = std::get<2>(vorbs[v]);
+              const Tbase dn =
+                  trial_occupations_per_particle[p][tj][bp](iorb)
+                  - trial_occupations_per_particle[p][ti][bp](iorb);
+              s_i += dn * eps_var[i][v];
+              s_j += dn * eps_var[j][v];
+            }
+            edge_slopes[e].first = s_i;
+            edge_slopes[e].second = s_j;
+          } else {
             const auto & F_i = evaluations[i].second.second;
             const auto & F_j = evaluations[j].second.second;
-            Tbase E_i = evaluations[i].second.first;
-            Tbase E_j = evaluations[j].second.first;
-            Tbase slope_i = trace_diff(D_axis[j], D_axis[i], F_i);
-            Tbase slope_j = trace_diff(D_axis[j], D_axis[i], F_j);
-            add_cubic_candidates(E_i, slope_i, E_j, slope_j,
-                                 std::string("cubic edge ") + std::to_string(i) + "-" + std::to_string(j),
-                                 [i,j](Tbase z, Vector<Tbase> & xc) {
-                                   xc(i) = Tbase(1) - z;
-                                   xc(j) = z;
-                                 });
+            edge_slopes[e].first = trace_diff(D_axis[j], D_axis[i], F_i);
+            edge_slopes[e].second = trace_diff(D_axis[j], D_axis[i], F_j);
           }
+        }
+        for(size_t e = 0; e < edge_pairs.size(); e++) {
+          const size_t i = edge_pairs[e].first;
+          const size_t j = edge_pairs[e].second;
+          Tbase E_i = evaluations[i].second.first;
+          Tbase E_j = evaluations[j].second.first;
+          add_cubic_candidates(E_i, edge_slopes[e].first, E_j, edge_slopes[e].second,
+                               std::string("cubic edge ") + std::to_string(i) + "-" + std::to_string(j),
+                               [i,j](Tbase z, Vector<Tbase> & xc) {
+                                 xc(i) = Tbase(1) - z;
+                                 xc(j) = z;
+                               });
         }
 
         // Rank candidates by their model-predicted energy so the trial
@@ -3450,6 +4052,12 @@ namespace OpenOrbitalOptimizer {
         // "Density matrix difference ..." line twice per ODA iteration.
         clear_orbital_rotation_history_();
       }
+      // Honour the skeletons out-parameter contract whenever the caller passed
+      // an empty SkeletonOccupations reference, even if the collapsed pass succeeded.
+      if(caller_wants_skeletons && skeletons.empty()) {
+        enumerate_full_skeletons();
+        skeletons = full_skeletons;
+      }
       // Update the active-rotation count seen at the new iterate so the
       // outer state machine can size its orbital-rotation burst from it.
       last_active_rotation_count_ = compute_active_rotation_count();
@@ -3572,26 +4180,24 @@ namespace OpenOrbitalOptimizer {
       if(orbital_history_.empty()) return false;
 
       ctx.n_ref = get_orbital_occupations();
-      auto C_ref = get_orbitals();
-      auto F_ref = get_fock_matrix();
       ctx.E_ref = get_energy();
-      size_t nblocks = C_ref.size();
+      size_t nblocks = ctx.n_ref.size();
       ctx.is_complex = Eigen::NumTraits<Torb>::IsComplex;
 
-      // Step 1: pseudo-diagonalise F within equal-occupation sub-blocks.
-      pseudo_canonicalise_(C_ref, F_ref, ctx.n_ref, ctx.C_pseudo, ctx.eps);
+      // Step 1: pseudo-diagonalise F within equal-occupation sub-blocks
+      // (reusing the per-iterate cache and returning F_pseudo directly
+      // without recomputing C_pseudo^dag F_ref C_pseudo).
+      FockMatrix<Torb> F_pseudo;
+      pseudo_canonicalise_current_(ctx.C_pseudo, ctx.eps, F_pseudo);
 
       // Step 2: collect orbital-rotation degrees of freedom (i > j
       // pairs within the same block, with non-trivially different
       // occupations). Equal-occupation pairs are gauge directions
       // and excluded.
-      std::vector<Matrix<Torb>> F_pseudo(nblocks);
       for(size_t b = 0; b < nblocks; b++) {
         if(empty_block(b) || ctx.C_pseudo[b].cols() == 0) {
-          F_pseudo[b].resize(0, 0);
           continue;
         }
-        F_pseudo[b] = ctx.C_pseudo[b].adjoint() * F_ref[b] * ctx.C_pseudo[b];
         Index n_b = ctx.C_pseudo[b].cols();
         for(Index i = 0; i < n_b; i++)
           for(Index j = 0; j < i; j++)
@@ -3702,26 +4308,55 @@ namespace OpenOrbitalOptimizer {
 
     /// Maximum step length along exp(t K): one quasi-period of the
     /// largest-magnitude eigenvalue of -i K (which is real, since K
-    /// is anti-Hermitian).
+    /// is anti-Hermitian), i.e. pi / (2 ||K||_2).
     Tbase t_max_for_K_(const Orbitals<Torb> & K) const {
+      const Index nblocks = static_cast<Index>(K.size());
+      std::vector<Tbase> block_max_abs(K.size(), Tbase(0));
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic) if(nblocks > 1)
+#endif
+      for(Index b = 0; b < nblocks; b++) {
+        const size_t ub = static_cast<size_t>(b);
+        if(K[ub].size() == 0) continue;
+        block_max_abs[ub] = spectral_norm_antihermitian(K[ub]);
+      }
       Tbase t_max = std::numeric_limits<Tbase>::max();
       for(size_t b = 0; b < K.size(); b++) {
-        if(K[b].size() == 0) continue;
-        Matrix<std::complex<Tbase>> KI = K[b].template cast<std::complex<Tbase>>() * std::complex<Tbase>(Tbase{0}, Tbase{-1});
-        // Hermitize to suppress eig_sym roundoff warnings; -iK is
-        // analytically Hermitian for anti-Hermitian K.
-        KI = std::complex<Tbase>(Tbase{(Tbase(1)/Tbase(2))}) * (KI + KI.adjoint().eval());
-        // Only the extreme eigenvalue is wanted, so the eigenvectors are
-        // not formed: the step length is a trust radius, and the
-        // rotation itself is built by expm_antihermitian.
-        Eigen::SelfAdjointEigenSolver<Matrix<std::complex<Tbase>>> es(KI, Eigen::EigenvaluesOnly);
-        Vector<Tbase> ev = es.eigenvalues();
-        if(ev.size() > 0) {
-          Tbase max_abs = ev.array().abs().maxCoeff();
-          if(max_abs > 0) t_max = std::min(t_max, Tbase(M_PI / 2) / max_abs);
-        }
+        if(block_max_abs[b] > Tbase(0))
+          t_max = std::min(t_max, Tbase(M_PI / 2) / block_max_abs[b]);
       }
       return t_max;
+    }
+
+    /// Partition orbital indices {0, ..., N - 1} in a block into an active set
+    /// and a passive equal-occupation set (either near 0 or near max_occ,
+    /// whichever is larger) such that every pair (i, j) in passive_idx has
+    /// |n(i) - n(j)| < occupation_change_threshold_, guaranteeing K(V, V) = 0
+    /// and that no rotation DOF lies inside V x V.
+    void partition_rotation_orbitals_(
+        const OrbitalBlockOccupations<Tbase> & n_b,
+        Tbase max_occ,
+        std::vector<Index> & active_idx,
+        std::vector<Index> & passive_idx) const {
+      const Index n = n_b.size();
+      const Tbase half_tol = occupation_change_threshold_ / Tbase(2);
+      Index cnt_zero = 0;
+      Index cnt_full = 0;
+      for(Index i = 0; i < n; i++) {
+        if(std::abs(n_b(i)) < half_tol) ++cnt_zero;
+        if(std::abs(n_b(i) - max_occ) < half_tol) ++cnt_full;
+      }
+      const Tbase anchor = (cnt_zero >= cnt_full) ? Tbase(0) : max_occ;
+      active_idx.clear();
+      passive_idx.clear();
+      active_idx.reserve(static_cast<size_t>(n));
+      passive_idx.reserve(static_cast<size_t>(n));
+      for(Index i = 0; i < n; i++) {
+        if(std::abs(n_b(i) - anchor) < half_tol)
+          passive_idx.push_back(i);
+        else
+          active_idx.push_back(i);
+      }
     }
 
     /// Evaluate the Fock builder at the rotated iterate
@@ -3733,13 +4368,22 @@ namespace OpenOrbitalOptimizer {
                           const OrbitalOccupations<Tbase> & occupations) {
       size_t nblocks = ctx.C_pseudo.size();
       Orbitals<Torb> C_new(nblocks);
-      for(size_t b = 0; b < nblocks; b++) {
+      const Index nblocks_idx = static_cast<Index>(nblocks);
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic) if(nblocks_idx > 1)
+#endif
+      for(Index bi = 0; bi < nblocks_idx; bi++) {
+        const size_t b = static_cast<size_t>(bi);
         if(ctx.C_pseudo[b].cols() == 0) {
           C_new[b] = ctx.C_pseudo[b];
           continue;
         }
+        std::vector<Index> active_idx, passive_idx;
+        partition_rotation_orbitals_(ctx.n_ref[b], maximum_occupation_(b),
+                                     active_idx, passive_idx);
         Matrix<Torb> tK = t * K[b];
-        C_new[b] = ctx.C_pseudo[b] * expm_antihermitian(tK);
+        C_new[b] = apply_expm_antihermitian_lowrank(
+            ctx.C_pseudo[b], tK, active_idx, passive_idx);
       }
       DensityMatrix<Torb, Tbase> dm = std::make_pair(C_new, occupations);
       auto fock = fock_builder_(dm);
@@ -3751,7 +4395,9 @@ namespace OpenOrbitalOptimizer {
     /// iterate. On the rotations
     ///     g_a = 2 Re[(C_trial^dag F_trial C_trial)_{i,j}](n_j - n_i),
     /// and on the occupations the diagonal of the same matrix, Janak's
-    /// dE/dn_k. F^MO is computed once per block and reused.
+    /// dE/dn_k. Only the active rows of F^MO are formed when k < N/2
+    /// (O(N^2 k) on rotation-only steps; one F_sym * C_trial product
+    /// plus O(N^2) diagonal reduction when ``need_g_occ`` is true).
     ///
     /// The occupation weights come from the trial point's own
     /// occupations rather than the reference's, which is what makes
@@ -3765,11 +4411,59 @@ namespace OpenOrbitalOptimizer {
                             const FockMatrix<Torb> & F_trial,
                             const OrbitalOccupations<Tbase> & n_trial,
                             Vector<Tbase> & g_rot,
-                            Vector<Tbase> & g_occ) const {
-      std::vector<Matrix<Torb>> F_MO(C_trial.size());
-      for(size_t b = 0; b < C_trial.size(); b++) {
-        if(C_trial[b].cols() == 0) continue;
-        F_MO[b] = C_trial[b].adjoint() * F_trial[b] * C_trial[b];
+                            Vector<Tbase> & g_occ,
+                            bool need_g_occ = true) const {
+      const size_t nblocks = C_trial.size();
+      std::vector<Matrix<Torb>> F_MO(nblocks);
+      std::vector<Vector<Tbase>> diag_F_MO(nblocks);
+      std::vector<uint8_t> use_full(nblocks, 0);
+      std::vector<std::vector<Index>> active_row(nblocks);
+
+      const Index nblocks_idx = static_cast<Index>(nblocks);
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic) if(nblocks_idx > 1)
+#endif
+      for(Index bi = 0; bi < nblocks_idx; bi++) {
+        const size_t b = static_cast<size_t>(bi);
+        const Index n_b = C_trial[b].cols();
+        if(n_b == 0) continue;
+        std::vector<Index> active_idx, passive_idx;
+        partition_rotation_orbitals_(ctx.n_ref[b], maximum_occupation_(b),
+                                     active_idx, passive_idx);
+        const Index k = static_cast<Index>(active_idx.size());
+        if(k == 0 && !need_g_occ) continue;
+        // Symmetrise F_trial before projecting, matching compute_orbitals,
+        // commutator_block_, and pseudo_canonicalise_, so grid-based Fock
+        // builders with a small anti-Hermitian residual yield identical
+        // gradients regardless of whether i or j falls in the active set.
+        Matrix<Torb> F_sym =
+            (Tbase(1)/Tbase(2)) * (F_trial[b] + F_trial[b].adjoint());
+        if(k * 2 < n_b) {
+          Matrix<Torb> C_act;
+          if(k > 0) {
+            active_row[b].assign(static_cast<size_t>(n_b), Index{-1});
+            C_act.resize(C_trial[b].rows(), k);
+            for(Index r = 0; r < k; r++) {
+              const Index idx = active_idx[static_cast<size_t>(r)];
+              active_row[b][static_cast<size_t>(idx)] = r;
+              C_act.col(r) = C_trial[b].col(idx);
+            }
+          }
+          if(need_g_occ) {
+            const Matrix<Torb> FC = F_sym * C_trial[b];
+            diag_F_MO[b] =
+                C_trial[b].conjugate().cwiseProduct(FC).colwise().sum().real().transpose();
+            if(k > 0)
+              F_MO[b] = C_act.adjoint() * FC;
+          } else {
+            F_MO[b] = (C_act.adjoint() * F_sym) * C_trial[b];
+          }
+        } else {
+          use_full[b] = 1;
+          F_MO[b] = C_trial[b].adjoint() * F_sym * C_trial[b];
+          if(need_g_occ)
+            diag_F_MO[b] = F_MO[b].diagonal().real();
+        }
       }
       g_rot = Vector<Tbase>::Zero(ctx.n_par);
       for(size_t a = 0; a < ctx.n_dof; a++) {
@@ -3777,17 +4471,36 @@ namespace OpenOrbitalOptimizer {
         size_t b = std::get<0>(dof);
         Index i = std::get<1>(dof);
         Index j = std::get<2>(dof);
-        Torb Fij = F_MO[b](i, j);
+        Torb Fij;
+        if(use_full[b]) {
+          Fij = F_MO[b](i, j);
+        } else {
+          const Index ri = active_row[b][static_cast<size_t>(i)];
+          if(ri >= 0) {
+            Fij = F_MO[b](ri, j);
+          } else {
+            const Index rj = active_row[b][static_cast<size_t>(j)];
+            const Torb Fji = F_MO[b](rj, i);
+            if constexpr (Eigen::NumTraits<Torb>::IsComplex)
+              Fij = std::conj(Fji);
+            else
+              Fij = Fji;
+          }
+        }
         Tbase dn = n_trial[b](j) - n_trial[b](i);
         g_rot(a) = 2 * std::real(Fij) * dn;
         if(ctx.is_complex)
           g_rot(ctx.n_dof + a) = 2 * std::imag(Fij) * dn;
       }
-      g_occ = Vector<Tbase>::Zero((Index) ctx.n_occ);
-      for(size_t k = 0; k < ctx.n_occ; k++) {
-        const size_t b = ctx.occupation_block[k];
-        const Index i = (Index) (k - ctx.occupation_offset[b]);
-        g_occ((Index) k) = std::real(F_MO[b](i, i));
+      if(need_g_occ) {
+        g_occ = Vector<Tbase>::Zero((Index) ctx.n_occ);
+        for(size_t k = 0; k < ctx.n_occ; k++) {
+          const size_t b = ctx.occupation_block[k];
+          const Index i = (Index) (k - ctx.occupation_offset[b]);
+          g_occ((Index) k) = diag_F_MO[b](i);
+        }
+      } else {
+        g_occ.resize(0);
       }
     }
 
@@ -3928,7 +4641,8 @@ namespace OpenOrbitalOptimizer {
           // where the interior minimum of a non-monotonic profile sits.
           Vector<Tbase> g_t, g_occ_t;
           gradient_at_trial_(ctx, trial_result.first.first,
-                             trial_result.second.second, n_t, g_t, g_occ_t);
+                             trial_result.second.second, n_t, g_t, g_occ_t,
+                             /*need_g_occ=*/d_occ.size() > 0);
           Tbase slope_t = joint_slope_(ctx, d, g_t, d_occ, g_occ_t);
 
           // Record info for the outer sigma cubic Hermite (only the
@@ -4559,8 +5273,9 @@ namespace OpenOrbitalOptimizer {
       // acceptable precisely because the directions that squaring
       // hurts are the ones being dropped.
       const Matrix<Tbase> gram = S.transpose() * S;
-      Eigen::SelfAdjointEigenSolver<Matrix<Tbase>> es(gram);
-      const Vector<Tbase> ev = es.eigenvalues();
+      Vector<Tbase> ev;
+      Matrix<Tbase> gram_evecs;
+      sym_eig(gram, ev, gram_evecs, true);
       if(ev.size() == 0) return false;
       const Tbase ev_max = ev.maxCoeff();
       if(!(ev_max > 0)) return false;
@@ -4578,7 +5293,7 @@ namespace OpenOrbitalOptimizer {
       Matrix<Tbase> scale(npairs, nkeep);
       for(Index c = 0; c < nkeep; c++)
         scale.col(c) =
-          es.eigenvectors().col(keep[c]) / std::sqrt(ev(keep[c]));
+          gram_evecs.col(keep[c]) / std::sqrt(ev(keep[c]));
       // S = Q A with A = diag(sigma) V^T, so Q = S V diag(1/sigma) and
       // the secant data carries over to the orthonormal basis with the
       // same factor. When directions have been dropped A is not square
@@ -5343,65 +6058,236 @@ namespace OpenOrbitalOptimizer {
     /// estimates and are returned in eps_out. Used by the rotation
     /// step, the active-rotation count, and the post-ODA burst-watch
     /// tripwires.
+    void pseudo_canonicalise_impl_(const Orbitals<Torb> & C_ref,
+                                   const FockMatrix<Torb> & F_ref,
+                                   const OrbitalOccupations<Tbase> & n_ref,
+                                   Orbitals<Torb> & C_pseudo,
+                                   OrbitalEnergies<Tbase> & eps_out,
+                                   FockMatrix<Torb> & F_pseudo_out,
+                                   bool need_vectors,
+                                   bool need_F_pseudo) const {
+      const size_t nblocks = C_ref.size();
+      const bool build_vecs = need_vectors || need_F_pseudo;
+      if(build_vecs)
+        C_pseudo.assign(nblocks, Matrix<Torb>());
+      eps_out.assign(nblocks, Vector<Tbase>());
+      if(need_F_pseudo)
+        F_pseudo_out.assign(nblocks, Matrix<Torb>());
+
+      const Index nblocks_idx = static_cast<Index>(nblocks);
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic) if(nblocks_idx > 1)
+#endif
+      for(Index bi = 0; bi < nblocks_idx; bi++) {
+        const size_t b = static_cast<size_t>(bi);
+        if(empty_block(b) || C_ref[b].cols() == 0) {
+          if(build_vecs)
+            C_pseudo[b] = C_ref[b];
+          eps_out[b].resize(0);
+          if(need_F_pseudo)
+            F_pseudo_out[b].resize(0, 0);
+          continue;
+        }
+        const Index nrows = C_ref[b].rows();
+        const Index n_b = C_ref[b].cols();
+        Matrix<Torb> F_MO = C_ref[b].adjoint() * F_ref[b] * C_ref[b];
+        // Enforce exact Hermiticity once for both sub-block eigensolves and
+        // off-diagonal transforms; the unsymmetric residual is O(eps).
+        F_MO = (Tbase(1)/Tbase(2)) * (F_MO + F_MO.adjoint().eval());
+        eps_out[b] = Vector<Tbase>::Zero(n_b);
+        if(build_vecs)
+          C_pseudo[b].resize(nrows, n_b);
+        Matrix<Torb> F_p;
+        if(need_F_pseudo)
+          F_p = F_MO;
+
+        std::vector<uint8_t> used(static_cast<size_t>(n_b), 0);
+        for(Index i = 0; i < n_b; i++) {
+          if(used[static_cast<size_t>(i)]) continue;
+          std::vector<Index> grp;
+          grp.push_back(i);
+          used[static_cast<size_t>(i)] = 1;
+          for(Index j = i + 1; j < n_b; j++) {
+            if(!used[static_cast<size_t>(j)] &&
+               std::abs(n_ref[b](i) - n_ref[b](j)) < occupation_change_threshold_) {
+              grp.push_back(j);
+              used[static_cast<size_t>(j)] = 1;
+            }
+          }
+          const Index m = static_cast<Index>(grp.size());
+          if(m == 1) {
+            eps_out[b](i) = std::real(F_MO(i, i));
+            if(build_vecs)
+              C_pseudo[b].col(i) = C_ref[b].col(i);
+            continue;
+          }
+
+          bool contiguous = true;
+          for(Index k = 1; k < m; k++) {
+            if(grp[static_cast<size_t>(k)] != grp[0] + k) {
+              contiguous = false;
+              break;
+            }
+          }
+
+          Matrix<Torb> F_sub(m, m);
+          if(contiguous) {
+            F_sub = F_MO.block(grp[0], grp[0], m, m);
+          } else {
+            for(Index c = 0; c < m; c++)
+              for(Index r = 0; r < m; r++)
+                F_sub(r, c) = F_MO(grp[static_cast<size_t>(r)],
+                                   grp[static_cast<size_t>(c)]);
+          }
+
+          Vector<Tbase> eps_sub;
+          Matrix<Torb> U_sub;
+          sym_eig(F_sub, eps_sub, U_sub, build_vecs);
+
+          for(Index k = 0; k < m; k++)
+            eps_out[b](grp[static_cast<size_t>(k)]) = eps_sub(k);
+
+          if(build_vecs) {
+            if(contiguous) {
+              C_pseudo[b].middleCols(grp[0], m).noalias() =
+                  C_ref[b].middleCols(grp[0], m) * U_sub;
+            } else {
+              Matrix<Torb> C_grp(nrows, m);
+              for(Index k = 0; k < m; k++)
+                C_grp.col(k) = C_ref[b].col(grp[static_cast<size_t>(k)]);
+              Matrix<Torb> C_rot = C_grp * U_sub;
+              for(Index k = 0; k < m; k++)
+                C_pseudo[b].col(grp[static_cast<size_t>(k)]) = C_rot.col(k);
+            }
+
+            if(need_F_pseudo) {
+              // Transform the off-diagonal blocks touching this group:
+              //   F_p(grp, other) <- U_sub^dag * F_p(grp, other)
+              //   F_p(other, grp) <- (F_p(grp, other))^dag
+              // and set the diagonal block to diag(eps_sub). Doing this per
+              // group costs O(sum_g m_g^2 (N - m_g)) = O(N^2 k) instead of
+              // 2 N^3 for C_pseudo^dag F_ref C_pseudo.
+              std::vector<uint8_t> in_grp(static_cast<size_t>(n_b), 0);
+              for(Index k = 0; k < m; k++)
+                in_grp[static_cast<size_t>(grp[static_cast<size_t>(k)])] = 1;
+              std::vector<Index> other;
+              other.reserve(static_cast<size_t>(n_b - m));
+              for(Index idx_o = 0; idx_o < n_b; idx_o++)
+                if(!in_grp[static_cast<size_t>(idx_o)])
+                  other.push_back(idx_o);
+              const Index n_other = static_cast<Index>(other.size());
+              if(n_other > 0) {
+                Matrix<Torb> F_go(m, n_other);
+                for(Index c = 0; c < n_other; c++) {
+                  const Index oc = other[static_cast<size_t>(c)];
+                  for(Index r = 0; r < m; r++)
+                    F_go(r, c) = F_p(grp[static_cast<size_t>(r)], oc);
+                }
+                Matrix<Torb> T_go = U_sub.adjoint() * F_go;
+                for(Index c = 0; c < n_other; c++) {
+                  const Index oc = other[static_cast<size_t>(c)];
+                  for(Index r = 0; r < m; r++) {
+                    const Index gr = grp[static_cast<size_t>(r)];
+                    const Torb val = T_go(r, c);
+                    F_p(gr, oc) = val;
+                    if constexpr (Eigen::NumTraits<Torb>::IsComplex)
+                      F_p(oc, gr) = std::conj(val);
+                    else
+                      F_p(oc, gr) = val;
+                  }
+                }
+              }
+              for(Index c = 0; c < m; c++) {
+                const Index gc = grp[static_cast<size_t>(c)];
+                for(Index r = 0; r < m; r++)
+                  F_p(grp[static_cast<size_t>(r)], gc) =
+                      (r == c) ? Torb(eps_sub(r)) : Torb(Tbase(0));
+              }
+            }
+          }
+        }
+        if(need_F_pseudo)
+          F_pseudo_out[b] = std::move(F_p);
+      }
+    }
+
     void pseudo_canonicalise_(const Orbitals<Torb> & C_ref,
                               const FockMatrix<Torb> & F_ref,
                               const OrbitalOccupations<Tbase> & n_ref,
                               Orbitals<Torb> & C_pseudo,
                               OrbitalEnergies<Tbase> & eps_out) const {
-      size_t nblocks = C_ref.size();
-      C_pseudo.assign(nblocks, Matrix<Torb>());
-      eps_out.assign(nblocks, Vector<Tbase>());
-      for(size_t b = 0; b < nblocks; b++) {
-        if(empty_block(b) || C_ref[b].cols() == 0) {
-          C_pseudo[b] = C_ref[b];
-          eps_out[b].resize(0);
-          continue;
-        }
-        Index n_b = C_ref[b].cols();
-        Matrix<Torb> F_MO = C_ref[b].adjoint() * F_ref[b] * C_ref[b];
-        Matrix<Torb> U = Matrix<Torb>::Identity(n_b, n_b);
-        eps_out[b] = Vector<Tbase>::Zero(n_b);
-        std::vector<bool> used(n_b, false);
-        for(Index i = 0; i < n_b; i++) {
-          if(used[i]) continue;
-          std::vector<Index> grp = {i};
-          used[i] = true;
-          for(Index j = i + 1; j < n_b; j++)
-            if(!used[j] &&
-               std::abs(n_ref[b](i) - n_ref[b](j)) < occupation_change_threshold_) {
-              grp.push_back(j);
-              used[j] = true;
-            }
-          IndexVector idx(grp.size());
-          for(size_t k = 0; k < grp.size(); k++) idx(k) = grp[k];
-          Matrix<Torb> F_sub(idx.size(), idx.size());
-          for(Index r = 0; r < idx.size(); r++)
-            for(Index c = 0; c < idx.size(); c++)
-              F_sub(r, c) = F_MO(idx(r), idx(c));
-          // Enforce exact Hermiticity to silence eig_sym roundoff
-          // warnings; the unsymmetric residual is O(eps) for an
-          // analytically Hermitian operator.
-          F_sub = Tbase(1)/Tbase(2) * (F_sub + F_sub.adjoint().eval());
-          Eigen::SelfAdjointEigenSolver<Matrix<Torb>> es(F_sub);
-          Vector<Tbase> eps_sub = es.eigenvalues();
-          Matrix<Torb> U_sub = es.eigenvectors();
-          for(Index k = 0; k < idx.size(); k++) {
-            eps_out[b](idx(k)) = eps_sub(k);
-            for(Index l = 0; l < idx.size(); l++)
-              U(idx(l), idx(k)) = U_sub(l, k);
-          }
-        }
-        C_pseudo[b] = C_ref[b] * U;
+      FockMatrix<Torb> F_unused;
+      pseudo_canonicalise_impl_(C_ref, F_ref, n_ref, C_pseudo, eps_out,
+                                F_unused, /*need_vectors=*/true,
+                                /*need_F_pseudo=*/false);
+    }
+
+    /// Populate ``pseudo_canon_cache_`` for history entry 0 with the requested
+    /// level of detail (eigenvalues only, or full pseudo orbitals + F_pseudo).
+    void ensure_pseudo_canon_cache_(bool need_vecs, bool need_F) const {
+      const size_t idx = get_index(0);
+      const Tbase tol = occupation_change_threshold_;
+      const bool hit = pseudo_canon_cache_.valid
+                       && pseudo_canon_cache_.history_index == idx
+                       && pseudo_canon_cache_.occ_tol == tol
+                       && (!need_vecs || pseudo_canon_cache_.has_vectors)
+                       && (!need_F || pseudo_canon_cache_.has_F_pseudo);
+      if(hit) return;
+
+      const auto C = get_orbitals();
+      const auto F = get_fock_matrix();
+      const auto n = get_orbital_occupations();
+      Orbitals<Torb> C_tmp;
+      OrbitalEnergies<Tbase> eps_tmp;
+      FockMatrix<Torb> F_tmp;
+      pseudo_canonicalise_impl_(C, F, n, C_tmp, eps_tmp, F_tmp,
+                                need_vecs, need_vecs);
+      pseudo_canon_cache_.valid = true;
+      pseudo_canon_cache_.history_index = idx;
+      pseudo_canon_cache_.occ_tol = tol;
+      pseudo_canon_cache_.has_vectors = need_vecs;
+      pseudo_canon_cache_.has_F_pseudo = need_vecs;
+      pseudo_canon_cache_.eps = std::move(eps_tmp);
+      if(need_vecs) {
+        pseudo_canon_cache_.C_pseudo = std::move(C_tmp);
+        pseudo_canon_cache_.F_pseudo = std::move(F_tmp);
+      } else {
+        pseudo_canon_cache_.C_pseudo.clear();
+        pseudo_canon_cache_.F_pseudo.clear();
       }
+    }
+
+    /// Cached pseudo-canonicalisation of history entry 0. Avoids discarding
+    /// eigenvectors when only ``eps_out`` is needed and reuses the result
+    /// across ``compute_active_rotation_count``, burst-watch checks,
+    /// ``build_rotation_step_context_``, and convergence diagnostics on the
+    /// same iterate.
+    void pseudo_canonicalise_current_(OrbitalEnergies<Tbase> & eps_out) const {
+      ensure_pseudo_canon_cache_(/*need_vecs=*/false, /*need_F=*/false);
+      eps_out = pseudo_canon_cache_.eps;
+    }
+
+    void pseudo_canonicalise_current_(Orbitals<Torb> & C_pseudo_out,
+                                      OrbitalEnergies<Tbase> & eps_out) const {
+      ensure_pseudo_canon_cache_(/*need_vecs=*/true, /*need_F=*/false);
+      eps_out = pseudo_canon_cache_.eps;
+      C_pseudo_out = pseudo_canon_cache_.C_pseudo;
+    }
+
+    void pseudo_canonicalise_current_(Orbitals<Torb> & C_pseudo_out,
+                                      OrbitalEnergies<Tbase> & eps_out,
+                                      FockMatrix<Torb> & F_pseudo_out) const {
+      ensure_pseudo_canon_cache_(/*need_vecs=*/true, /*need_F=*/true);
+      eps_out = pseudo_canon_cache_.eps;
+      C_pseudo_out = pseudo_canon_cache_.C_pseudo;
+      F_pseudo_out = pseudo_canon_cache_.F_pseudo;
     }
 
     size_t compute_active_rotation_count() const {
       const auto C  = get_orbitals();
       const auto n  = get_orbital_occupations();
-      const auto F  = get_fock_matrix();
-      Orbitals<Torb> C_pseudo_unused;
       OrbitalEnergies<Tbase> eps;
-      pseudo_canonicalise_(C, F, n, C_pseudo_unused, eps);
+      pseudo_canonicalise_current_(eps);
 
       // Aufbau-fill these energies and take the upper window edge per block.
       auto aufbau = update_occupations(eps);
@@ -5882,12 +6768,20 @@ namespace OpenOrbitalOptimizer {
       const auto key = sorted_pair_(get_index(ihist), get_index(jhist));
       auto it = density_diff_cache_.find(key);
       if(it != density_diff_cache_.end()) return it->second;
-      Tbase diff_norm = Tbase(0);
-      for(size_t iblock=0;iblock<number_of_blocks_;iblock++) {
+      const Index nblocks = static_cast<Index>(number_of_blocks_);
+      std::vector<Tbase> block_diff(number_of_blocks_, Tbase(0));
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic) if(nblocks > 1)
+#endif
+      for(Index ib = 0; ib < nblocks; ib++) {
+        const size_t iblock = static_cast<size_t>(ib);
         if(empty_block(iblock))
           continue;
-        diff_norm += norm(vectorise(Matrix<Torb>(get_density_matrix_block(ihist, iblock)-get_density_matrix_block(jhist, iblock))));
+        block_diff[iblock] = norm(vectorise(Matrix<Torb>(get_density_matrix_block(ihist, iblock)-get_density_matrix_block(jhist, iblock))));
       }
+      Tbase diff_norm = Tbase(0);
+      for(size_t iblock = 0; iblock < number_of_blocks_; iblock++)
+        diff_norm += block_diff[iblock];
       density_diff_cache_[key] = diff_norm;
       return diff_norm;
     }
@@ -6019,17 +6913,26 @@ namespace OpenOrbitalOptimizer {
       diagonalized_fock.second.resize(fock.size());
 
       // Diagonalize all blocks
-      for(size_t iblock = 0; iblock < fock.size(); iblock++) {
+      const Index nblocks = static_cast<Index>(fock.size());
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic) if(nblocks > 1)
+#endif
+      for(Index ib = 0; ib < nblocks; ib++) {
+        const size_t iblock = static_cast<size_t>(ib);
         if(fock[iblock].size()==0)
           continue;
         // Symmetrize Fock matrix
         Matrix<Torb> fsymm((Tbase(1)/Tbase(2))*(fock[iblock]+fock[iblock].adjoint()));
-        Eigen::SelfAdjointEigenSolver<Matrix<Torb>> es(fsymm);
-        diagonalized_fock.second[iblock] = es.eigenvalues();
-        diagonalized_fock.first[iblock] = es.eigenvectors();
+        sym_eig(fsymm, diagonalized_fock.second[iblock], diagonalized_fock.first[iblock], true);
+      }
 
-        log_stream_(10) << block_descriptions_[iblock] + " orbital energies: " << diagonalized_fock.second[iblock].transpose() << std::endl;
-        log_flush_();
+      if(verbosity_ >= 10) {
+        for(size_t iblock = 0; iblock < fock.size(); iblock++) {
+          if(fock[iblock].size()==0)
+            continue;
+          log_stream_(10) << block_descriptions_[iblock] + " orbital energies: " << diagonalized_fock.second[iblock].transpose() << std::endl;
+          log_flush_();
+        }
       }
 
       return diagonalized_fock;
@@ -6258,10 +7161,8 @@ namespace OpenOrbitalOptimizer {
     Vector<Tbase> relaxed_occupation_gradient_(
         const SkeletonOccupations & skeletons,
         const std::vector<std::pair<size_t, size_t>> & axis) const {
-      Orbitals<Torb> C_pseudo;
       OrbitalEnergies<Tbase> eps;
-      pseudo_canonicalise_(get_orbitals(), get_fock_matrix(),
-                           get_orbital_occupations(), C_pseudo, eps);
+      pseudo_canonicalise_current_(eps);
       Vector<Tbase> gradient = Vector<Tbase>::Zero(axis.size());
       for(size_t k = 0; k < axis.size(); k++) {
         const size_t iparticle = axis[k].first, itrial = axis[k].second;
@@ -7088,8 +7989,7 @@ namespace OpenOrbitalOptimizer {
         Orbitals<Torb> C_pseudo;
         OrbitalEnergies<Tbase> eps;
         auto occupations = get_orbital_occupations();
-        pseudo_canonicalise_(get_orbitals(), get_fock_matrix(), occupations,
-                             C_pseudo, eps);
+        pseudo_canonicalise_current_(C_pseudo, eps);
         const Tbase E_before = get_energy();
         const auto state_before = get_solution();
 
@@ -7501,10 +8401,8 @@ namespace OpenOrbitalOptimizer {
       // The orbitals sharing the Fermi level are the ones whose
       // occupations are free, so name them: a fractional occupation is
       // only meaningful against the degeneracy it sits in.
-      Orbitals<Torb> C_pseudo;
       OrbitalEnergies<Tbase> eps;
-      pseudo_canonicalise_(get_orbitals(), get_fock_matrix(), occupations,
-                           C_pseudo, eps);
+      pseudo_canonicalise_current_(eps);
       for(Index iparticle = 0;
           iparticle < number_of_blocks_per_particle_type_.size(); iparticle++) {
         std::ostringstream oss;
@@ -7561,11 +8459,9 @@ namespace OpenOrbitalOptimizer {
     Tbase fermi_level_error() const {
       if(orbital_history_.empty() || frozen_occupations_) return 0;
 
-      Orbitals<Torb> C_pseudo;
       OrbitalEnergies<Tbase> eps;
       const auto occupations = get_orbital_occupations();
-      pseudo_canonicalise_(get_orbitals(), get_fock_matrix(), occupations,
-                           C_pseudo, eps);
+      pseudo_canonicalise_current_(eps);
 
       Tbase worst = 0;
       auto accumulate_error = [&](const std::vector<Tbase> & fractional,
@@ -7639,11 +8535,9 @@ namespace OpenOrbitalOptimizer {
     Tbase aufbau_error() const {
       if(orbital_history_.empty() || frozen_occupations_) return 0;
 
-      Orbitals<Torb> C_pseudo;
       OrbitalEnergies<Tbase> eps;
       const auto occupations = get_orbital_occupations();
-      pseudo_canonicalise_(get_orbitals(), get_fock_matrix(), occupations,
-                           C_pseudo, eps);
+      pseudo_canonicalise_current_(eps);
 
       Tbase worst = 0;
       if(block_counts_fixed_()) {
@@ -7739,6 +8633,50 @@ namespace OpenOrbitalOptimizer {
     Tbase diis_error_norm(size_t ihist=0) const {
       if(ihist>=orbital_history_.size())
         throw std::logic_error("Invalid entry!\n");
+      // The natural-orbital projection C^dagger X C is unitary, so its
+      // Frobenius / 2 / RMS norm equals that of the cached AO-basis
+      // commutator X and can be read straight off diis_error_matrix_element
+      // with zero GEMMs. Only non-unitarily-invariant norms (inf, 1) -- or
+      // verbosity >= 30, which explicitly dumps the projected error vectors --
+      // need diis_error_vector(ihist).
+      const std::string & en = error_norm_;
+      if(verbosity_ < 30 && (en == "rms" || en == "fro" || en == "2")) {
+        const Tbase diag = std::max(Tbase(0), diis_error_matrix_element(ihist, ihist));
+        const Index elems_per_entry =
+            Eigen::NumTraits<Torb>::IsComplex ? Index{2} : Index{1};
+        const auto & orbs0 = std::get<0>(orbital_history_[0]).first;
+        if(verbosity_ >= 20) {
+          for(size_t iblock = 0; iblock < number_of_blocks_; iblock++) {
+            Tbase bnorm = Tbase(0);
+            if(!empty_block(iblock)) {
+              const Matrix<Torb> & Xb = diis_commutator_cached_(ihist, iblock);
+              const Tbase bsq = std::max(
+                  Tbase(0), tr_of_adjoint_product_(Xb, Xb));
+              if(en == "rms") {
+                const Index n_orb = orbs0[iblock].cols();
+                const Index belems = elems_per_entry * n_orb * n_orb;
+                bnorm = (belems == 0) ? Tbase(0) : std::sqrt(bsq / Tbase(belems));
+              } else {
+                bnorm = std::sqrt(bsq);
+              }
+            }
+            log_(20, "ihist %i block %i error vector norm %e\n",
+                 (int) ihist, (int) iblock, (double) bnorm);
+          }
+        }
+        if(en == "fro" || en == "2")
+          return std::sqrt(diag);
+        Index total_elements = 0;
+        for(size_t iblock = 0; iblock < number_of_blocks_; iblock++) {
+          if(empty_block(iblock))
+            continue;
+          const Index n_orb = orbs0[iblock].cols();
+          total_elements += elems_per_entry * n_orb * n_orb;
+        }
+        if(total_elements == 0)
+          return Tbase(0);
+        return std::sqrt(diag / Tbase(total_elements));
+      }
       return norm(diis_error_vector(ihist));
     }
 
@@ -7911,10 +8849,8 @@ namespace OpenOrbitalOptimizer {
       const Tbase burst_subblock_overlap_floor = Tbase(0.8);
 
       auto init_burst_watch = [&]() {
-        const auto C_now = get_orbitals();
-        const auto F_now = get_fock_matrix();
         burst_occ = get_orbital_occupations();
-        pseudo_canonicalise_(C_now, F_now, burst_occ, burst_C_pseudo, burst_eps);
+        pseudo_canonicalise_current_(burst_C_pseudo, burst_eps);
         size_t nblk = burst_C_pseudo.size();
         burst_diff_occ_pairs.assign(nblk, {});
         burst_subblock_id.assign(nblk, IndexVector());
@@ -7949,11 +8885,26 @@ namespace OpenOrbitalOptimizer {
 
       auto burst_watch_tripped = [&]() -> bool {
         if(burst_C_pseudo.empty()) return false;
-        const auto C_now = get_orbitals();
-        const auto F_now = get_fock_matrix();
+        const auto occ_now = get_orbital_occupations();
+        // Reuse the cached pseudo-canonicalisation only when the occupations
+        // are bit-for-bit identical to burst_occ (which holds throughout any
+        // fixed-occupation orbital-rotation burst). A looser per-element
+        // tolerance could miss a pairwise difference crossing
+        // occupation_change_threshold_ and split an equal-occupation group.
+        bool same_occ = (occ_now.size() == burst_occ.size());
+        for(size_t b = 0; same_occ && b < occ_now.size(); b++) {
+          if(occ_now[b].size() != burst_occ[b].size() || occ_now[b] != burst_occ[b])
+            same_occ = false;
+        }
         Orbitals<Torb> C_pseudo_now;
         OrbitalEnergies<Tbase> eps_now;
-        pseudo_canonicalise_(C_now, F_now, burst_occ, C_pseudo_now, eps_now);
+        if(same_occ) {
+          pseudo_canonicalise_current_(C_pseudo_now, eps_now);
+        } else {
+          const auto C_now = get_orbitals();
+          const auto F_now = get_fock_matrix();
+          pseudo_canonicalise_(C_now, F_now, burst_occ, C_pseudo_now, eps_now);
+        }
 
         // Tripwire 1: any differently-occupied pair's canonical-energy
         // gap has moved by more than ODA's degeneracy threshold.

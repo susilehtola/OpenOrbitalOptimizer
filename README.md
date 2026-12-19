@@ -100,3 +100,8 @@ For another example, see [the implementation of the nuclear-electronic orbital m
 * [Libxc](https://gitlab.com/libxc/libxc)
 * [IntegratorXX](https://github.com/wavefunction91/IntegratorXX)
 * [nlohmann-JSON](https://github.com/nlohmann/json)
+
+## Optional Parallelism & LAPACK
+
+* **OpenMP block-level parallelism:** Because OpenOrbitalOptimizer is header-only, compiling a downstream consumer with `-fopenmp` (so `_OPENMP` is defined) automatically activates `#pragma omp parallel for` loops across independent symmetry blocks inside `SCFSolver`. All reductions across blocks are performed serially in fixed block order to preserve bit-reproducibility across thread counts. The library takes no position on OpenMP nesting: a caller that already parallelises over outer work should set `omp_set_max_active_levels(1)` (or `OMP_MAX_ACTIVE_LEVELS=1`) or accept oversubscription. Pass `-DOpenOrbitalOptimizer_USE_OPENMP=ON` to CMake to build the entire test suite with OpenMP enabled.
+* **LAPACK-backed decompositions:** Consumers that want LAPACK-backed linear algebra can define Eigen's own `EIGEN_USE_LAPACKE` (and link LAPACKE/LAPACK), which dispatches `SelfAdjointEigenSolver` and other decompositions throughout Eigen with no extra library dependencies.
