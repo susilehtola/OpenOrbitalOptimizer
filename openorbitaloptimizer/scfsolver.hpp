@@ -4865,11 +4865,20 @@ namespace OpenOrbitalOptimizer {
         // contributes no constraint, there being nothing left of it to
         // conserve -- and if what the fixed ones spent does not then
         // balance, the model has nothing feasible to offer.
+        //
+        // What the fixed ones spent is then applied as it stands, with
+        // no free coordinate left to absorb it, so the balance has to
+        // hold to roundoff rather than merely to the threshold at
+        // which two occupations count as equal: anything coarser is a
+        // particle-number leak of that size.
         std::vector<Index> live;
         Matrix<Tbase> Z(n_ext, n_types);
         for(Index q = 0; q < n_types; q++) {
           if(!(A.col(q).squaredNorm() > 0)) {
-            if(std::abs(spent(q)) > occupation_change_threshold_) return false;
+            const Tbase balance_tol =
+              Tbase(100) * std::numeric_limits<Tbase>::epsilon()
+              * std::max(Tbase(1), number_of_particles_(q));
+            if(std::abs(spent(q)) > balance_tol) return false;
             continue;
           }
           Vector<Tbase> z;
@@ -4958,6 +4967,13 @@ namespace OpenOrbitalOptimizer {
                               Vector<Tbase> & d_rot,
                               Vector<Tbase> & d_occ) const {
       const Tbase radius = arh_occupation_trust_radius_;
+      // The radius divides the predicted shift, so a non-positive one
+      // has no step that satisfies it.
+      if(radius <= 0) {
+        log_(5, "ARH: occupation trust radius %e is not positive; holding"
+                " the occupations.\n", (double) radius);
+        return false;
+      }
       const Tbase omega = std::max(Tbase(0), model.rotation_curvature);
       const int max_trims = 12;
       Tbase sigma_occupation = sigma;
@@ -5059,15 +5075,23 @@ namespace OpenOrbitalOptimizer {
       const Tbase length =
         std::sqrt(d_joint.squaredNorm() + alpha * alpha * occ.squaredNorm());
       const Tbase norm_d = d.norm();
-      if(!(length > 0) || !(norm_d > 0)) return;
+      if(!(length > 0)) return;
       const Tbase rate_joint =
         -joint_slope_(ctx, d_joint, ctx.g, occ, ctx.g_occ) / length;
-      const Tbase rate_rotation = -d.dot(ctx.g) / norm_d;
+      // A vanishing rotation direction is the case the joint step
+      // exists for: at a Fock-diagonal iterate the commutator is zero
+      // and only occupation transfers move the energy. There is then
+      // no rotation rate to measure the joint one against, so the
+      // comparison below reduces to asking that the joint direction
+      // descend at all.
+      const Tbase rate_rotation =
+        norm_d > 0 ? -d.dot(ctx.g) / norm_d : Tbase(0);
       log_(15, "ARH joint: slope %e on the rotations, %e on the"
                " occupations, joint length %e.\n",
            (double) d_joint.dot(ctx.g), (double) occ.dot(ctx.g_occ),
            (double) length);
-      if(!(rate_joint >= lbfgs_minimum_relative_descent_ * rate_rotation)) {
+      if(rate_joint <= 0
+         || !(rate_joint >= lbfgs_minimum_relative_descent_ * rate_rotation)) {
         log_(5, "ARH: joint direction descends at %e per unit length against"
                 " the rotation-only %e, holding the occupations.\n",
              (double) rate_joint, (double) rate_rotation);
@@ -5105,8 +5129,13 @@ namespace OpenOrbitalOptimizer {
       // model to move them by: without one there is no curvature at
       // all on a coordinate that carries no first-order information
       // either, and the step would be arbitrary.
+      //
+      // Pinned per-block counts are held out as well. The joint
+      // direction conserves particles per particle type, which is a
+      // coarser constraint than one count per block, so it is free to
+      // pay for a block it fills by emptying another of the same type.
       const bool joint = have_model && arh_joint_occupations_ != 0
-        && !frozen_occupations_ && ctx.n_occ > 0;
+        && !frozen_occupations_ && !block_counts_fixed_() && ctx.n_occ > 0;
       const ARHModel rotation_only =
         have_model ? model.rotation_block() : ARHModel();
 
@@ -7979,7 +8008,18 @@ namespace OpenOrbitalOptimizer {
       // step. The loop exits when every allowed non-DIIS method has
       // failed in succession.
       bool oda_failed = false, rotation_failed = false;
-      for(size_t iteration=1; iteration <= maximum_iterations_; iteration++) {
+      // Iterations the stall rescue gave back. The rescue restarts from
+      // a better history entry instead of taking a step, so the
+      // iteration it spends buys no SCF progress; charging the caller
+      // for it would let a rescue on the last iteration end the run on
+      // an entry whose convergence was never judged. Capped so that
+      // ``maximum_iterations`` still bounds the work: a rescue needs a
+      // history of more than one entry, and leaves one behind, so it
+      // cannot fire again until a step has added one.
+      size_t rescue_iterations = 0;
+      const size_t maximum_rescue_iterations = 2;
+      for(size_t iteration=1;
+          iteration <= maximum_iterations_ + rescue_iterations; iteration++) {
         // Compute DIIS error
         Tbase diis_error = diis_error_norm();
         Tbase diis_max_error = diis_error_vector(0).template lpNorm<Eigen::Infinity>();
@@ -8323,6 +8363,12 @@ namespace OpenOrbitalOptimizer {
                 // nothing better to find and the report below stands.
                 if(converged()) {
                   log_(1, "The entry taken is converged; resuming.\n");
+                  // The methods failed against the iterate the rescue
+                  // just replaced, so their verdicts say nothing about
+                  // the one it put there.
+                  oda_failed = rotation_failed = false;
+                  if(rescue_iterations < maximum_rescue_iterations)
+                    rescue_iterations++;
                   continue;
                 }
               }
