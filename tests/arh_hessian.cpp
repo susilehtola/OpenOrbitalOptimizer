@@ -487,11 +487,10 @@ int main() {
   // Check 3: the occupation coordinates.
   //
   // These are what make a pair consistent when the occupations moved
-  // between the two history entries -- the case ARH previously had to
-  // discard. Two things are under test: that the displacement is the
-  // diagonal of the density difference, and that the paired gradient
-  // change is the diagonal of the Fock difference, i.e. that dE/dn_k
-  // is the orbital energy (Janak).
+  // between the two history entries. Two things are under test: that
+  // the displacement is the diagonal of the density difference, and
+  // that the paired gradient change is the diagonal of the Fock
+  // difference, i.e. that dE/dn_k is the orbital energy (Janak).
   //
   // The occupation convention is checked with the orbitals held
   // fixed. That is not a dodge, it is the only way to compare against

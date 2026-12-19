@@ -147,6 +147,11 @@ namespace OpenOrbitalOptimizer {
     */
     Vector<Tbase> fixed_number_of_particles_per_block_;
 
+    /// The caller pinned the electron count of every block.
+    bool block_counts_fixed_() const {
+      return (size_t) fixed_number_of_particles_per_block_.size() == number_of_blocks_;
+    }
+
     /* Settings
      *
      * A setting is an object that owns its value and knows its own
@@ -437,7 +442,7 @@ namespace OpenOrbitalOptimizer {
         settings_, "maximum_history_length",
         "DIIS and L-BFGS history depth", 10};
 
-    /// Steps with no DIIS energy improvement after which to use ODA. Previously maximum_history_length_/2
+    /// Steps with no DIIS energy improvement after which to use ODA.
     Setting<int> oda_restart_steps_{
         settings_, "oda_restart_steps",
         "steps of no DIIS progress before switching to ODA", 5};
@@ -1841,12 +1846,10 @@ namespace OpenOrbitalOptimizer {
       const size_t max_iter = 1000000;
       const Tbase df_tol = Tbase(1e-8);
 
-      // Function to evaluate function value
       std::function<Tbase(const Vector<Tbase> & x)> fx = [b, A](const Vector<Tbase> & x) {
         return Tbase(1)/Tbase(2)*(x.transpose()*A*x).value() + b.dot(x);
       };
 
-      // Function to determine optimal step
       std::function<Tbase(const Vector<Tbase> &, const Vector<Tbase> &)> optimal_step = [b, A](const Vector<Tbase> & current_direction, const Vector<Tbase> & x) {
         return -((current_direction.transpose()*A*x).value() + b.dot(current_direction))
                / (current_direction.transpose()*A*current_direction).value();
@@ -2515,20 +2518,19 @@ namespace OpenOrbitalOptimizer {
                                    best_evaluated, skeletons);
     }
 
-    /// Optimal damping algorithm step. For each particle type, builds
-    /// a list of skeleton density matrices corresponding to the
-    /// extreme integer fillings of every degenerate orbital group at
-    /// the current Fock matrix; then minimizes the energy on the
-    /// product of per-particle simplices spanned by (P_reference,
-    /// P_skel_1, ..., P_skel_n) using analytic-gradient cubic line
-    /// searches along axes and pairwise vertex-vertex diagonals.
-    /// Returns true if an entry strictly below the reference was
-    /// added to the orbital history.
-    /// One ODA step. ``force_full`` skips the cheap "collapsed
-    /// skeleton" pass and goes straight to the full polytope search;
-    /// used by ``run()`` for the one-shot check that ``converged()``
-    /// really is a stationary point of the full skeleton set and not
-    /// of the collapsed one.
+    /// One optimal-damping step. For each particle type, builds the
+    /// skeleton density matrices of the extreme integer fillings of
+    /// every degenerate orbital group at the current Fock matrix, then
+    /// minimises the energy over the product of per-particle simplices
+    /// spanned by (P_reference, P_skel_1, ..., P_skel_n) with
+    /// analytic-gradient cubic line searches along the axes and the
+    /// pairwise vertex-vertex diagonals. Returns true if an entry
+    /// strictly below the reference reached the orbital history.
+    ///
+    /// ``force_full`` skips the cheap "collapsed skeleton" pass and
+    /// goes straight to the full polytope search; ``run()`` uses it
+    /// for the one-shot check that ``converged()`` is a stationary
+    /// point of the full skeleton set and not of the collapsed one.
     ///
     /// ``exclude_reference`` replaces the current density at the
     /// polytope's lambda = 0 vertex with the plain Aufbau filling of
@@ -2538,6 +2540,7 @@ namespace OpenOrbitalOptimizer {
     /// combination of such fillings -- full below the Fermi level,
     /// zero above it, fractional only inside the degenerate cluster
     /// the Fermi level lands in. See ``aufbau_cleanup_step``.
+    ///
     /// ``best_evaluated`` receives the lowest-energy density this step
     /// built, whether or not it beat the reference and so whether or
     /// not the step reports success. Only filled under
@@ -2558,6 +2561,7 @@ namespace OpenOrbitalOptimizer {
     /// ``optimal_damping_degeneracy_threshold_``, after which the walk
     /// no longer recognises it and hands back a simplex of dimension
     /// zero with nothing left to optimise.
+    ///
     /// With ``enumerate_only`` the call stops once ``skeletons`` has
     /// been filled and reports failure without having built a single
     /// Fock matrix. Enumeration needs the orbital energies and nothing
@@ -2595,9 +2599,142 @@ namespace OpenOrbitalOptimizer {
       if(reuse_skeletons)
         trial_occupations_per_particle = skeletons;
 
+      // Enumerate the extremal vertices of a single degenerate cluster's
+      // filling polytope V = { n in R^N : 0 <= n_k <= c_k, sum_k n_k = m }.
+      // Each vertex has a subset S fully filled (n_k = c_k) and at most one
+      // residual index carrying m - sum_{k in S} c_k.
+      auto enumerate_cluster_vertices = [&](const std::vector<Tbase> & capacities,
+                                            Tbase cluster_particles,
+                                            auto && emit) {
+        const size_t N_group = capacities.size();
+        if(N_group > 8 * sizeof(size_t) - 1)
+          throw std::logic_error("Degenerate group too large for subset enumeration; raise the degeneracy threshold or split the group.\n");
+
+        const Tbase tol = occupation_change_threshold_;
+        const size_t n_subsets = size_t(1) << N_group;
+        for(size_t mask = 0; mask < n_subsets; mask++) {
+          Tbase filled = Tbase(0);
+          for(size_t k = 0; k < N_group; k++)
+            if(mask & (size_t(1) << k))
+              filled += capacities[k];
+          Tbase residual = cluster_particles - filled;
+          if(residual < -tol)
+            continue;  // S overfills
+
+          std::vector<Tbase> fills(N_group, Tbase(0));
+          for(size_t k = 0; k < N_group; k++)
+            if(mask & (size_t(1) << k))
+              fills[k] = capacities[k];
+
+          if(std::abs(residual) < tol) {
+            emit(fills);
+          } else {
+            // residual > 0: pick one orbital not in S to take it.
+            // residual >= c_k is equivalent to flipping k into S,
+            // which is enumerated by a different mask, so skip it
+            // here to avoid trivial duplicates.
+            for(size_t k = 0; k < N_group; k++) {
+              if(mask & (size_t(1) << k))
+                continue;
+              Tbase cap_k = capacities[k];
+              if(residual < cap_k - tol) {
+                auto fills_with_frac = fills;
+                fills_with_frac[k] = residual;
+                emit(fills_with_frac);
+              }
+            }
+          }
+        }
+      };
+
       for(Index iparticle=0; !reuse_skeletons && iparticle<number_of_blocks_per_particle_type_.size(); iparticle++) {
         size_t iblock_start = particle_block_offset(iparticle);
         size_t nblocks_iparticle = number_of_blocks_per_particle_type_(iparticle);
+
+        if(block_counts_fixed_()) {
+          // Fill each block of this particle type independently with its
+          // pinned particle count in ascending orbital-energy order. Only a
+          // partially filled degenerate cluster inside a single block
+          // produces more than one skeleton for that block, so ODA never
+          // transfers charge between blocks.
+          bool has_particles = false;
+          std::vector<std::vector<Vector<Tbase>>> per_block_trials(nblocks_iparticle);
+          for(size_t iblock_local = 0; iblock_local < nblocks_iparticle; iblock_local++) {
+            const size_t iblock = iblock_start + iblock_local;
+            const size_t n_orb = (size_t) new_orbital_energies[iblock].size();
+            Vector<Tbase> base_occ = Vector<Tbase>::Zero(n_orb);
+            Tbase num_left = fixed_number_of_particles_per_block_(iblock);
+            if(!particles_left(num_left) || n_orb == 0) {
+              per_block_trials[iblock_local].push_back(std::move(base_occ));
+              continue;
+            }
+            has_particles = true;
+            const Tbase cap = maximum_occupation_(iblock);
+            size_t ifill = 0;
+            while(particles_left(num_left) && ifill < n_orb) {
+              const size_t jfill = degenerate_cluster_end_(
+                  ifill, n_orb,
+                  [&](size_t k) { return new_orbital_energies[iblock](k); });
+              const Tbase maximum_capacity = Tbase(jfill - ifill) * cap;
+              if(num_left >= maximum_capacity || jfill - ifill == 1) {
+                for(size_t iorb = ifill; iorb < jfill; iorb++) {
+                  const Tbase fill = std::min(cap, num_left);
+                  base_occ(iorb) = fill;
+                  num_left -= fill;
+                  if(!particles_left(num_left))
+                    break;
+                }
+                if(!particles_left(num_left) || jfill == n_orb)
+                  per_block_trials[iblock_local].push_back(base_occ);
+              } else {
+                if(verbosity_ >= 5) {
+                  log_(5, "Degenerate orbitals: iblock iorb E\n");
+                  for(size_t iorb = ifill; iorb < jfill; iorb++)
+                    log_(5, "%s %3i % .9f\n",
+                         block_descriptions_[iblock].c_str(),
+                         (int) iorb,
+                         (double) (new_orbital_energies[iblock](iorb)));
+                }
+                const size_t N_group = jfill - ifill;
+                std::vector<Tbase> capacities(N_group, cap);
+                auto & trials_b = per_block_trials[iblock_local];
+                enumerate_cluster_vertices(
+                    capacities, num_left, [&](const std::vector<Tbase> & fills) {
+                      Vector<Tbase> cand = base_occ;
+                      for(size_t k = 0; k < N_group; k++)
+                        cand(ifill + k) = fills[k];
+                      auto match = [this, &cand](const Vector<Tbase> & prev) {
+                        return (prev - cand).norm() < occupation_change_threshold_;
+                      };
+                      if(std::find_if(trials_b.begin(), trials_b.end(), match) == trials_b.end())
+                        trials_b.push_back(std::move(cand));
+                    });
+                num_left = Tbase(0);
+              }
+              ifill = jfill;
+            }
+            if(per_block_trials[iblock_local].empty())
+              per_block_trials[iblock_local].push_back(std::move(base_occ));
+          }
+          if(has_particles) {
+            std::vector<std::vector<Vector<Tbase>>> combined(1);
+            combined[0].reserve(nblocks_iparticle);
+            for(size_t iblock_local = 0; iblock_local < nblocks_iparticle; iblock_local++) {
+              std::vector<std::vector<Vector<Tbase>>> next;
+              next.reserve(combined.size() * per_block_trials[iblock_local].size());
+              for(const auto & prefix : combined) {
+                for(const auto & blk_occ : per_block_trials[iblock_local]) {
+                  auto extended = prefix;
+                  extended.push_back(blk_occ);
+                  next.push_back(std::move(extended));
+                }
+              }
+              combined = std::move(next);
+            }
+            trial_occupations_per_particle[iparticle] = std::move(combined);
+          }
+          continue;
+        }
 
         std::vector<Vector<Tbase>> particle_occupations(nblocks_iparticle);
         for(size_t iblock=0; iblock<nblocks_iparticle; iblock++)
@@ -2643,36 +2780,26 @@ namespace OpenOrbitalOptimizer {
             }
 
             // Enumerate the extremal vertices of the integer-filling
-            // polytope
-            //     V = { n in R^N : 0 <= n_k <= c_k, sum_k n_k = num_left }
-            // where the N=jfill-ifill orbitals of the degenerate group
-            // are indexed flat across whichever blocks they live in.
-            // Each vertex of V has at most one fractional component:
-            // a subset S of the N indices is fully filled (n_k = c_k)
-            // and at most one residual index j carries num_left -
-            // sum_{k in S} c_k. This enumerates every distinct integer
-            // filling regardless of whether the group spans one block
-            // (intra-block accidental degeneracy in a no-symmetry run)
-            // or several (cross-block crossings such as 4s/3d in
-            // atoms). The dedup check below collapses gauge-equivalent
-            // skeletons in symmetric cases.
+            // polytope across whichever blocks the degenerate group spans.
+            // The dedup check below collapses gauge-equivalent skeletons in
+            // symmetric cases.
             struct GroupOrb {
               size_t local_block;     // block_index - iblock_start
               size_t slot_offset;     // position among this block's group orbitals
               Tbase capacity;
             };
             std::vector<GroupOrb> group_orbs;
+            std::vector<Tbase> capacities;
             std::map<size_t, size_t> next_offset_per_block;
             for(size_t iorb_idx=ifill; iorb_idx<jfill; iorb_idx++) {
               auto block_index = std::get<1>(all_energies[iorb_idx]);
               size_t local_block = block_index - iblock_start;
               size_t offset = next_offset_per_block[local_block]++;
-              group_orbs.push_back({local_block, offset,
-                                    maximum_occupation_(block_index)});
+              const Tbase cap_i = maximum_occupation_(block_index);
+              group_orbs.push_back({local_block, offset, cap_i});
+              capacities.push_back(cap_i);
             }
             const size_t N_group = group_orbs.size();
-            if(N_group > 8 * sizeof(size_t) - 1)
-              throw std::logic_error("Degenerate group too large for subset enumeration; raise the degeneracy threshold or split the group.\n");
 
             auto try_emit = [&](const std::vector<Tbase> & fills) {
               auto iter_occupations = particle_occupations;
@@ -2694,41 +2821,7 @@ namespace OpenOrbitalOptimizer {
                 trial_occupations_per_particle[iparticle].push_back(iter_occupations);
             };
 
-            const Tbase tol = occupation_change_threshold_;
-            const size_t n_subsets = size_t(1) << N_group;
-            for(size_t mask=0; mask<n_subsets; mask++) {
-              Tbase filled = 0;
-              for(size_t k=0; k<N_group; k++)
-                if(mask & (size_t(1) << k))
-                  filled += group_orbs[k].capacity;
-              Tbase residual = num_left - filled;
-              if(residual < -tol)
-                continue;  // S overfills
-
-              std::vector<Tbase> fills(N_group, Tbase(0));
-              for(size_t k=0; k<N_group; k++)
-                if(mask & (size_t(1) << k))
-                  fills[k] = group_orbs[k].capacity;
-
-              if(std::abs(residual) < tol) {
-                try_emit(fills);
-              } else {
-                // residual > 0: pick one orbital not in S to take it.
-                // residual >= c_k is equivalent to flipping k into S,
-                // which is enumerated by a different mask, so skip it
-                // here to avoid trivial duplicates.
-                for(size_t k=0; k<N_group; k++) {
-                  if(mask & (size_t(1) << k))
-                    continue;
-                  Tbase cap_k = group_orbs[k].capacity;
-                  if(residual < cap_k - tol) {
-                    auto fills_with_frac = fills;
-                    fills_with_frac[k] = residual;
-                    try_emit(fills_with_frac);
-                  }
-                }
-              }
-            }
+            enumerate_cluster_vertices(capacities, num_left, try_emit);
 
             num_left = Tbase(0);
           }
@@ -5478,7 +5571,17 @@ namespace OpenOrbitalOptimizer {
       }
     }
 
-    /// Fix the number of occupied orbitals per block
+    /// Fix the number of particles in every symmetry block for the
+    /// whole SCF run. When set to a vector of length
+    /// ``number_of_blocks_``, each block keeps its assigned particle
+    /// count and is filled in ascending orbital-energy order; ODA
+    /// enumerates only within-block degenerate clusters so charge is
+    /// never transferred between blocks, the post-convergence Aufbau
+    /// cleanup and KKT occupation refinement steps are skipped, and
+    /// ``aufbau_error()`` / ``fermi_level_error()`` are measured within
+    /// each block. ``brute_force_search_for_lowest_configuration()`` is
+    /// the one call that deliberately replaces these counts. Pass an
+    /// empty vector to restore global Aufbau occupation assignment.
     void fixed_number_of_particles_per_block(const Vector<Tbase> & number_of_particles_per_block) {
       fixed_number_of_particles_per_block_ = number_of_particles_per_block;
     }
@@ -5786,14 +5889,12 @@ namespace OpenOrbitalOptimizer {
     /// monotonically increasing index.
     ///
     /// The index is a per-solver member rather than a function-local
-    /// static. It was originally a static, which was harmless while
-    /// the index served only to order the history stack; but the DIIS
-    /// caches key on it, so it is now correctness-critical that it be
-    /// unique within a solver. A static is shared by every instance of
-    /// a given instantiation and ``index++`` is a non-atomic
-    /// read-modify-write, so two solvers driven from different threads
-    /// could lose an update and hand one solver a repeated index --
-    /// which would make a cache return another entry's commutator and
+    /// static. The DIIS caches key on it, so it is correctness-critical
+    /// that it be unique within a solver, and a static is shared by
+    /// every instance of a given instantiation while ``index++`` is a
+    /// non-atomic read-modify-write: two solvers driven from different
+    /// threads could lose an update and hand one solver a repeated
+    /// index, making a cache return another entry's commutator and
     /// silently corrupt the DIIS extrapolation.
     OrbitalHistoryEntry<Torb, Tbase> make_history_entry(const DensityMatrix<Torb, Tbase> & density_matrix, const FockBuilderReturn<Torb, Tbase> & fock) const {
       return std::make_tuple(density_matrix, fock, next_history_index_++);
@@ -5985,7 +6086,9 @@ namespace OpenOrbitalOptimizer {
         return get_orbital_occupations();
 
       // Number of particles per block
-      Vector<Tbase> number_of_particles = ((size_t)fixed_number_of_particles_per_block_.size() == number_of_blocks_) ? fixed_number_of_particles_per_block_ : determine_number_of_particles_by_aufbau(orbital_energies);
+      Vector<Tbase> number_of_particles = block_counts_fixed_()
+          ? fixed_number_of_particles_per_block_
+          : determine_number_of_particles_by_aufbau(orbital_energies);
 
       // Determine the number of occupied orbitals
       OrbitalOccupations<Tbase> occupations(orbital_energies.size());
@@ -6472,6 +6575,7 @@ namespace OpenOrbitalOptimizer {
     /// Aufbau-occupied state, which a variational fractional-occupation
     /// functional should not permit, so a rejection is reported rather
     /// than passed over in silence.
+    ///
     /// ``must_stay_converged`` says the caller arrived here converged,
     /// and so has a gradient criterion to lose: settling the
     /// occupations perturbs the orbitals, and the cleanup trades on
@@ -6486,6 +6590,10 @@ namespace OpenOrbitalOptimizer {
                              bool must_stay_converged) {
       if(frozen_occupations_) {
         log_(5, "Aufbau cleanup skipped: occupations are frozen.\n");
+        return false;
+      }
+      if(block_counts_fixed_()) {
+        log_(5, "Aufbau cleanup skipped: per-block particle counts are fixed.\n");
         return false;
       }
       log_(5, "Aufbau cleanup: choosing occupations, then relaxing at them.\n");
@@ -6877,9 +6985,11 @@ namespace OpenOrbitalOptimizer {
     /// the energy: a step that raises it is rejected, so the rule that
     /// nothing is adopted unless it lowers the energy survives.
     bool kkt_occupation_refinement_(const AllowedMethods & allowed) {
-      if(orbital_history_.empty() || frozen_occupations_) {
-        log_(5, "KKT refinement: skipped (history empty or occupations"
-                " frozen).\n");
+      if(orbital_history_.empty() || frozen_occupations_ || block_counts_fixed_()) {
+        log_(5, "KKT refinement: skipped (%s).\n",
+             orbital_history_.empty() ? "history empty"
+             : frozen_occupations_    ? "occupations frozen"
+                                      : "per-block particle counts are fixed");
         return false;
       }
       if(kkt_occupation_refinement_steps_ <= 0) return false;
@@ -7224,52 +7334,37 @@ namespace OpenOrbitalOptimizer {
           // Both tests are needed, and neither is comfortable.
           //
           // The residual is first order in the occupation step, the
-          // energy second: near the stationary point a step changes
-          // the residual by H*dn but the energy only by H*dn^2/2. The
-          // energy signal therefore dies as the *square* of the
-          // residual and drops below the noise floor while the
-          // residual is still far above its own. With a curvature of
-          // 0.3 and an energy reproducible to about 1e-9, the energy
-          // comparison carries signal only while the residual exceeds
-          // 2e-5, yet it is asked to veto steps at 3e-6. Those
-          // verdicts are noise, and each one either wastes a
-          // relaxation or quarters the trust radius, which then takes
-          // two more sweeps to win back.
+          // energy second: a step changes the residual by H*dn but the
+          // energy only by H*dn^2/2, so the energy signal dies as the
+          // *square* of the residual and sinks below the noise floor
+          // while the residual is still far above its own. With a
+          // curvature of 0.3 and an energy reproducible to about 1e-9
+          // the energy carries signal only above a residual of 2e-5,
+          // yet it is asked to veto steps at 3e-6; each noise verdict
+          // wastes a relaxation or quarters the trust radius, which
+          // takes two more sweeps to win back.
           //
           // Dropping the energy test is nonetheless wrong. It lets a
           // spin-restricted iron atom converge two orders further, to
           // 1e-8 in 260 Fock builds rather than 1e-6 in 302, but costs
-          // the M = 5 case an order of magnitude, ending at 1e-5 where
-          // the energy test holds it below 1e-6. The residual cannot
-          // see which of several stationary points is the lower one;
-          // only the energy can. Admitting a margin does not split the
-          // difference either -- any margin wide enough to silence the
-          // noise verdicts is wide enough to admit the steps that
-          // wander, and reproduces the dropped-test numbers exactly.
+          // the M = 5 case an order, ending at 1e-5 where the energy
+          // test holds it below 1e-6: the residual cannot see which of
+          // several stationary points is the lower one, and only the
+          // energy can. Nor does a margin split the difference -- any
+          // margin wide enough to silence the noise verdicts admits
+          // the steps that wander, reproducing those numbers exactly.
           //
-          // What this wants is a criterion that knows which question
-          // it is answering: the energy while the step is large enough
-          // to be heard and the stationary point is still in doubt,
-          // the residual once the point is settled and only its
-          // precision is at stake.
-          // Accept a move that lowers the residual unless it costs
-          // real energy. Uphill within the convergence threshold is
-          // not a cost: the residual is first order in the occupation
-          // step where the energy is second, so near the solution the
-          // energy difference is smaller than the scale the solver
-          // acts on anywhere else, while the residual still carries
-          // thousands of times its own noise. Insisting on a strictly
-          // downhill energy threw away the best step in the run --
-          // the trace shows the residual offered 2.9e-6 -> 3.4e-8,
-          // eighty-five fold, refused over an energy rise of 1e-10.
-          // The budget is spent against where the refinement began,
-          // not against the previous step. A per-step allowance is a
-          // per-step licence to drift: each move stays inside it and
-          // the sum walks off, which cost 3e-7 to 7e-7 on the iron
-          // atoms -- above what the energy tolerance of their own
-          // regression tests permits. Measured cumulatively the
-          // budget bounds the total climb instead, and the steps
-          // worth having cost around 1e-10, four orders inside it.
+          // So accept a move that lowers the residual unless it costs
+          // real energy, counting uphill within the convergence
+          // threshold as free: insisting on strictly downhill threw
+          // away the best step in the run, a residual of 2.9e-6 ->
+          // 3.4e-8 refused over a rise of 1e-10. The budget is spent
+          // against where the refinement began, not the previous step.
+          // A per-step allowance is a per-step licence to drift -- each
+          // move stays inside it while the sum walks off, which cost
+          // 3e-7 to 7e-7 on the iron atoms, above what their own
+          // regression tests permit. Cumulatively it bounds the total
+          // climb, and the steps worth having cost around 1e-10.
           if(residual_after < residual_before
              && E_after <= entry_energy + minimum_useful_descent_()) {
             // Double on success, quarter on failure. Tying the radius
@@ -7444,6 +7539,54 @@ namespace OpenOrbitalOptimizer {
                            C_pseudo, eps);
 
       Tbase worst = 0;
+      auto accumulate_error = [&](const std::vector<Tbase> & fractional,
+                                  const std::vector<Tbase> & empty,
+                                  const std::vector<Tbase> & full) {
+        if(fractional.empty()) {
+          // mu is free between the bands; only a crossing is a
+          // violation.
+          if(!full.empty() && !empty.empty()) {
+            const Tbase highest_full =
+              *std::max_element(full.begin(), full.end());
+            const Tbase lowest_empty =
+              *std::min_element(empty.begin(), empty.end());
+            worst = std::max(worst,
+                             std::max(Tbase(0), highest_full - lowest_empty));
+          }
+          return;
+        }
+
+        Tbase mu = 0;
+        for(Tbase e : fractional) mu += e;
+        mu /= (Tbase) fractional.size();
+
+        for(Tbase e : fractional) worst = std::max(worst, std::abs(e - mu));
+        for(Tbase e : empty) worst = std::max(worst, std::max(Tbase(0), mu - e));
+        for(Tbase e : full) worst = std::max(worst, std::max(Tbase(0), e - mu));
+      };
+
+      if(block_counts_fixed_()) {
+        // Each block has an independent particle-number constraint and
+        // therefore its own chemical potential.
+        for(size_t iblock = 0; iblock < number_of_blocks_; iblock++) {
+          if(empty_block(iblock) || eps[iblock].size() == 0)
+            continue;
+          std::vector<Tbase> fractional, empty, full;
+          for(Index iorb = 0; iorb < eps[iblock].size(); iorb++) {
+            const Tbase energy = eps[iblock](iorb);
+            const Tbase n = occupations[iblock](iorb);
+            if(n <= occupation_change_threshold_)
+              empty.push_back(energy);
+            else if(maximum_occupation_(iblock) - n <= occupation_change_threshold_)
+              full.push_back(energy);
+            else
+              fractional.push_back(energy);
+          }
+          accumulate_error(fractional, empty, full);
+        }
+        return worst;
+      }
+
       for(Index iparticle = 0;
           iparticle < number_of_blocks_per_particle_type_.size(); iparticle++) {
         std::vector<Tbase> fractional, empty, full;
@@ -7459,28 +7602,7 @@ namespace OpenOrbitalOptimizer {
           else
             fractional.push_back(energy);
         }
-
-        if(fractional.empty()) {
-          // mu is free between the bands; only a crossing is a
-          // violation.
-          if(!full.empty() && !empty.empty()) {
-            const Tbase highest_full =
-              *std::max_element(full.begin(), full.end());
-            const Tbase lowest_empty =
-              *std::min_element(empty.begin(), empty.end());
-            worst = std::max(worst,
-                             std::max(Tbase(0), highest_full - lowest_empty));
-          }
-          continue;
-        }
-
-        Tbase mu = 0;
-        for(Tbase e : fractional) mu += e;
-        mu /= (Tbase) fractional.size();
-
-        for(Tbase e : fractional) worst = std::max(worst, std::abs(e - mu));
-        for(Tbase e : empty) worst = std::max(worst, std::max(Tbase(0), mu - e));
-        for(Tbase e : full) worst = std::max(worst, std::max(Tbase(0), e - mu));
+        accumulate_error(fractional, empty, full);
       }
       return worst;
     }
@@ -7493,9 +7615,55 @@ namespace OpenOrbitalOptimizer {
       const auto occupations = get_orbital_occupations();
       pseudo_canonicalise_(get_orbitals(), get_fock_matrix(), occupations,
                            C_pseudo, eps);
-      const auto aufbau = update_occupations(eps);
 
       Tbase worst = 0;
+      if(block_counts_fixed_()) {
+        // Measure Aufbau strictly within each block against its pinned
+        // particle count so deliberately non-Aufbau block counts are not
+        // treated as an occupation error.
+        for(size_t iblock = 0; iblock < number_of_blocks_; iblock++) {
+          if(empty_block(iblock) || eps[iblock].size() == 0)
+            continue;
+          const Index n_orb = eps[iblock].size();
+          std::vector<Index> order(n_orb);
+          std::iota(order.begin(), order.end(), Index(0));
+          std::stable_sort(order.begin(), order.end(),
+                           [&](Index a, Index b) { return eps[iblock](a) < eps[iblock](b); });
+
+          bool have_fermi = false;
+          Tbase eps_fermi = 0;
+          Tbase num_left = fixed_number_of_particles_per_block_(iblock);
+          const Tbase cap = maximum_occupation_(iblock);
+          for(Index iorb : order) {
+            const Tbase fill = std::min(cap, num_left);
+            if(fill > occupation_change_threshold_) {
+              eps_fermi = eps[iblock](iorb);
+              have_fermi = true;
+            }
+            num_left -= fill;
+            if(num_left <= 10 * std::numeric_limits<Tbase>::epsilon())
+              break;
+          }
+          if(!have_fermi) {
+            for(Index iorb = 0; iorb < n_orb; iorb++)
+              worst = std::max(worst, std::abs(occupations[iblock](iorb)));
+            continue;
+          }
+          for(Index iorb = 0; iorb < n_orb; iorb++) {
+            const Tbase energy = eps[iblock](iorb);
+            if(std::abs(energy - eps_fermi) <= optimal_damping_degeneracy_threshold_)
+              continue;  // inside this block's Fermi-level cluster
+            const Tbase n = occupations[iblock](iorb);
+            worst = std::max(worst, energy > eps_fermi
+                                      ? std::abs(n)
+                                      : std::abs(cap - n));
+          }
+        }
+        return worst;
+      }
+
+      const auto aufbau = update_occupations(eps);
+
       for(Index iparticle = 0;
           iparticle < number_of_blocks_per_particle_type_.size(); iparticle++) {
         const auto levels = order_orbitals_by_energy(eps, iparticle);
@@ -8168,7 +8336,6 @@ namespace OpenOrbitalOptimizer {
             break;
           }
         }
-        // Do cleanup
         cleanup();
       }
 
@@ -8222,7 +8389,11 @@ namespace OpenOrbitalOptimizer {
     }
 
 
-    /// Finds the lowest "Aufbau" configuration by moving particles between symmetries by brute force search
+    /// Finds the lowest "Aufbau" configuration by moving particles
+    /// between symmetries by brute force search. Deliberately overwrites
+    /// ``fixed_number_of_particles_per_block_`` (discarding any counts
+    /// previously set by the caller) with the lowest-energy configuration
+    /// found.
     void brute_force_search_for_lowest_configuration() {
       // Make sure we have a solution
       if(orbital_history_.size() == 0)

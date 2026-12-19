@@ -180,10 +180,9 @@ namespace Armadillo {
 
     // ---- Pass-through configuration ---------------------------------
     //
-    // Typed accessors previously exposed here have been consolidated
-    // into the string-keyed façade on the underlying SCFSolver; the
-    // shim forwards them one for one so downstream Armadillo callers
-    // keep using the same names.
+    // These forward one for one to the string-keyed façade on the
+    // underlying SCFSolver, so downstream Armadillo callers keep
+    // using the same names.
 
     void verbosity(int v)                        { impl_.set(std::string("verbosity"), v); }
     int  verbosity() const                       { return impl_.get_int("verbosity"); }

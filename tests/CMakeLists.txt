@@ -132,6 +132,24 @@ set_tests_properties(
     COMMAND $<TARGET_FILE:openorbopt-arh-hessian>
   )
 
+  # Pinning per-block particle counts via
+  # fixed_number_of_particles_per_block(): verifies non-Aufbau counts
+  # stay fixed across DIIS, ODA, orbital rotations, and post-convergence
+  # checks while within-block Aufbau and degeneracy handling remain active.
+  add_executable(
+    openorbopt-fixed-block-counts
+    fixed_block_counts.cpp
+  )
+  target_link_libraries(
+    openorbopt-fixed-block-counts
+    PRIVATE
+    ${ooo}::OpenOrbitalOptimizer
+  )
+  add_test(
+    NAME openorbopt/fixed-block-counts
+    COMMAND $<TARGET_FILE:openorbopt-fixed-block-counts>
+  )
+
   # Instantiations of SCFSolver<Tbase, IsComplex> for
   # <float, false>, <float, true>, and <double, true>.
   # The <double, false> path is exercised by the atomtest target above.
