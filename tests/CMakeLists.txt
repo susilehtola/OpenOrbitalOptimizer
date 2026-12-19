@@ -2,6 +2,21 @@ find_package(Libxc CONFIG REQUIRED)
 find_package(IntegratorXX CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 
+# Optional OpenMP support for tests. Defaults OFF so the library stays pure
+# header-only Eigen unless requested, while the dedicated parallel-determinism
+# unit test below still builds and runs automatically whenever OpenMP is found.
+if (${ooo}_USE_OPENMP)
+  find_package(OpenMP REQUIRED COMPONENTS CXX)
+else()
+  find_package(OpenMP QUIET COMPONENTS CXX)
+endif()
+
+function(ooo_apply_test_options target)
+  if (${ooo}_USE_OPENMP AND OpenMP_CXX_FOUND)
+    target_link_libraries(${target} PRIVATE OpenMP::OpenMP_CXX)
+  endif()
+endfunction()
+
 # The atom tester uses (Torb,Tbase) = (double,double)
 add_executable(
   openorbopt-atomtest
@@ -15,6 +30,7 @@ target_link_libraries(
     IntegratorXX::IntegratorXX
     nlohmann_json::nlohmann_json
   )
+ooo_apply_test_options(openorbopt-atomtest)
 add_test(  # Test #1
   NAME openorbopt/atomtest/build
   COMMAND "${CMAKE_COMMAND}" --build ${CMAKE_BINARY_DIR} --target openorbopt-atomtest
@@ -93,6 +109,7 @@ set_tests_properties(
     PRIVATE
     ${ooo}::OpenOrbitalOptimizer
   )
+  ooo_apply_test_options(openorbopt-settings-roundtrip)
   add_test(
     NAME openorbopt/settings/roundtrip
     COMMAND $<TARGET_FILE:openorbopt-settings-roundtrip>
@@ -110,6 +127,7 @@ set_tests_properties(
     PRIVATE
     ${ooo}::OpenOrbitalOptimizer
   )
+  ooo_apply_test_options(openorbopt-degenerate-occupations)
   add_test(
     NAME openorbopt/degenerate-occupations
     COMMAND $<TARGET_FILE:openorbopt-degenerate-occupations>
@@ -127,6 +145,7 @@ set_tests_properties(
     PRIVATE
     ${ooo}::OpenOrbitalOptimizer
   )
+  ooo_apply_test_options(openorbopt-arh-hessian)
   add_test(
     NAME openorbopt/arh-hessian
     COMMAND $<TARGET_FILE:openorbopt-arh-hessian>
@@ -145,11 +164,53 @@ set_tests_properties(
     PRIVATE
     ${ooo}::OpenOrbitalOptimizer
   )
+  ooo_apply_test_options(openorbopt-fixed-block-counts)
   add_test(
     NAME openorbopt/fixed-block-counts
     COMMAND $<TARGET_FILE:openorbopt-fixed-block-counts>
   )
 
+  # Unit tests for sym_eig, spectral_norm_antihermitian (including exact
+  # fallback on clustered spectra), apply_expm_antihermitian_lowrank,
+  # zero-GEMM diis_error_norm (including verbosity 20/30 diagnostics), and
+  # large degenerate-cluster ODA.
+  add_executable(
+    openorbopt-lowrank-eig
+    lowrank_and_eig.cpp
+  )
+  target_link_libraries(
+    openorbopt-lowrank-eig
+    PRIVATE
+    ${ooo}::OpenOrbitalOptimizer
+  )
+  ooo_apply_test_options(openorbopt-lowrank-eig)
+  add_test(
+    NAME openorbopt/lowrank-eig
+    COMMAND $<TARGET_FILE:openorbopt-lowrank-eig>
+  )
+
+  # Dedicated test of the #ifdef _OPENMP block-level parallel loops: runs a
+  # multi-block coupled SCF with 1 thread and multiple threads (inheriting
+  # OMP_NUM_THREADS and runtime limits) and asserts bit-identical energies,
+  # occupations, gradients, Fock counts, and orbitals.
+  if (OpenMP_CXX_FOUND)
+    add_executable(
+      openorbopt-parallel-determinism
+      parallel_determinism.cpp
+    )
+    target_link_libraries(
+      openorbopt-parallel-determinism
+      PRIVATE
+      ${ooo}::OpenOrbitalOptimizer
+      OpenMP::OpenMP_CXX
+    )
+    add_test(
+      NAME openorbopt/parallel-determinism
+      COMMAND $<TARGET_FILE:openorbopt-parallel-determinism>
+    )
+  else()
+    message(STATUS "Skipping OpenMP parallel determinism test: OpenMP CXX not found")
+  endif()
   # Instantiations of SCFSolver<Tbase, IsComplex> for
   # <float, false>, <float, true>, and <double, true>.
   # The <double, false> path is exercised by the atomtest target above.
@@ -163,6 +224,7 @@ set_tests_properties(
     PRIVATE
     ${ooo}::OpenOrbitalOptimizer
   )
+  ooo_apply_test_options(openorbopt-instantiation-float-real)
   add_executable(
     openorbopt-instantiation-float-complex
     EXCLUDE_FROM_ALL
@@ -173,6 +235,7 @@ set_tests_properties(
     PRIVATE
     ${ooo}::OpenOrbitalOptimizer
   )
+  ooo_apply_test_options(openorbopt-instantiation-float-complex)
   add_executable(
     openorbopt-instantiation-double-complex
     EXCLUDE_FROM_ALL
@@ -183,6 +246,7 @@ set_tests_properties(
     PRIVATE
     ${ooo}::OpenOrbitalOptimizer
   )
+  ooo_apply_test_options(openorbopt-instantiation-double-complex)
   add_test(  # Test #4
     NAME openorbopt/float-real/build
     COMMAND "${CMAKE_COMMAND}" --build ${CMAKE_BINARY_DIR} --target openorbopt-instantiation-float-real
@@ -262,6 +326,7 @@ set_tests_properties(
       PRIVATE
       ${ooo}::OpenOrbitalOptimizer
     )
+    ooo_apply_test_options(openorbopt-instantiation-quad-real)
     if (QUADMATH_LIBRARY)
       target_link_libraries(openorbopt-instantiation-quad-real PRIVATE ${QUADMATH_LIBRARY})
     endif()
@@ -276,6 +341,7 @@ set_tests_properties(
       PRIVATE
       ${ooo}::OpenOrbitalOptimizer
     )
+    ooo_apply_test_options(openorbopt-instantiation-quad-complex)
     if (QUADMATH_LIBRARY)
       target_link_libraries(openorbopt-instantiation-quad-complex PRIVATE ${QUADMATH_LIBRARY})
     endif()
