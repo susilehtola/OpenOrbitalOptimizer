@@ -217,8 +217,15 @@ void check_unpinned_control(const ExcitedModel & model, double ref_energy) {
 // Intra-block degenerate cluster with fixed per-block counts:
 // block 0 has a 3-fold near-degenerate frontier sharing 2 particles;
 // block 1 has a lower-energy orbital pinned to 0 particles.
-// ODA + LBFGS must keep block 1 empty while optimising inside block 0.
-void check_intrablock_degeneracy_with_fixed_counts() {
+// The run must keep block 1 empty while optimising inside block 0.
+//
+// Run across the rotation steps, and with the joint ARH occupation step
+// both on and off. The joint step conserves particles per particle type
+// rather than per block, so left ungated it pays for filling block 1 by
+// emptying block 0 -- which lowers the energy below the pinned answer
+// and is exactly what the pinning forbids.
+void check_intrablock_degeneracy_with_fixed_counts(const std::string & methods,
+                                                   int joint_occupations) {
   const Index n0 = 4;
   const Index n1 = 3;
   Matrix<double> h0 = Matrix<double>::Zero(n0, n0);
@@ -265,7 +272,8 @@ void check_intrablock_degeneracy_with_fixed_counts() {
   SCFSolver<double, double> s(bpp, maxocc, npart, fb, {"deg", "empty_low"});
   s.fixed_number_of_particles_per_block(fixed);
   s.set(std::string("verbosity"), 0);
-  s.set(std::string("methods"), std::string("ODA + LBFGS"));
+  s.set(std::string("methods"), methods);
+  s.set(std::string("arh_joint_occupations"), joint_occupations);
   s.set(std::string("maximum_iterations"), 200);
   FockMatrix<double> guess = {h0, h1};
   s.initialize_with_fock(guess);
@@ -276,8 +284,14 @@ void check_intrablock_degeneracy_with_fixed_counts() {
   REQUIRE(std::abs(occs[1].sum() - 0.0) <= 1e-10);
   REQUIRE(s.particle_number_error() <= 1e-10);
   REQUIRE(s.get_real("aufbau_error") <= s.get_real("aufbau_convergence_threshold"));
-  std::printf("  intra-block degeneracy + fixed   : E = % .10f  counts = [%.4f, %.4f]\n",
-              s.get_energy(), occs[0].sum(), occs[1].sum());
+  // The pinned optimum. Dropping below it means charge crossed a block
+  // boundary the pinning closed, which the count checks above catch
+  // only while the leak is larger than their tolerance.
+  REQUIRE(s.get_energy() >= -1.8470083334);
+  std::printf("  intra-block degeneracy [%-18s joint=%d]: E = % .10f"
+              "  counts = [%.4f, %.4f]\n",
+              methods.c_str(), joint_occupations, s.get_energy(),
+              occs[0].sum(), occs[1].sum());
 }
 
 // Verify that aufbau_error() and fermi_level_error() still detect an
@@ -340,7 +354,13 @@ int main() {
   check_fixed_counts_run(model, ref_energy, "DIIS + ODA + LBFGS");
   check_fixed_counts_run(model, ref_energy, "ODA + LBFGS");
   check_fixed_counts_run(model, ref_energy, "ODA");
-  check_intrablock_degeneracy_with_fixed_counts();
+  check_fixed_counts_run(model, ref_energy, "ODA + ARH");
+  check_fixed_counts_run(model, ref_energy, "DIIS + ODA + ARH");
+  check_intrablock_degeneracy_with_fixed_counts("ODA + LBFGS", 1);
+  check_intrablock_degeneracy_with_fixed_counts("ODA + ARH", 0);
+  check_intrablock_degeneracy_with_fixed_counts("ODA + ARH", 1);
+  check_intrablock_degeneracy_with_fixed_counts("DIIS + ODA + ARH", 0);
+  check_intrablock_degeneracy_with_fixed_counts("DIIS + ODA + ARH", 1);
   check_intrablock_inversion_detected();
 
   if (failures) {
