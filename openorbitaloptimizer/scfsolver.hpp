@@ -9602,14 +9602,17 @@ namespace OpenOrbitalOptimizer {
     /// previously set by the caller) with the lowest-energy configuration
     /// found.
     void brute_force_search_for_lowest_configuration() {
-      // Make sure we have a solution
-      if(orbital_history_.size() == 0)
+      // There has to be something to search from. run() cannot make a
+      // solution out of nothing: it reads the current iterate out of
+      // entry zero, starting with the Fock matrix its noise floor is
+      // measured from, so calling it on an empty history reads past the
+      // end rather than filling it.
+      if(orbital_history_.empty())
+        throw std::logic_error("Trying to search for the lowest configuration without an initial guess!\n");
+
+      // Make sure the solution we have is converged.
+      if(diis_error_norm() >= diis_threshold_)
         run();
-      else {
-        Tbase diis_error = diis_error_norm();
-        if(diis_error >= diis_threshold_)
-          run();
-      }
 
       // Get the reference orbitals and orbital occupations
       auto reference_solution = orbital_history_[0];
@@ -9799,7 +9802,13 @@ namespace OpenOrbitalOptimizer {
           log_stream_(0) << list_of_energies[iconf].first.transpose() << std::endl;
         }
 
-        if(list_of_energies[0].second < reference_energy) {
+        // An empty list is not a failure: a particle type with a single
+        // symmetry block has nowhere to move a particle to, so the
+        // search has nothing to enumerate and the reference is the
+        // answer by default. Indexing the list anyway reads past its
+        // end on exactly the configurations that are already settled.
+        if(!list_of_energies.empty() &&
+           list_of_energies[0].second < reference_energy) {
           log_(0, "Energy changed by %e by improved reference\n", (double) (list_of_energies[0].second - reference_energy));
 
           // Update the reference
@@ -9814,7 +9823,15 @@ namespace OpenOrbitalOptimizer {
           reference_energy = get_energy();
           reference_fock = get_fock_matrix();
         } else {
-          // Restore the reference calculation
+          // Restore the reference calculation, pinned to the block
+          // counts it won with. Every trial above cleared the pinning
+          // to enumerate freely, so leaving it cleared here hands back
+          // a solution whose counts are not fixed to anything -- and
+          // the configuration this search exists to find is in general
+          // not the Aufbau one, so the counts are then promptly
+          // measured as an Aufbau error of a whole particle and
+          // reported as unconverged occupations.
+          fixed_number_of_particles_per_block_ = number_of_particles_per_block;
           initialize_with_orbitals(reference_orbitals, reference_occupations);
           run();
           log_(0, "Search converged!\n");
