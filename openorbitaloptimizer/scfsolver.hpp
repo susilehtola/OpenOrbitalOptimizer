@@ -2113,11 +2113,24 @@ namespace OpenOrbitalOptimizer {
           const Tbase tDj_Fj = trace_DF_cached_(jhist, jhist);
           const Tbase tDi_Fj = trace_DF_cached_(ihist, jhist);
           const Tbase tDj_Fi = trace_DF_cached_(jhist, ihist);
-          ret(ihist, jhist) = -(tDi_Fi - tDi_Fj - tDj_Fi + tDj_Fj);
+          ret(ihist, jhist) =
+            -(Tbase(1)/Tbase(2))*(tDi_Fi - tDi_Fj - tDj_Fi + tDj_Fj);
         }
       }
-      // Only the symmetric part matters; the factor 0.5 already
-      // exists in the base model
+      // The expansion this term comes from,
+      //   E(sum_i c_i D_i) = sum_i c_i E_i
+      //     - (1/4) sum_ij c_i c_j tr((D_i - D_j)(F_i - F_j)),
+      // is exact for an energy whose F is dE/dD. Against the base model
+      // 0.5*c^T A c + b.c with b_i = E_i that makes
+      // A_ij = -0.5*tr((D_i - D_j)(F_i - F_j)) -- the half carried on
+      // each element above.
+      //
+      // Unlike the ADIIS term this one is already symmetric in its two
+      // indices, so symmetrising cannot supply a factor of two; it only
+      // clears the roundoff asymmetry left by summing the four traces
+      // in different orders. ADIIS doubles both of its terms, which
+      // leaves its minimiser where it was; doubling this one alone
+      // moves it, over-weighting the mixing.
       return (Tbase(1)/Tbase(2))*(ret+ret.adjoint());
     }
 
@@ -3289,6 +3302,14 @@ namespace OpenOrbitalOptimizer {
               std::make_pair(reference_orbitals, reference_occupations));
           number_of_fock_evaluations_++;
           reference_energy = reference_build.first;
+          // The Fock matrix has to move with the energy. Everything
+          // below expands about the reference point: the gradient is
+          // tr(F_orig * (P_i - P_orig)) and the off-diagonal curvature
+          // tr((F_j - F_orig) * (P_i - P_orig)). Leaving F_orig on the
+          // density this vertex replaced pairs one point's energy with
+          // another point's Fock matrix, so the expansion is about
+          // neither of them.
+          reference_fock = reference_build.second;
           // The promoted vertex is a genuine density; let it compete
           // for the solution like any other trial this step evaluates.
           add_entry(std::make_pair(reference_orbitals, reference_occupations),
@@ -7253,15 +7274,13 @@ namespace OpenOrbitalOptimizer {
     /// caller caps the dimension it will attempt this at.
     Tbase relaxed_occupation_search_(const AllowedMethods & allowed,
                                      const SkeletonOccupations & skeletons,
-                                     const Orbitals<Torb> & orbitals,
-                                     int & fock_evaluations) {
+                                     const Orbitals<Torb> & orbitals) {
       std::vector<size_t> particle_off, particle_len;
       std::vector<std::pair<size_t, size_t>> axis;
       skeleton_axis_layout_(skeletons, particle_off, particle_len, axis);
       const size_t npars = axis.size();
 
       auto sample = [&](const Vector<Tbase> & lambda) {
-        fock_evaluations += number_of_fock_evaluations_;
         initialize_with_orbitals(
             orbitals, occupations_from_lambda_(skeletons, axis, lambda));
         relax_orbitals_at_fixed_occupations_(allowed);
@@ -7323,8 +7342,18 @@ namespace OpenOrbitalOptimizer {
       // search exists to account for. Second differences of the
       // corrected energy carry that response because the correction
       // does.
-      Matrix<Tbase> hessian(npars, npars);
-      if(perturbative_occupation_hessian_ == 0) {
+      // Refinement steps the walk below will take. Needed up here
+      // because that walk is the Hessian's only reader: with none to
+      // take, every probe that builds it is spent on a matrix nothing
+      // looks at -- one Fock build per point perturbatively, and a
+      // whole orbital optimisation per axis without.
+      const size_t maximum_refinements =
+        (size_t) std::max(0, relaxed_occupation_refinements_.get());
+
+      Matrix<Tbase> hessian(Matrix<Tbase>::Zero(npars, npars));
+      if(maximum_refinements == 0) {
+        // Nothing below reads it; leave it zero and skip the probes.
+      } else if(perturbative_occupation_hessian_ == 0) {
         for(size_t j = 0; j < npars; j++) {
           Vector<Tbase> vertex = Vector<Tbase>::Zero(npars);
           vertex(j) = Tbase(1);
@@ -7340,11 +7369,17 @@ namespace OpenOrbitalOptimizer {
         initialize_with_orbitals(origin_state.first, origin_state.second);
       } else {
       const Tbase E_pt_origin = estimate(origin);
-      std::vector<Tbase> E_pt_axis(npars);
+      std::vector<Tbase> E_pt_axis(npars), E_pt_half(npars);
       for(size_t j = 0; j < npars; j++) {
         Vector<Tbase> vertex = Vector<Tbase>::Zero(npars);
         vertex(j) = Tbase(1);
         E_pt_axis[j] = estimate(vertex);
+        // Half-axis points serve both second differences below: the
+        // diagonal needs a third point along its own axis, and the
+        // off-diagonal pairs two of them.
+        Vector<Tbase> half = Vector<Tbase>::Zero(npars);
+        half(j) = Tbase(1) / Tbase(2);
+        E_pt_half[j] = estimate(half);
       }
       for(size_t j = 0; j < npars; j++) {
         for(size_t k = j; k < npars; k++) {
@@ -7354,16 +7389,27 @@ namespace OpenOrbitalOptimizer {
             // and the polytope's own vertex doubles as one only if it
             // stays inside. Use the midpoint instead, which always
             // does, and rescale.
-            Vector<Tbase> half = Vector<Tbase>::Zero(npars);
-            half(j) = Tbase(1) / Tbase(2);
-            const Tbase E_half = estimate(half);
-            mixed = Tbase(4) * (E_pt_axis[j] - Tbase(2) * E_half + E_pt_origin);
+            mixed = Tbase(4)
+              * (E_pt_axis[j] - Tbase(2) * E_pt_half[j] + E_pt_origin);
           } else {
-            Vector<Tbase> both = Vector<Tbase>::Zero(npars);
-            both(j) = Tbase(1);
-            both(k) = Tbase(1);
-            const Tbase E_both = estimate(both);
-            mixed = E_both - E_pt_axis[j] - E_pt_axis[k] + E_pt_origin;
+            // Both unit vertices at once leaves the polytope whenever
+            // the two axes belong to one particle type, which with a
+            // single type is every pair. The weight spent on the axes
+            // is then 2, the lambda = 0 skeleton is entered with
+            // 1 - 2 = -1, and the Fock builder is handed negative
+            // occupations on every orbital that skeleton fills and
+            // twice the capacity on any the two axes share -- negative
+            // density, and a NaN out of any functional evaluated on it.
+            //
+            // The midpoint of the face spends exactly 1, so it stays
+            // inside, and the same mixed second difference taken over
+            // half-steps carries a factor of four.
+            Vector<Tbase> half_pair = Vector<Tbase>::Zero(npars);
+            half_pair(j) = Tbase(1) / Tbase(2);
+            half_pair(k) = Tbase(1) / Tbase(2);
+            const Tbase E_pair = estimate(half_pair);
+            mixed = Tbase(4)
+              * (E_pair - E_pt_half[j] - E_pt_half[k] + E_pt_origin);
           }
           hessian(j, k) = mixed;
           hessian(k, j) = mixed;
@@ -7389,8 +7435,6 @@ namespace OpenOrbitalOptimizer {
       Vector<Tbase> anchor = origin;
       Vector<Tbase> anchor_gradient = gradient;
       Tbase anchor_energy = E_origin;
-      const size_t maximum_refinements =
-        (size_t) std::max(0, relaxed_occupation_refinements_.get());
       for(size_t refinement = 0; refinement < maximum_refinements; refinement++) {
         // Re-expand the model about the anchor: the QP works in
         // absolute lambda, so fold the shift into the linear and
@@ -7461,7 +7505,6 @@ namespace OpenOrbitalOptimizer {
         anchor_energy = E_star;
       }
 
-      fock_evaluations += number_of_fock_evaluations_;
       initialize_with_orbitals(best_state.first, best_state.second);
       return best_energy;
     }
@@ -7544,16 +7587,17 @@ namespace OpenOrbitalOptimizer {
       // otherwise overwrite.
       const auto saved_history = orbital_history_;
       const Tbase reference_energy = get_energy();
-      const int saved_fock_evaluations = number_of_fock_evaluations_;
       const auto saved_cg_gradient = previous_orbital_gradient_;
       const auto saved_cg_direction = previous_orbital_direction_;
       const auto saved_cg_dofs = previous_orbital_dofs_;
       const auto saved_lbfgs = lbfgs_;
 
-      // initialize_with_orbitals resets the Fock counter, so the count
-      // has to be banked before each pass wipes it.
-      int cleanup_fock_evaluations = 0;
-
+      // The Fock counter needs no bookkeeping here. It is
+      // initialize_with_orbitals that would reset it, and
+      // relocating_iterate_ -- set just above, for the whole of this
+      // step -- is precisely what stops it doing so, so the counter
+      // runs monotonically across every pass below and already holds
+      // the builds they make.
       // Best Aufbau state found so far, kept explicitly: a pass can
       // land below the one before it -- once the occupations stop
       // being fractional the skeleton simplex collapses to a point and
@@ -7627,8 +7671,7 @@ namespace OpenOrbitalOptimizer {
       if(!axis.empty() && axis.size() <= maximum_modelled_dimension) {
         log_(5, "Aufbau cleanup: relaxed search over %zu occupation "
                 "degrees of freedom.\n", axis.size());
-        relaxed_occupation_search_(allowed, skeletons, diagonalized.first,
-                                   cleanup_fock_evaluations);
+        relaxed_occupation_search_(allowed, skeletons, diagonalized.first);
 
       } else {
         if(!axis.empty())
@@ -7659,7 +7702,6 @@ namespace OpenOrbitalOptimizer {
         // Aufbau states, so its lowest-energy entry is the best of
         // those rather than the mixed density we are trying to
         // improve on.
-        cleanup_fock_evaluations += number_of_fock_evaluations_;
         initialize_with_orbitals(best_aufbau.first.first,
                                  best_aufbau.first.second);
         relax_orbitals_at_fixed_occupations_(allowed);
@@ -7717,17 +7759,10 @@ namespace OpenOrbitalOptimizer {
       // under the bar that would have restored it.
       if(!best_state.first.empty()
          && get_energy() > best_energy + minimum_useful_descent_()) {
-        cleanup_fock_evaluations += number_of_fock_evaluations_;
         initialize_with_orbitals(best_state.first, best_state.second);
       }
 
       const Tbase aufbau_energy = get_energy();
-      // The scratch passes reset the counter; the Fock builds they made
-      // were real, so fold them back onto the total rather than losing
-      // them.
-      cleanup_fock_evaluations += number_of_fock_evaluations_;
-      number_of_fock_evaluations_ =
-          saved_fock_evaluations + cleanup_fock_evaluations;
 
       // Adopt the cleanup whenever it does not cost real energy, and
       // judge that on the energy alone.

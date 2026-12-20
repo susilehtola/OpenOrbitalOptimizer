@@ -133,6 +133,24 @@ set_tests_properties(
     COMMAND $<TARGET_FILE:openorbopt-degenerate-occupations>
   )
 
+  # Contracts the solver can only break through the caller: the
+  # occupation vectors it hands the Fock builder, and the Fock count it
+  # reports against the builds it asked for.
+  add_executable(
+    openorbopt-occupation-probe-bounds
+    occupation_probe_bounds.cpp
+  )
+  target_link_libraries(
+    openorbopt-occupation-probe-bounds
+    PRIVATE
+    ${ooo}::OpenOrbitalOptimizer
+  )
+  ooo_apply_test_options(openorbopt-occupation-probe-bounds)
+  add_test(
+    NAME openorbopt/occupation-probe-bounds
+    COMMAND $<TARGET_FILE:openorbopt-occupation-probe-bounds>
+  )
+
   # Conventions of the ARH curvature pairs, checked against
   # numerically differentiated gradients on a model whose two particle
   # types are coupled.
