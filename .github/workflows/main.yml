@@ -8,6 +8,7 @@ on:
       - master
   schedule:
     - cron: "9 16 * * 1"
+  workflow_dispatch:
 
 jobs:
   build-test-repo:
@@ -23,8 +24,16 @@ jobs:
           - lane: linux-clang
             runs-on: ubuntu-latest
             python-version: "3.12"
-            cmargs: >
-              -D CMAKE_CXX_COMPILER=clang++
+            # No compiler argument: the environment below installs conda's
+            # clang in place of its gcc, so CXX already names the compiler
+            # this lane is for. Naming "clang++" here instead resolves
+            # against PATH, which finds the system clang in /usr/bin -- and
+            # the system clang against conda's linker cannot link at all,
+            # because the runner image's glibc now carries SHT_RELR
+            # sections that conda's binutils reports as "unknown type
+            # [0x13] section .relr.dyn" before skipping libm as
+            # incompatible.
+            cmargs: ""
           - lane: linux-icpx
             runs-on: ubuntu-latest
             python-version: "3.12"
@@ -34,6 +43,17 @@ jobs:
             runs-on: ubuntu-24.04-arm
             python-version: "3.12"
             cmargs: ""
+            # A precaution, not a diagnosis. This lane has been lost
+            # partway through the build with ninja reporting "interrupted
+            # by user" and the step exiting 143, which the log attributes
+            # to the runner receiving a shutdown signal rather than to
+            # anything the build did -- the same has happened to
+            # linux-gnu, which has memory to spare. One translation unit
+            # of the solver header does need several GB against Ninja's
+            # default width of the core count plus two, so capping the
+            # width costs this lane little and removes the one cause that
+            # would be ours to fix.
+            build_parallel: "2"
           - lane: macos-silicon-clang
             runs-on: macos-latest
             python-version: "3.12"
@@ -41,9 +61,17 @@ jobs:
           - lane: windows-clang
             runs-on: windows-latest
             python-version: "3.12"
+            # The runner's Visual Studio ships an STL that refuses any
+            # clang older than 22 outright, with "STL1000: Unexpected
+            # compiler version", and conda-forge's clang-cl is older than
+            # that. The define is Microsoft's documented opt-out from that
+            # check. It silences the mismatch itself, so a genuine
+            # incompatibility would surface here as a miscompile rather
+            # than as a diagnostic; this lane builds and runs the whole
+            # test suite, which is what would catch one.
             cmargs: >
               -D CMAKE_CXX_COMPILER=clang-cl
-              -D CMAKE_CXX_FLAGS="-I${CONDA_PREFIX}\\Library\\include"
+              -D CMAKE_CXX_FLAGS="-I${CONDA_PREFIX}\\Library\\include -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"
 
     name: "Repo • 🐍 ${{ matrix.cfg.python-version }} • ${{ matrix.cfg.lane }}"
     runs-on: ${{ matrix.cfg.runs-on }}
@@ -85,6 +113,11 @@ jobs:
           sed -i "s/#- dummy1/- dpcpp_linux-64/g" export.yaml
         fi
         if [[ "${{ matrix.cfg.lane }}" == "linux-clang" ]]; then
+          # cxx-compiler pulls in conda's gcc, and its activation script
+          # sets CXX; with both toolchains installed gcc wins it and the
+          # lane quietly stops being a clang lane. Drop it so the clang
+          # activation is the one that names CXX.
+          sed -i "/- cxx-compiler/d" export.yaml
           echo "  - clang_linux-64" >> export.yaml
           echo "  - clangxx_linux-64" >> export.yaml
         fi
@@ -122,6 +155,11 @@ jobs:
           compiler_args+=(-D "CMAKE_CXX_COMPILER=${CXX}")
         fi
         echo "CXX='${CXX:-}', c++ resolves to '$(command -v c++ || echo none)'"
+        # Lanes that cannot afford Ninja's default width say so.
+        if [[ -n "${{ matrix.cfg.build_parallel }}" ]]; then
+          export CMAKE_BUILD_PARALLEL_LEVEL="${{ matrix.cfg.build_parallel }}"
+          echo "CMAKE_BUILD_PARALLEL_LEVEL=${CMAKE_BUILD_PARALLEL_LEVEL}"
+        fi
         cmake \
           -S . \
           -B build \
