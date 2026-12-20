@@ -8181,7 +8181,19 @@ namespace OpenOrbitalOptimizer {
           const Tbase h = kkt_occupation_probe_;
           auto epsilon_at = [&](const OrbitalOccupations<Tbase> & occ,
                                 Vector<Tbase> & out) {
-            initialize_with_orbitals(get_orbitals(), occ);
+            // The occupations are indexed in the pseudo-canonical basis,
+            // which is also the basis the energies are read back in just
+            // below, so that is the basis the displaced occupation has
+            // to be applied in. Displacing column i of the stored
+            // orbitals instead moves a different orbital whenever the
+            // two bases are relatively rotated, and the curvature then
+            // comes back rank deficient -- every probe returning one
+            // energy, a singular Hessian, and a step that drives the
+            // residual up rather than down. The two agree at the
+            // unperturbed occupations, because this basis only mixes
+            // orbitals that share an occupation and the density is
+            // invariant under that mixing.
+            initialize_with_orbitals(C_pseudo, occ);
             const auto & F = get_fock_matrix();
             out.resize(m_active);
             for(Index k = 0; k < m_active; k++) {
@@ -8351,7 +8363,10 @@ namespace OpenOrbitalOptimizer {
           // and a couple are rejected on the residual, which an energy
           // screen cannot see. The cost lives in the sweeps that are
           // accepted and grinding, not the ones turned away.
-          initialize_with_orbitals(get_orbitals(), trial);
+          // Same basis as the probes that produced this step: the
+          // entries of dn are displacements of pseudo-canonical
+          // occupations, so they belong on pseudo-canonical orbitals.
+          initialize_with_orbitals(C_pseudo, trial);
           relax_orbitals_at_fixed_occupations_(allowed);
           const Tbase E_after = get_energy();
           const Tbase residual_after = fermi_level_error();
