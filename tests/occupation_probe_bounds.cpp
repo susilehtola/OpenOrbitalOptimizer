@@ -136,7 +136,7 @@ SCFSolver<double, double> make_solver(int n_orbital, double n_particles,
                                    fb, {"level"});
 }
 
-void check_run(int n_orbital, const std::string & methods) {
+void check_run(int n_orbital, const std::string & methods, int refinements) {
   BuilderWitness witness;
   auto s = make_solver(n_orbital, /*n_particles=*/2.0, /*u=*/0.3,
                        /*max_occ=*/1.0, witness);
@@ -149,33 +149,40 @@ void check_run(int n_orbital, const std::string & methods) {
   for (int p = 0; p < n_orbital; ++p)
     for (int q = 0; q < n_orbital; ++q)
       if (p != q) guess[0](p, q) = -1.0;
-  s.initialize_with_fock(guess);
   s.set(std::string("verbosity"), 0);
   s.set(std::string("methods"), methods);
   s.set(std::string("maximum_iterations"), 200);
+  // The occupation Hessian is built only when the refinement walk has
+  // steps to take, so the pairwise probes exist only for a nonzero
+  // count. Left at the default this test would say nothing about them.
+  s.set(std::string("relaxed_occupation_refinements"), refinements);
+  s.initialize_with_fock(guess);
   s.run();
 
   REQUIRE(s.converged());
   REQUIRE(s.particle_number_error() <= 1e-10);
 
-  // Every occupation vector the builder was handed has to have been a
-  // physical one. The pairwise Hessian probe used to evaluate two unit
-  // vertices at once, which spends a weight of two on one particle
-  // type's axes and enters the remaining skeleton with 1 - 2 = -1.
+  // Every occupation vector the builder was handed has to be a
+  // physical one. The pairwise Hessian probe is the demanding case:
+  // evaluating two unit vertices at once spends a weight of two on one
+  // particle type's axes and enters the remaining skeleton with
+  // 1 - 2 = -1, so the probe has to stay on the face midpoint.
   REQUIRE(witness.out_of_range == 0);
   REQUIRE(witness.particle_mismatch == 0);
 
-  // The reported Fock count cannot exceed the builds actually made.
-  // Only resets can move it down, and each build moves it up by one,
-  // so exceeding the builder's own tally means something added a count
-  // nobody paid for.
+  // The reported Fock count has to be the builds actually made. Each
+  // build moves the counter up by one and nothing in these runs resets
+  // it, so a larger value means a count nobody paid for and a smaller
+  // one means builds charged to nobody.
   const int reported = s.get_int("number_of_fock_evaluations");
-  REQUIRE(reported <= witness.calls);
+  REQUIRE(reported == witness.calls);
 
-  std::printf("  %-14s n_orbital=%d: %d builds, reported %d, "
+  std::printf("  %-14s n_orbital=%d "
+              "refinements=%d: %d builds, reported %d, "
               "out of range %d (low %.3e, high %.3e), "
               "worst particle dev %.3e\n",
-              methods.c_str(), n_orbital, witness.calls, reported,
+              methods.c_str(), n_orbital, refinements,
+              witness.calls, reported,
               witness.out_of_range, witness.worst_low, witness.worst_high,
               witness.worst_particle);
 }
@@ -190,8 +197,14 @@ int main() {
   for (const std::string & methods :
        {std::string("ODA + LBFGS"), std::string("ODA + CG"),
         std::string("ODA + ARH")}) {
-    check_run(/*n_orbital=*/4, methods);
-    check_run(/*n_orbital=*/5, methods);
+    // Without refinements the Hessian is not built at all, which is
+    // the default path and worth holding to the same contract; with
+    // them the pairwise probes run and the midpoint is what keeps the
+    // occupations physical.
+    check_run(/*n_orbital=*/4, methods, /*refinements=*/0);
+    check_run(/*n_orbital=*/5, methods, /*refinements=*/0);
+    check_run(/*n_orbital=*/4, methods, /*refinements=*/2);
+    check_run(/*n_orbital=*/5, methods, /*refinements=*/2);
   }
 
   if (failures) {
