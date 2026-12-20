@@ -3,6 +3,11 @@
 
 
 
+## a
+
+* **apply\_expm\_antihermitian\_lowrank** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))
+
+
 ## b
 
 * **BatchedFockBuilder** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))
@@ -88,6 +93,8 @@
 ## s
 
 * **sort\_index\_ascending** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))
+* **spectral\_norm\_antihermitian** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))
+* **sym\_eig** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))
 
 
 ## t

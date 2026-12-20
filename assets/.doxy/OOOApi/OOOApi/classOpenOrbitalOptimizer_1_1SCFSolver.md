@@ -10,7 +10,7 @@
 
 
 
-_SCF solver class._ 
+[More...](#detailed-description)
 
 * `#include <scfsolver.hpp>`
 
@@ -71,7 +71,7 @@ _SCF solver class._
 |  bool | [**add\_entry**](#function-add_entry-22) (const [**DensityMatrix**](namespaceOpenOrbitalOptimizer.md#typedef-densitymatrix)&lt; Torb, Tbase &gt; & density, const [**FockBuilderReturn**](namespaceOpenOrbitalOptimizer.md#typedef-fockbuilderreturn)&lt; Torb, Tbase &gt; & fock) <br>_Add entry to history, return value is True if energy was lowered._  |
 |  bool | [**aufbau\_cleanup\_step**](#function-aufbau_cleanup_step) (const AllowedMethods & allowed, bool must\_stay\_converged) <br> |
 |  Tbase | [**aufbau\_error**](#function-aufbau_error) () const<br> |
-|  void | [**brute\_force\_search\_for\_lowest\_configuration**](#function-brute_force_search_for_lowest_configuration) () <br>_Finds the lowest "Aufbau" configuration by moving particles between symmetries by brute force search._  |
+|  void | [**brute\_force\_search\_for\_lowest\_configuration**](#function-brute_force_search_for_lowest_configuration) () <br> |
 |  void | [**callback\_convergence\_function**](#function-callback_convergence_function) (std::function&lt; bool(const std::map&lt; std::string, std::any &gt; &)&gt; callback\_convergence\_function=nullptr) <br> |
 |  void | [**callback\_function**](#function-callback_function) (std::function&lt; void(const std::map&lt; std::string, std::any &gt; &)&gt; callback\_function=nullptr) <br> |
 |  [**DiagonalizedFockMatrix**](namespaceOpenOrbitalOptimizer.md#typedef-diagonalizedfockmatrix)&lt; Torb, Tbase &gt; | [**compute\_orbitals**](#function-compute_orbitals) (const FockMatrix&lt; Torb &gt; & fock) const<br>_Computes orbitals and orbital energies by diagonalizing the Fock matrix._  |
@@ -81,7 +81,7 @@ _SCF solver class._
 |  [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; | [**determine\_number\_of\_particles\_by\_aufbau**](#function-determine_number_of_particles_by_aufbau) (const [**OrbitalEnergies**](namespaceOpenOrbitalOptimizer.md#typedef-orbitalenergies)&lt; Tbase &gt; & orbital\_energies) const<br>_Determine number of particles in each block._  |
 |  Tbase | [**diis\_error\_norm**](#function-diis_error_norm) (size\_t ihist=0) const<br> |
 |  Tbase | [**fermi\_level\_error**](#function-fermi_level_error) () const<br> |
-|  void | [**fixed\_number\_of\_particles\_per\_block**](#function-fixed_number_of_particles_per_block) (const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & number\_of\_particles\_per\_block) <br>_Fix the number of occupied orbitals per block._  |
+|  void | [**fixed\_number\_of\_particles\_per\_block**](#function-fixed_number_of_particles_per_block) (const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & number\_of\_particles\_per\_block) <br> |
 |  Tbase | [**get\_energy**](#function-get_energy) (size\_t ihist=0) const<br>_Get the energy for the n:th entry._  |
 |  [**FockBuilderReturn**](namespaceOpenOrbitalOptimizer.md#typedef-fockbuilderreturn)&lt; Torb, Tbase &gt; | [**get\_fock\_build**](#function-get_fock_build) (size\_t ihist=0) const<br>_Get the Fock matrix builder return._  |
 |  FockMatrix&lt; Torb &gt; | [**get\_fock\_matrix**](#function-get_fock_matrix) (size\_t ihist=0) const<br>_Get the Fock matrix for the ihist:th entry._  |
@@ -110,7 +110,7 @@ _SCF solver class._
 |  [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; | [**project\_occupations\_onto\_polytope\_**](#function-project_occupations_onto_polytope_) (const SkeletonOccupations & skeletons, const std::vector&lt; std::pair&lt; size\_t, size\_t &gt; &gt; & axis, const std::vector&lt; size\_t &gt; & particle\_off, const std::vector&lt; size\_t &gt; & particle\_len) const<br> |
 |  void | [**relax\_orbitals\_at\_fixed\_occupations\_**](#function-relax_orbitals_at_fixed_occupations_) (const AllowedMethods & allowed) <br> |
 |  [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; | [**relaxed\_occupation\_gradient\_**](#function-relaxed_occupation_gradient_) (const SkeletonOccupations & skeletons, const std::vector&lt; std::pair&lt; size\_t, size\_t &gt; &gt; & axis) const<br> |
-|  Tbase | [**relaxed\_occupation\_search\_**](#function-relaxed_occupation_search_) (const AllowedMethods & allowed, const SkeletonOccupations & skeletons, const [**Orbitals**](namespaceOpenOrbitalOptimizer.md#typedef-orbitals)&lt; Torb &gt; & orbitals, int & fock\_evaluations) <br> |
+|  Tbase | [**relaxed\_occupation\_search\_**](#function-relaxed_occupation_search_) (const AllowedMethods & allowed, const SkeletonOccupations & skeletons, const [**Orbitals**](namespaceOpenOrbitalOptimizer.md#typedef-orbitals)&lt; Torb &gt; & orbitals) <br> |
 |  void | [**reset\_history**](#function-reset_history) () <br>_Reset the DIIS history._  |
 |  void | [**restore\_history\_**](#function-restore_history_) (const [**HistorySnapshot**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot.md) & snapshot) <br> |
 |  void | [**run**](#function-run) () <br> |
@@ -160,6 +160,16 @@ _SCF solver class._
 
 
 
+## Detailed Description
+
+
+SCF solver class.
+
+
+Parallelism: when compiled with OpenMP enabled (`-fopenmp` / `_OPENMP` defined), per-block linear-algebra loops across symmetry blocks execute in parallel via `#pragma omp parallel for` with serial fixed-order reductions so floating-point summation order stays bit-reproducible across thread counts. The library takes no position on OpenMP nesting: a caller that already parallelises over outer work should set `omp_set_max_active_levels(1)` (or `OMP_MAX_ACTIVE_LEVELS=1`) or accept oversubscription. 
+
+
+    
 ## Public Attributes Documentation
 
 
@@ -285,7 +295,10 @@ Where the polytope is one-dimensional the two are coupled directly up to `maximu
 All of it runs on a scratch iterate seeded from the converged Fock matrix, so the history holds nothing but Aufbau states and its lowest-energy entry is the best of them rather than the mixed density  which is what makes the final comparison possible at all, the history being kept sorted by energy.
 
 
-The result is adopted only if it does not cost energy. Losing after relaxation would say the mixed density sits below every Aufbau-occupied state, which a variational fractional-occupation functional should not permit, so a rejection is reported rather than passed over in silence. `must_stay_converged` says the caller arrived here converged, and so has a gradient criterion to lose: settling the occupations perturbs the orbitals, and the cleanup trades on energy and occupations while saying nothing about the commutator. It does not veto the swap  an occupation state orders better is not worth refusing over a gradient a few per cent short  but it does buy the orbitals a few relaxation passes at the refined occupations, to win back what can be won. The exits that arrive unconverged have nothing to protect and skip that work. 
+The result is adopted only if it does not cost energy. Losing after relaxation would say the mixed density sits below every Aufbau-occupied state, which a variational fractional-occupation functional should not permit, so a rejection is reported rather than passed over in silence.
+
+
+`must_stay_converged` says the caller arrived here converged, and so has a gradient criterion to lose: settling the occupations perturbs the orbitals, and the cleanup trades on energy and occupations while saying nothing about the commutator. It does not veto the swap  an occupation state orders better is not worth refusing over a gradient a few per cent short  but it does buy the orbitals a few relaxation passes at the refined occupations, to win back what can be won. The exits that arrive unconverged have nothing to protect and skip that work. 
 
 
         
@@ -309,13 +322,16 @@ inline Tbase OpenOrbitalOptimizer::SCFSolver::aufbau_error () const
 
 ### function brute\_force\_search\_for\_lowest\_configuration 
 
-_Finds the lowest "Aufbau" configuration by moving particles between symmetries by brute force search._ 
 ```C++
 inline void OpenOrbitalOptimizer::SCFSolver::brute_force_search_for_lowest_configuration () 
 ```
 
 
 
+Finds the lowest "Aufbau" configuration by moving particles between symmetries by brute force search. Deliberately overwrites `fixed_number_of_particles_per_block_` (discarding any counts previously set by the caller) with the lowest-energy configuration found. 
+
+
+        
 
 <hr>
 
@@ -495,7 +511,6 @@ mu is taken as the mean orbital energy over the fractionally occupied orbitals. 
 
 ### function fixed\_number\_of\_particles\_per\_block 
 
-_Fix the number of occupied orbitals per block._ 
 ```C++
 inline void OpenOrbitalOptimizer::SCFSolver::fixed_number_of_particles_per_block (
     const Vector < Tbase > & number_of_particles_per_block
@@ -504,6 +519,10 @@ inline void OpenOrbitalOptimizer::SCFSolver::fixed_number_of_particles_per_block
 
 
 
+Fix the number of particles in every symmetry block for the whole SCF run. When set to a vector of length `number_of_blocks_`, each block keeps its assigned particle count and is filled in ascending orbital-energy order; ODA enumerates only within-block degenerate clusters so charge is never transferred between blocks, the post-convergence Aufbau cleanup and KKT occupation refinement steps are skipped, and `aufbau_error()` / `fermi_level_error()` are measured within each block. `brute_force_search_for_lowest_configuration()` is the one call that deliberately replaces these counts. Pass an empty vector to restore global Aufbau occupation assignment. 
+
+
+        
 
 <hr>
 
@@ -802,7 +821,7 @@ inline OrbitalHistoryEntry < Torb, Tbase > OpenOrbitalOptimizer::SCFSolver::make
 Make an orbital history entry, stamping it with a monotonically increasing index.
 
 
-The index is a per-solver member rather than a function-local static. It was originally a static, which was harmless while the index served only to order the history stack; but the DIIS caches key on it, so it is now correctness-critical that it be unique within a solver. A static is shared by every instance of a given instantiation and `index++` is a non-atomic read-modify-write, so two solvers driven from different threads could lose an update and hand one solver a repeated index  which would make a cache return another entry's commutator and silently corrupt the DIIS extrapolation. 
+The index is a per-solver member rather than a function-local static. The DIIS caches key on it, so it is correctness-critical that it be unique within a solver, and a static is shared by every instance of a given instantiation while `index++` is a non-atomic read-modify-write: two solvers driven from different threads could lose an update and hand one solver a repeated index, making a cache return another entry's commutator and silently corrupt the DIIS extrapolation. 
 
 
         
@@ -1037,8 +1056,7 @@ Gradient of the relaxed energy with respect to those axes, at the current iterat
 inline Tbase OpenOrbitalOptimizer::SCFSolver::relaxed_occupation_search_ (
     const AllowedMethods & allowed,
     const SkeletonOccupations & skeletons,
-    const Orbitals < Torb > & orbitals,
-    int & fock_evaluations
+    const Orbitals < Torb > & orbitals
 ) 
 ```
 

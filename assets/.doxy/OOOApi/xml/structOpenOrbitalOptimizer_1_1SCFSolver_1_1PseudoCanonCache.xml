@@ -1,0 +1,141 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.18.0" xml:lang="en-US">
+  <compounddef id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache" kind="struct" language="C++" prot="private">
+    <compoundname>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache</compoundname>
+    <sectiondef kind="public-attrib">
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache_1acc194c92a9b4098dd75b3bb4cce46346" prot="public" static="no" mutable="no">
+        <type>bool</type>
+        <definition>bool OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::PseudoCanonCache::valid</definition>
+        <argsstring></argsstring>
+        <name>valid</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache::valid</qualifiedname>
+        <initializer>= false</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="861" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="861" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache_1ad1add08dcb21d275b9757b7610a5197f" prot="public" static="no" mutable="no">
+        <type>bool</type>
+        <definition>bool OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::PseudoCanonCache::has_vectors</definition>
+        <argsstring></argsstring>
+        <name>has_vectors</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache::has_vectors</qualifiedname>
+        <initializer>= false</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="862" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="862" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache_1af13794781db08fa7ce017471e1c842e9" prot="public" static="no" mutable="no">
+        <type>bool</type>
+        <definition>bool OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::PseudoCanonCache::has_F_pseudo</definition>
+        <argsstring></argsstring>
+        <name>has_F_pseudo</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache::has_F_pseudo</qualifiedname>
+        <initializer>= false</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="863" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="863" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache_1a92a790eaaf1e925be6c68389104d8198" prot="public" static="no" mutable="no">
+        <type>size_t</type>
+        <definition>size_t OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::PseudoCanonCache::history_index</definition>
+        <argsstring></argsstring>
+        <name>history_index</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache::history_index</qualifiedname>
+        <initializer>= 0</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="864" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="864" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache_1a78ce6e7f0a78042af471ee40fa607e30" prot="public" static="no" mutable="no">
+        <type>Tbase</type>
+        <definition>Tbase OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::PseudoCanonCache::occ_tol</definition>
+        <argsstring></argsstring>
+        <name>occ_tol</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache::occ_tol</qualifiedname>
+        <initializer>= Tbase(0)</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="865" column="13" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="865" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache_1a61d7ee26f6d54297656d22e35459c82b" prot="public" static="no" mutable="no">
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1ad8356304bd9645dc06f25e08486b3209" kindref="member">Orbitals</ref>&lt; Torb &gt;</type>
+        <definition>Orbitals&lt;Torb&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::PseudoCanonCache::C_pseudo</definition>
+        <argsstring></argsstring>
+        <name>C_pseudo</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache::C_pseudo</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="866" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="866" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache_1a6848dde24224d5485cf4cb059cd41fa9" prot="public" static="no" mutable="no">
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1a3be1e7605fcf4cff97e0c1e4ffe5a488" kindref="member">OrbitalEnergies</ref>&lt; Tbase &gt;</type>
+        <definition>OrbitalEnergies&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::PseudoCanonCache::eps</definition>
+        <argsstring></argsstring>
+        <name>eps</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache::eps</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="867" column="23" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="867" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache_1ae0ec38e129a1161c5cc6bb5bc6d15077" prot="public" static="no" mutable="no">
+        <type>FockMatrix&lt; Torb &gt;</type>
+        <definition>FockMatrix&lt;Torb&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::PseudoCanonCache::F_pseudo</definition>
+        <argsstring></argsstring>
+        <name>F_pseudo</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache::F_pseudo</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="868" column="18" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="868" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+    </briefdescription>
+    <detaileddescription>
+<para>Cache for <computeroutput>pseudo_canonicalise_</computeroutput> at history entry 0, keyed by <computeroutput>get_index(0)</computeroutput> and <computeroutput>occupation_change_threshold_</computeroutput>. Eliminates redundant pseudo-canonicalisations across <computeroutput>compute_active_rotation_count</computeroutput>, burst watch checks, <computeroutput>build_rotation_step_context_</computeroutput>, and convergence diagnostics on the same iterate. </para>
+    </detaileddescription>
+    <location file="openorbitaloptimizer/scfsolver.hpp" line="860" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="860" bodyend="869"/>
+    <listofallmembers>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache_1a61d7ee26f6d54297656d22e35459c82b" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache</scope><name>C_pseudo</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache_1a6848dde24224d5485cf4cb059cd41fa9" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache</scope><name>eps</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache_1ae0ec38e129a1161c5cc6bb5bc6d15077" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache</scope><name>F_pseudo</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache_1af13794781db08fa7ce017471e1c842e9" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache</scope><name>has_F_pseudo</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache_1ad1add08dcb21d275b9757b7610a5197f" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache</scope><name>has_vectors</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache_1a92a790eaaf1e925be6c68389104d8198" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache</scope><name>history_index</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache_1a78ce6e7f0a78042af471ee40fa607e30" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache</scope><name>occ_tol</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache_1acc194c92a9b4098dd75b3bb4cce46346" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache</scope><name>valid</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

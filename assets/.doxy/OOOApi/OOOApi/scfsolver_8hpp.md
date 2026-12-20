@@ -18,6 +18,7 @@
 * `#include <cctype>`
 * `#include <cmath>`
 * `#include <cstdarg>`
+* `#include <cstdint>`
 * `#include <cstdio>`
 * `#include <deque>`
 * `#include <functional>`
@@ -32,6 +33,7 @@
 * `#include <string>`
 * `#include <tuple>`
 * `#include <type_traits>`
+* `#include <unordered_set>`
 * `#include <utility>`
 * `#include <vector>`
 
@@ -59,7 +61,7 @@
 
 | Type | Name |
 | ---: | :--- |
-| class | [**SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md) &lt;typename Torb, typename Tbase&gt;<br>_SCF solver class._  |
+| class | [**SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md) &lt;typename Torb, typename Tbase&gt;<br> |
 | struct | [**HistorySnapshot**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot.md) <br> |
 | struct | [**OptionInfo**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1OptionInfo.md) <br>_Descriptor for a single option in the catalog._  |
 

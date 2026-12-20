@@ -3,6 +3,11 @@
 
 
 
+## a
+
+* **apply\_expm\_antihermitian\_lowrank** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))
+
+
 ## c
 
 * **cubic\_polynomial\_zeros** ([**OpenOrbitalOptimizer::HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md))
@@ -40,6 +45,8 @@
 ## s
 
 * **sort\_index\_ascending** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))
+* **spectral\_norm\_antihermitian** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))
+* **sym\_eig** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))
 
 
 ## t

@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8' standalone='no'?>
-<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.17.0" xml:lang="en-US">
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.18.0" xml:lang="en-US">
   <compounddef id="namespaceOpenOrbitalOptimizer_1_1Armadillo" kind="namespace" language="C++">
     <compoundname>OpenOrbitalOptimizer::Armadillo</compoundname>
     <innerclass refid="classOpenOrbitalOptimizer_1_1Armadillo_1_1SCFSolver" prot="public">OpenOrbitalOptimizer::Armadillo::SCFSolver</innerclass>

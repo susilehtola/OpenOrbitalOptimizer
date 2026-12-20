@@ -10,12 +10,14 @@ Here are the classes, structs, unions and interfaces with brief descriptions:
     * **namespace** [**Armadillo**](namespaceOpenOrbitalOptimizer_1_1Armadillo.md)     
         * **class** [**SCFSolver**](classOpenOrbitalOptimizer_1_1Armadillo_1_1SCFSolver.md)     
     * **namespace** [**HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md)     
-    * **class** [**SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md) _SCF solver class._     
+    * **class** [**SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md)     
         * **struct** [**HistorySnapshot**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot.md)     
         * **struct** [**OptionInfo**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1OptionInfo.md) _Descriptor for a single option in the catalog._     
+* **struct** [**ARHModel**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel.md)     
 * **struct** [**AllowedMethods**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1AllowedMethods.md)     
 * **struct** [**LBFGSState**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1LBFGSState.md)     
 * **class** [**LogStream**](classOpenOrbitalOptimizer_1_1SCFSolver_1_1LogStream.md)     
+* **struct** [**PseudoCanonCache**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache.md)     
 * **struct** [**RotationStepContext**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext.md)     
 * **class** [**Setting**](classOpenOrbitalOptimizer_1_1SCFSolver_1_1Setting.md)     
 * **class** [**SettingBase**](classOpenOrbitalOptimizer_1_1SCFSolver_1_1SettingBase.md) _Everything about a setting that does not depend on its type._     

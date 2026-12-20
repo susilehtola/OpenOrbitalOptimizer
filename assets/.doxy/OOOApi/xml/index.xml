@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8' standalone='no'?>
-<doxygenindex xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="index.xsd" version="1.17.0" xml:lang="en-US">
+<doxygenindex xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="index.xsd" version="1.18.0" xml:lang="en-US">
   <compound refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1AllowedMethods" kind="struct"><name>OpenOrbitalOptimizer::SCFSolver::AllowedMethods</name>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1AllowedMethods_1a38f8a6239f1c0f72e1f7253e741d67af" kind="variable"><name>diis</name></member>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1AllowedMethods_1a37badbd6536a67dd8e0c078ddd4744a9" kind="variable"><name>oda</name></member>
@@ -9,6 +9,16 @@
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1AllowedMethods_1a70c10a1336bacc5f6cd9c6f64dc0275a" kind="variable"><name>lciis</name></member>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1AllowedMethods_1aea2dfbfedc4555b5e78134f58fbda052" kind="function"><name>orbital_rotation</name></member>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1AllowedMethods_1ad120b3b87986d0dd1133d5f4a7b80215" kind="function"><name>any</name></member>
+  </compound>
+  <compound refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel" kind="struct"><name>OpenOrbitalOptimizer::SCFSolver::ARHModel</name>
+    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel_1a5a98a28d9ca53e4a21a344cc7c8c3031" kind="variable"><name>Q</name></member>
+    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel_1a9428e91ba41d08c4e8365969f7e92048" kind="variable"><name>W</name></member>
+    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel_1a9fb71f378ef2cdde4a9a3835f945ab01" kind="variable"><name>B</name></member>
+    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel_1a0a6a4dc9a5a391f46596aba437c4a1b6" kind="variable"><name>n_rotation</name></member>
+    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel_1a28401bbbd2a91a1cb5a321d0938ec1d5" kind="variable"><name>n_occupation</name></member>
+    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel_1ae715aea606e5af48f6e4b1c5616928d8" kind="variable"><name>occupation_scale</name></member>
+    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel_1a9a0d58ab507d8c166e883feb0e1a0565" kind="variable"><name>rotation_curvature</name></member>
+    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel_1ac72b0b1cef56a2420707908f3ba089c4" kind="function"><name>rotation_block</name></member>
   </compound>
   <compound refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot" kind="struct"><name>OpenOrbitalOptimizer::SCFSolver::HistorySnapshot</name>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot_1aa674e927a66fd590b999224dcde350a1" kind="variable"><name>history</name></member>
@@ -72,6 +82,16 @@
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1OptionInfo_1aa4f2593bfa706274bf368f68388d08b8" kind="variable"><name>writable</name></member>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1OptionInfo_1a4be5178cbfc3696ae7e288a366f7194a" kind="variable"><name>doc</name></member>
   </compound>
+  <compound refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache" kind="struct"><name>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache</name>
+    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache_1acc194c92a9b4098dd75b3bb4cce46346" kind="variable"><name>valid</name></member>
+    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache_1ad1add08dcb21d275b9757b7610a5197f" kind="variable"><name>has_vectors</name></member>
+    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache_1af13794781db08fa7ce017471e1c842e9" kind="variable"><name>has_F_pseudo</name></member>
+    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache_1a92a790eaaf1e925be6c68389104d8198" kind="variable"><name>history_index</name></member>
+    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache_1a78ce6e7f0a78042af471ee40fa607e30" kind="variable"><name>occ_tol</name></member>
+    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache_1a61d7ee26f6d54297656d22e35459c82b" kind="variable"><name>C_pseudo</name></member>
+    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache_1a6848dde24224d5485cf4cb059cd41fa9" kind="variable"><name>eps</name></member>
+    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache_1ae0ec38e129a1161c5cc6bb5bc6d15077" kind="variable"><name>F_pseudo</name></member>
+  </compound>
   <compound refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext" kind="struct"><name>OpenOrbitalOptimizer::SCFSolver::RotationStepContext</name>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext_1a449a6fbd8c0f7a8fac87eeb23398116d" kind="variable"><name>C_pseudo</name></member>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext_1a1e3a1758ae7f68e62f08373f0957ada2" kind="variable"><name>n_ref</name></member>
@@ -83,6 +103,10 @@
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext_1aab5f8b5a2915737001fa478bb2b62b4a" kind="variable"><name>n_dof</name></member>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext_1ad3477bfba1833e3f96ddc3e92fdedb79" kind="variable"><name>n_par</name></member>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext_1a18ebb879107445401fa02891f0d07475" kind="variable"><name>is_complex</name></member>
+    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext_1a9c4ce736154cbf0dacf469c0a511c8ce" kind="variable"><name>occupation_offset</name></member>
+    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext_1a2261ab16845e51c3fecea76c2a76ea36" kind="variable"><name>occupation_block</name></member>
+    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext_1a54102555de3e6c47bc4c1afed38f6428" kind="variable"><name>n_occ</name></member>
+    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext_1abc6553547d44052f3c7147a148087d89" kind="variable"><name>g_occ</name></member>
   </compound>
   <compound refid="classOpenOrbitalOptimizer_1_1Armadillo_1_1SCFSolver" kind="class"><name>OpenOrbitalOptimizer::Armadillo::SCFSolver</name>
     <member refid="classOpenOrbitalOptimizer_1_1Armadillo_1_1SCFSolver_1ab27faa5b9dcc9a99db2baaff6129e0fd" kind="typedef"><name>EigenSolver</name></member>
@@ -139,6 +163,10 @@
     <member refid="classOpenOrbitalOptimizer_1_1Armadillo_1_1SCFSolver_1a35a78ffadcfeb5909261f2fa62331af4" kind="function"><name>update_occupations</name></member>
   </compound>
   <compound refid="classOpenOrbitalOptimizer_1_1SCFSolver" kind="class"><name>OpenOrbitalOptimizer::SCFSolver</name>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a76d65830ddb83bc2e8a9675d186c3876" kind="enum"><name>OccupationBound</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a76d65830ddb83bc2e8a9675d186c3876aaa2d6e4f578eb0cfaba23beef76c2194" kind="enumvalue"><name>free</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a76d65830ddb83bc2e8a9675d186c3876a81e073b428b50247daba38531dcf412a" kind="enumvalue"><name>lower</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a76d65830ddb83bc2e8a9675d186c3876a0122b4c2c01ee1c698ecc309d2b8eb5a" kind="enumvalue"><name>upper</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a4775320c866547b9c39a705062be5920" kind="typedef"><name>SkeletonOccupations</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a5726e02075689457c7885c9a41ffc474" kind="variable"><name>number_of_blocks_per_particle_type_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aed233a6dccdfe6284e0b4501a89b61d6" kind="variable"><name>maximum_occupation_</name></member>
@@ -179,6 +207,8 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aa43e5f953a83f53d9bd943c3d1c1538e" kind="variable"><name>kkt_occupation_probe_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a3b6f70853d258473f5c61a8e25182752" kind="variable"><name>kkt_occupation_trust_radius_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a9e5ffd4de91fd764ddf75952dfa65677" kind="variable"><name>arh_occupation_scale_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a7eb30cd303f0aaef0b68d8910e80b48c" kind="variable"><name>arh_joint_occupations_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a56d6a9f388b561dc14dfc49de3143dd3" kind="variable"><name>arh_occupation_trust_radius_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a695f15f2d050117cd718903626d33b36" kind="variable"><name>level_shift_factor_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1af2cc17765349e9e36e14bc5dcd94a404" kind="variable"><name>occupied_threshold_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a90a9dffc5e1c8b6628663bb4e7405678" kind="variable"><name>occupation_change_threshold_</name></member>
@@ -203,6 +233,7 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a367c0dc8e10578131c5fe92288cd3e90" kind="variable"><name>trace_DF_cache_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a6a943dd36d909b422d908d96dbf2a0c9" kind="variable"><name>diis_matrix_cache_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ae8546ce8b1917173199672cc4d515dba" kind="variable"><name>density_diff_cache_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a6083d2994f521d94d84ad060953d6fa6" kind="variable"><name>pseudo_canon_cache_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ab3042ef5bb2b23805f1feb5435101f5b" kind="variable"><name>last_oda_via_collapsed_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a14aab923ec277fcbf781ffd1a04fe3b9" kind="variable"><name>old_energy_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a117d7d824290e37542ce55fe59e0a139" kind="variable"><name>previous_orbital_gradient_</name></member>
@@ -211,7 +242,7 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ad727828a74dc1816eeb2782f872957b6" kind="variable"><name>lbfgs_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a6cf3061a76126dad4f3017d3d45ee26c" kind="variable"><name>lbfgs_minimum_relative_descent_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ab0ad123b1115096106127edb0502a914" kind="variable"><name>relocating_iterate_</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a2ef27e3a7f2f0ebcfe463f73d49d40f7" kind="friend"><name>operator++</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a13e4275459fd9c6413544c0f4d9fe8de" kind="function"><name>block_counts_fixed_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1abdc5a91226f5f14a6446af4d1a246b52" kind="function"><name>all_settings_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1af8af9d5558286d84cc29599dd11e06f8" kind="function"><name>all_settings_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1af5b879c174d486dd3011d3d46380ed63" kind="function"><name>log_</name></member>
@@ -220,7 +251,7 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a57b7f1d5a457f1f365aad8bbff84e877" kind="function"><name>empty_block</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a111542ea8631a554f5347e746818264f" kind="function"><name>build_density_blocks_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ae5ab3b4e7f5093a98930cb6ca3668aba" kind="function"><name>get_density_matrix_block</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a67ddb0af22a38037ef36f7731b0bdbef" kind="function"><name>tr_of_product_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a7bb649d48096899adcf507b161d42ffc" kind="function"><name>tr_of_adjoint_product_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a59f508d422edcad40076da952b2131e6" kind="function"><name>active_natural_orbitals_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aa67d7b4d8a03e87f3a7dfe025d3f5aef" kind="function"><name>build_density_block_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aff327fdda23834c22fa61048dc12d1f5" kind="function"><name>get_orbital_block</name></member>
@@ -237,6 +268,7 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aa5916f6c3366025fbd8b8f2e3d26ad2a" kind="function"><name>clear_diis_caches_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1af8df9043225431a208e0f1888161e6ed" kind="function"><name>prune_diis_caches_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ae9dc70a811924dbb43c7b160b36456ea" kind="function"><name>commutator_block_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a212bc73434827ac99067b25e712d3bab" kind="function"><name>ensure_commutator_cache_entry_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a881c17171ac167fa6756e669b2cb0d23" kind="function"><name>diis_commutator_cached_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a2ad0f16f5c014d4dee7d32dbd5e52796" kind="function"><name>trace_DF_cached_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a5dd1f4b3861767e55542d14cc4afa6f2" kind="function"><name>diis_residual</name></member>
@@ -266,6 +298,8 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a8ee859e6748aecd2d56e67c3c6f64c6b" kind="function"><name>occupation_difference</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a81d901152bd83e694040fab0f310f7d9" kind="function"><name>extrapolate_fock</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1acdb8cdd9f410e6dd7aa832a47cba0026" kind="function"><name>natural_orbitals_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a2d622a19ebd6ebbc155412e96b484719" kind="function"><name>sort_natural_orbitals_descending_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ab1967c4731e0cee32ba37b225e9530ce" kind="function"><name>natural_orbitals_lowrank_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a0efb2c1ea8a6209b87e97291c9d96b3f" kind="function"><name>require_nonnegative_occupations_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a4e948a0cac1bf51d411aa55361e3767c" kind="function"><name>conserve_block_occupations_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a31f82dbb4c7dd4aa78a60431a9c41a92" kind="function"><name>extrapolate_density</name></member>
@@ -274,14 +308,20 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a6535a0dc7766bcbfac83ede96582d43e" kind="function"><name>attempt_fock</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ab3423b195fefca0386d767f8e3e2d467" kind="function"><name>solve_polytope_qp_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a1df31b0ff478d0cbcb77c9144690f1c9" kind="function"><name>optimal_damping_step</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a0b90ff7b7b91a4cdb5a1462ae89e0c04" kind="function"><name>optimal_damping_step_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a3f0992c5e0e8e234cb9d7e7906d2647d" kind="function"><name>optimal_damping_step_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a72b48719fa3e442011c53eb56581cbe6" kind="function"><name>optimal_damping_step_impl_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aa3f4c8f4a100e667f5639372749c4c86" kind="function"><name>cleanup</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a881f1a75d6711847f1b8e14a73ed7099" kind="function"><name>build_rotation_step_context_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a40ef0e7ae0c4a98e68e057622507607f" kind="function"><name>particle_type_of_block_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a4b36fff6c5d885dafe1ad714cc6b7dc5" kind="function"><name>preconditioned_sd_direction_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a49e6799ce5b2694f2f38d1aa4371846b" kind="function"><name>build_K_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a9a9bdea77dcfa1fd5726e43ba44bb5ab" kind="function"><name>t_max_for_K_</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a68f7d4e58d003cb9c965f103b938f077" kind="function"><name>evaluate_rotation_at_</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a8a344d948872b2b54e82752781423411" kind="function"><name>directional_gradient_at_trial_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a0c58c333232d9b1b8d492d94900e21b1" kind="function"><name>partition_rotation_orbitals_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a2d92c900233ebd22221ed6603e54b639" kind="function"><name>evaluate_rotation_at_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aa446c5a93ab3dd569c6da7641810c468" kind="function"><name>gradient_at_trial_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aac9f8452da0cb6c893c713d19357d989" kind="function"><name>joint_slope_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1abb8d82ae66a4202c791a22568b7d2a10" kind="function"><name>occupations_at_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a27ea20b18a16363f4d59db40a22f66c7" kind="function"><name>sigma_line_search_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a44bb2721e3680938bd36cded238bc061" kind="function"><name>apply_pr_plus_cg_mix_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a8fe8fbc285ab6767a66571fbc15eccb3" kind="function"><name>scaled_steepest_descent_step</name></member>
@@ -289,19 +329,29 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a8ee17f172bb7ff7d8fea0d81e631b745" kind="function"><name>lbfgs_direction_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a2840c06ace7f5342639c143a825bbc95" kind="function"><name>apply_lbfgs_correction_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1adf4c885e375ef526190841047211a61b" kind="function"><name>lbfgs_step</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aa2fda77eac1b78c9fdac0c039608e235" kind="function"><name>arh_curvature_pairs_</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a92a9931a4438904ec9434c5b626ad901" kind="function"><name>rescale_occupation_coordinates_</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a6ae522a6022ea6941a63b1ea356aa420" kind="function"><name>arh_model_</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1abc387c122996c33a07b572fe96ba0fec" kind="function"><name>arh_direction_</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a31a455079c70d4ba413dcb0b06ac36f1" kind="function"><name>apply_arh_correction_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aa22a32032cd641b7edffc18410bec157" kind="function"><name>arh_curvature_pairs_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a17f496b112e7e5d056602fc6bb27a363" kind="function"><name>rescale_occupation_coordinates_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a985dc0f4b4272a8a3b200c57aaa72e07" kind="function"><name>arh_model_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a4542632d6fd13b27e7100ce5c6c3011c" kind="function"><name>solve_arh_model_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a5bb31c56ceef2041f35357c27449d00b" kind="function"><name>rotation_diagonal_inverse_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ae7e1fd1012dabc14519b3036a88cf4d4" kind="function"><name>arh_direction_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a8ce5cd6813878da45fefe67aef29a12e" kind="function"><name>initial_occupation_active_set_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a3fa57bc96f5ebc1276db708a18c3f3f0" kind="function"><name>arh_joint_direction_at_shift_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ac59c173cfb7aac048c27017db607e3c6" kind="function"><name>arh_joint_direction_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a378047669a815b66aaf4f03e14424e37" kind="function"><name>apply_arh_correction_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a83ae810f0ea7bea2f00b99b0cd9e7f1d" kind="function"><name>apply_joint_occupation_correction_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aee27871e81d973c3aebf02853ecfdaf8" kind="function"><name>arh_step</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a9f6b3b8309df43e956030b1604b6eac7" kind="function"><name>perturbative_relaxation_energy_</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a12d7a1d723e493157e2e1dc6c86c2edb" kind="function"><name>solve_rotation_block_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a56ba9411413ff53f7c9e7707605f5d0c" kind="function"><name>orbital_rotation_step_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a37154d63bf4fa846a9772b3954b17488" kind="function"><name>evaluate_batch_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1afd971a5d244fd2f948153a521456775b" kind="function"><name>occupied_orbitals</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a4bd3a92278f4a726520d3cbd58b86e8f" kind="function"><name>unoccupied_orbitals</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a3cd83e591e17fba9da83e83118368358" kind="function"><name>pseudo_canonicalise_impl_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ada91878a926e8c5a555e3dc0bb280f84" kind="function"><name>pseudo_canonicalise_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a6d68f37e47b89eb1ee59c8107e882c09" kind="function"><name>ensure_pseudo_canon_cache_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ab795e3549eb5a79acb3c29c222bcffb8" kind="function"><name>pseudo_canonicalise_current_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a031999572d1605ac708287577f03ea53" kind="function"><name>pseudo_canonicalise_current_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a08b984ae666a1e6fda39a5456d77fb52" kind="function"><name>pseudo_canonicalise_current_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a2277e220e3709afcd43779fa30afa258" kind="function"><name>compute_active_rotation_count</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a9c6de2b0aab449a329d816120948ecad" kind="function"><name>has_integer_occupations</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a6d0c944c96f5bfcb399a3160b71de092" kind="function"><name>find_setting_</name></member>
@@ -311,6 +361,7 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ad44277be8ea456e949aa92dbf74fdff0" kind="function"><name>converged_as_int_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a75ad4008ccc6d5c098f381dc166b3165" kind="function"><name>canonicalise_methods_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a84fc1813b653e272c71a05c052eb5fbe" kind="function"><name>build_catalog_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a2ef27e3a7f2f0ebcfe463f73d49d40f7" kind="friend"><name>operator++</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a01461dfcbcad5cd3333256aa8082f0f6" kind="function"><name>parse_method_string</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a4f823c519535f05664fcdb0a5007ab8b" kind="function"><name>to_upper_copy</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aec9b9800421ec04c7142fdb76e3f2759" kind="function"><name>sorted_pair_</name></member>
@@ -354,7 +405,7 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a553bfaf1d9611f0011470e62134bf5c7" kind="function"><name>occupations_from_lambda_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a4903453c50a11f2b3e5d3113b6fee2de" kind="function"><name>relaxed_occupation_gradient_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a018b55fb19927733ff33bbf5ea8cace0" kind="function"><name>project_occupations_onto_polytope_</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1acbfc300ea5875e73e0a4f3e3e0e399cd" kind="function"><name>relaxed_occupation_search_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aa0cbda94f7e85630d36e0312db53e22b" kind="function"><name>relaxed_occupation_search_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a0e8be013e5c0d242c781818dba11580d" kind="function"><name>aufbau_cleanup_step</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a55e788f92870d4480abcf74145445ff7" kind="function"><name>particle_number_error</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a41383a2a312e6d412404febe24b8ec00" kind="function"><name>save_history_</name></member>
@@ -452,6 +503,9 @@
     <member refid="namespaceOpenOrbitalOptimizer_1a96b5b2cde8ddc98f7ca1a6b0b593d2cc" kind="function"><name>has_inf</name></member>
     <member refid="namespaceOpenOrbitalOptimizer_1abbe7d6aa12bd478003e5219d7dbb3760" kind="function"><name>expm_antihermitian_by_eigendecomposition</name></member>
     <member refid="namespaceOpenOrbitalOptimizer_1aafee980572d982823a5ad35cfb3db9a2" kind="function"><name>expm_antihermitian</name></member>
+    <member refid="namespaceOpenOrbitalOptimizer_1afe1cc8d58a4ff82725aa87bd4a67442f" kind="function"><name>sym_eig</name></member>
+    <member refid="namespaceOpenOrbitalOptimizer_1a189999db017f5afc0f8cd1f97398f78b" kind="function"><name>spectral_norm_antihermitian</name></member>
+    <member refid="namespaceOpenOrbitalOptimizer_1a375d462da1d1b56223e0ce6216f61e43" kind="function"><name>apply_expm_antihermitian_lowrank</name></member>
   </compound>
   <compound refid="namespaceOpenOrbitalOptimizer_1_1Armadillo" kind="namespace"><name>OpenOrbitalOptimizer::Armadillo</name>
     <member refid="armadillo__compat_8hpp_1a4462ce62f18121c9ed4f93e64c5a14be" kind="typedef"><name>OrbitalBlock</name></member>

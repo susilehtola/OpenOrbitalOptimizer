@@ -15,6 +15,7 @@
 * `#include <algorithm>`
 * `#include <cmath>`
 * `#include <complex>`
+* `#include <cstdint>`
 * `#include <fstream>`
 * `#include <iomanip>`
 * `#include <limits>`
@@ -23,6 +24,7 @@
 * `#include <stdexcept>`
 * `#include <string>`
 * `#include <type_traits>`
+* `#include <vector>`
 
 
 

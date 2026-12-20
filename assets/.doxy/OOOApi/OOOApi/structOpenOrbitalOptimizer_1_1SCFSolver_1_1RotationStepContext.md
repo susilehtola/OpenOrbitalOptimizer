@@ -40,11 +40,15 @@
 |  std::vector&lt; [**OrbitalRotation**](namespaceOpenOrbitalOptimizer.md#typedef-orbitalrotation) &gt; | [**dofs**](#variable-dofs)  <br> |
 |  std::vector&lt; [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; &gt; | [**eps**](#variable-eps)  <br> |
 |  [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; | [**g**](#variable-g)  <br> |
+|  [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; | [**g\_occ**](#variable-g_occ)  <br> |
 |  [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; | [**h**](#variable-h)  <br> |
 |  bool | [**is\_complex**](#variable-is_complex)   = `false`<br> |
 |  size\_t | [**n\_dof**](#variable-n_dof)   = `0`<br> |
+|  size\_t | [**n\_occ**](#variable-n_occ)   = `0`<br> |
 |  size\_t | [**n\_par**](#variable-n_par)   = `0`<br> |
 |  OrbitalOccupations&lt; Tbase &gt; | [**n\_ref**](#variable-n_ref)  <br> |
+|  std::vector&lt; size\_t &gt; | [**occupation\_block**](#variable-occupation_block)  <br> |
+|  std::vector&lt; size\_t &gt; | [**occupation\_offset**](#variable-occupation_offset)  <br> |
 
 
 
@@ -166,6 +170,26 @@ Vector<Tbase> OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::RotationStepContex
 
 
 
+### variable g\_occ 
+
+```C++
+Vector<Tbase> OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::RotationStepContext::g_occ;
+```
+
+
+
+Janak gradient dE/dn\_k = eps\_k on those coordinates.
+
+
+The chemical potential is deliberately not subtracted: it is the multiplier of the particle-number constraint, and `arh_joint_direction_` recovers it from the constrained solve rather than estimating it. Since every feasible occupation direction conserves the particle number of each type, sum\_k eps\_k d\_k and sum\_k (eps\_k - mu) d\_k agree. 
+
+
+        
+
+<hr>
+
+
+
 ### variable h 
 
 ```C++
@@ -205,6 +229,19 @@ size_t OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::RotationStepContext::n_do
 
 
 
+### variable n\_occ 
+
+```C++
+size_t OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::RotationStepContext::n_occ;
+```
+
+
+
+
+<hr>
+
+
+
 ### variable n\_par 
 
 ```C++
@@ -226,6 +263,36 @@ OrbitalOccupations<Tbase> OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::Rotati
 
 
 
+
+<hr>
+
+
+
+### variable occupation\_block 
+
+```C++
+std::vector<size_t> OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::RotationStepContext::occupation_block;
+```
+
+
+
+
+<hr>
+
+
+
+### variable occupation\_offset 
+
+```C++
+std::vector<size_t> OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::RotationStepContext::occupation_offset;
+```
+
+
+
+Occupation coordinates, laid out after the n\_par rotation amplitudes: one per orbital of every block that has any, in block order. `occupation_offset` indexes the start of each block and `occupation_block` names the block a coordinate belongs to. The curvature pairs and the joint step share the layout, so a displacement and the gradient change paired with it describe the same coordinate. 
+
+
+        
 
 <hr>
 

@@ -15,7 +15,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -23,7 +23,7 @@
       
     
     
-      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
       
       
 
@@ -42,7 +42,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1007,6 +1007,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#detailed-description" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Detailed Description
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#public-attributes-documentation" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1781,7 +1792,7 @@
 <h1 id="class-openorbitaloptimizerscfsolver">Class OpenOrbitalOptimizer::SCFSolver</h1>
 <p><strong>template &lt;typename Torb, typename Tbase&gt;</strong></p>
 <p><a href="../annotated/"><strong>ClassList</strong></a> <strong>&gt;</strong> <a href="../namespaceOpenOrbitalOptimizer/"><strong>OpenOrbitalOptimizer</strong></a> <strong>&gt;</strong> <a href="./"><strong>SCFSolver</strong></a></p>
-<p><em>SCF solver class.</em> </p>
+<p><a href="#detailed-description">More...</a></p>
 <ul>
 <li><code>#include &lt;scfsolver.hpp&gt;</code></li>
 </ul>
@@ -1854,7 +1865,7 @@
 </tr>
 <tr>
 <td style="text-align: right;">void</td>
-<td style="text-align: left;"><a href="#function-brute_force_search_for_lowest_configuration"><strong>brute_force_search_for_lowest_configuration</strong></a> () <br><em>Finds the lowest "Aufbau" configuration by moving particles between symmetries by brute force search.</em></td>
+<td style="text-align: left;"><a href="#function-brute_force_search_for_lowest_configuration"><strong>brute_force_search_for_lowest_configuration</strong></a> () <br></td>
 </tr>
 <tr>
 <td style="text-align: right;">void</td>
@@ -1894,7 +1905,7 @@
 </tr>
 <tr>
 <td style="text-align: right;">void</td>
-<td style="text-align: left;"><a href="#function-fixed_number_of_particles_per_block"><strong>fixed_number_of_particles_per_block</strong></a> (const <a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt; &amp; number_of_particles_per_block) <br><em>Fix the number of occupied orbitals per block.</em></td>
+<td style="text-align: left;"><a href="#function-fixed_number_of_particles_per_block"><strong>fixed_number_of_particles_per_block</strong></a> (const <a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt; &amp; number_of_particles_per_block) <br></td>
 </tr>
 <tr>
 <td style="text-align: right;">Tbase</td>
@@ -2010,7 +2021,7 @@
 </tr>
 <tr>
 <td style="text-align: right;">Tbase</td>
-<td style="text-align: left;"><a href="#function-relaxed_occupation_search_"><strong>relaxed_occupation_search_</strong></a> (const AllowedMethods &amp; allowed, const SkeletonOccupations &amp; skeletons, const <a href="../namespaceOpenOrbitalOptimizer/#typedef-orbitals"><strong>Orbitals</strong></a>&lt; Torb &gt; &amp; orbitals, int &amp; fock_evaluations) <br></td>
+<td style="text-align: left;"><a href="#function-relaxed_occupation_search_"><strong>relaxed_occupation_search_</strong></a> (const AllowedMethods &amp; allowed, const SkeletonOccupations &amp; skeletons, const <a href="../namespaceOpenOrbitalOptimizer/#typedef-orbitals"><strong>Orbitals</strong></a>&lt; Torb &gt; &amp; orbitals) <br></td>
 </tr>
 <tr>
 <td style="text-align: right;">void</td>
@@ -2093,6 +2104,9 @@
 </tr>
 </tbody>
 </table>
+<h2 id="detailed-description">Detailed Description</h2>
+<p>SCF solver class.</p>
+<p>Parallelism: when compiled with OpenMP enabled (<code>-fopenmp</code> / <code>_OPENMP</code> defined), per-block linear-algebra loops across symmetry blocks execute in parallel via <code>#pragma omp parallel for</code> with serial fixed-order reductions so floating-point summation order stays bit-reproducible across thread counts. The library takes no position on OpenMP nesting: a caller that already parallelises over outer work should set <code>omp_set_max_active_levels(1)</code> (or <code>OMP_MAX_ACTIVE_LEVELS=1</code>) or accept oversubscription. </p>
 <h2 id="public-attributes-documentation">Public Attributes Documentation</h2>
 <h3 id="variable-relocating_iterate_">variable relocating_iterate_</h3>
 <pre><code class="language-C++">bool OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::relocating_iterate_;
@@ -2147,7 +2161,8 @@
 <p>Both halves are needed and neither suffices alone. Choosing occupations is an ODA step over the skeletons with the current density excluded, which keeps the result Aufbau: every skeleton is an Aufbau filling of one common set of orbitals, so any combination of them has those orbitals as its natural orbitals and the combined vector as its occupations, exactly. Judging that vector on orbitals relaxed for the <em>previous</em> occupations costs 1e-4 to 2e-2 Eh on a transition metal, which is more than the swap is worth, so the orbitals are relaxed at the new occupations before any energy is compared.</p>
 <p>Where the polytope is one-dimensional the two are coupled directly up to <code>maximum_modelled_dimension</code>, see <code>relaxed_occupation_search_</code>; beyond that they alternate, which makes this a small SCF restricted to Aufbau-occupied densities.</p>
 <p>All of it runs on a scratch iterate seeded from the converged Fock matrix, so the history holds nothing but Aufbau states and its lowest-energy entry is the best of them rather than the mixed density  which is what makes the final comparison possible at all, the history being kept sorted by energy.</p>
-<p>The result is adopted only if it does not cost energy. Losing after relaxation would say the mixed density sits below every Aufbau-occupied state, which a variational fractional-occupation functional should not permit, so a rejection is reported rather than passed over in silence. <code>must_stay_converged</code> says the caller arrived here converged, and so has a gradient criterion to lose: settling the occupations perturbs the orbitals, and the cleanup trades on energy and occupations while saying nothing about the commutator. It does not veto the swap  an occupation state orders better is not worth refusing over a gradient a few per cent short  but it does buy the orbitals a few relaxation passes at the refined occupations, to win back what can be won. The exits that arrive unconverged have nothing to protect and skip that work. </p>
+<p>The result is adopted only if it does not cost energy. Losing after relaxation would say the mixed density sits below every Aufbau-occupied state, which a variational fractional-occupation functional should not permit, so a rejection is reported rather than passed over in silence.</p>
+<p><code>must_stay_converged</code> says the caller arrived here converged, and so has a gradient criterion to lose: settling the occupations perturbs the orbitals, and the cleanup trades on energy and occupations while saying nothing about the commutator. It does not veto the swap  an occupation state orders better is not worth refusing over a gradient a few per cent short  but it does buy the orbitals a few relaxation passes at the refined occupations, to win back what can be won. The exits that arrive unconverged have nothing to protect and skip that work. </p>
 <hr>
 
 <h3 id="function-aufbau_error">function aufbau_error</h3>
@@ -2156,9 +2171,9 @@
 <hr>
 
 <h3 id="function-brute_force_search_for_lowest_configuration">function brute_force_search_for_lowest_configuration</h3>
-<p><em>Finds the lowest "Aufbau" configuration by moving particles between symmetries by brute force search.</em> </p>
 <pre><code class="language-C++">inline void OpenOrbitalOptimizer::SCFSolver::brute_force_search_for_lowest_configuration () 
 </code></pre>
+<p>Finds the lowest "Aufbau" configuration by moving particles between symmetries by brute force search. Deliberately overwrites <code>fixed_number_of_particles_per_block_</code> (discarding any counts previously set by the caller) with the lowest-energy configuration found. </p>
 <hr>
 
 <h3 id="function-callback_convergence_function">function callback_convergence_function</h3>
@@ -2239,11 +2254,11 @@ inline size_t OpenOrbitalOptimizer::SCFSolver::degenerate_cluster_end_ (
 <hr>
 
 <h3 id="function-fixed_number_of_particles_per_block">function fixed_number_of_particles_per_block</h3>
-<p><em>Fix the number of occupied orbitals per block.</em> </p>
 <pre><code class="language-C++">inline void OpenOrbitalOptimizer::SCFSolver::fixed_number_of_particles_per_block (
     const Vector &lt; Tbase &gt; &amp; number_of_particles_per_block
 ) 
 </code></pre>
+<p>Fix the number of particles in every symmetry block for the whole SCF run. When set to a vector of length <code>number_of_blocks_</code>, each block keeps its assigned particle count and is filled in ascending orbital-energy order; ODA enumerates only within-block degenerate clusters so charge is never transferred between blocks, the post-convergence Aufbau cleanup and KKT occupation refinement steps are skipped, and <code>aufbau_error()</code> / <code>fermi_level_error()</code> are measured within each block. <code>brute_force_search_for_lowest_configuration()</code> is the one call that deliberately replaces these counts. Pass an empty vector to restore global Aufbau occupation assignment. </p>
 <hr>
 
 <h3 id="function-get_energy">function get_energy</h3>
@@ -2385,7 +2400,7 @@ inline size_t OpenOrbitalOptimizer::SCFSolver::degenerate_cluster_end_ (
 ) const
 </code></pre>
 <p>Make an orbital history entry, stamping it with a monotonically increasing index.</p>
-<p>The index is a per-solver member rather than a function-local static. It was originally a static, which was harmless while the index served only to order the history stack; but the DIIS caches key on it, so it is now correctness-critical that it be unique within a solver. A static is shared by every instance of a given instantiation and <code>index++</code> is a non-atomic read-modify-write, so two solvers driven from different threads could lose an update and hand one solver a repeated index  which would make a cache return another entry's commutator and silently corrupt the DIIS extrapolation. </p>
+<p>The index is a per-solver member rather than a function-local static. The DIIS caches key on it, so it is correctness-critical that it be unique within a solver, and a static is shared by every instance of a given instantiation while <code>index++</code> is a non-atomic read-modify-write: two solvers driven from different threads could lose an update and hand one solver a repeated index, making a cache return another entry's commutator and silently corrupt the DIIS extrapolation. </p>
 <hr>
 
 <h3 id="function-norm">function norm</h3>
@@ -2488,8 +2503,7 @@ inline size_t OpenOrbitalOptimizer::SCFSolver::degenerate_cluster_end_ (
 <pre><code class="language-C++">inline Tbase OpenOrbitalOptimizer::SCFSolver::relaxed_occupation_search_ (
     const AllowedMethods &amp; allowed,
     const SkeletonOccupations &amp; skeletons,
-    const Orbitals &lt; Torb &gt; &amp; orbitals,
-    int &amp; fock_evaluations
+    const Orbitals &lt; Torb &gt; &amp; orbitals
 ) 
 </code></pre>
 <p>Minimise the relaxed energy over a skeleton polytope of any dimension, and leave the iterate at the best point found.</p>
@@ -2688,10 +2702,10 @@ inline void OpenOrbitalOptimizer::SCFSolver::set (
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": [], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": [], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>

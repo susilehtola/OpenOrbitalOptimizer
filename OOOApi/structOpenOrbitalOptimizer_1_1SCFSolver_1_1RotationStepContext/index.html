@@ -15,7 +15,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -23,7 +23,7 @@
       
     
     
-      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
       
       
 
@@ -42,7 +42,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1052,6 +1052,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#variable-g_occ" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        variable g_occ
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#variable-h" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1085,6 +1096,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#variable-n_occ" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        variable n_occ
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#variable-n_par" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1100,6 +1122,28 @@
     <span class="md-ellipsis">
       
         variable n_ref
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#variable-occupation_block" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        variable occupation_block
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#variable-occupation_offset" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        variable occupation_offset
       
     </span>
   </a>
@@ -1162,6 +1206,10 @@
 </tr>
 <tr>
 <td style="text-align: right;"><a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt;</td>
+<td style="text-align: left;"><a href="#variable-g_occ"><strong>g_occ</strong></a>  <br></td>
+</tr>
+<tr>
+<td style="text-align: right;"><a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt;</td>
 <td style="text-align: left;"><a href="#variable-h"><strong>h</strong></a>  <br></td>
 </tr>
 <tr>
@@ -1174,11 +1222,23 @@
 </tr>
 <tr>
 <td style="text-align: right;">size_t</td>
+<td style="text-align: left;"><a href="#variable-n_occ"><strong>n_occ</strong></a>   = <code>0</code><br></td>
+</tr>
+<tr>
+<td style="text-align: right;">size_t</td>
 <td style="text-align: left;"><a href="#variable-n_par"><strong>n_par</strong></a>   = <code>0</code><br></td>
 </tr>
 <tr>
 <td style="text-align: right;">OrbitalOccupations&lt; Tbase &gt;</td>
 <td style="text-align: left;"><a href="#variable-n_ref"><strong>n_ref</strong></a>  <br></td>
+</tr>
+<tr>
+<td style="text-align: right;">std::vector&lt; size_t &gt;</td>
+<td style="text-align: left;"><a href="#variable-occupation_block"><strong>occupation_block</strong></a>  <br></td>
+</tr>
+<tr>
+<td style="text-align: right;">std::vector&lt; size_t &gt;</td>
+<td style="text-align: left;"><a href="#variable-occupation_offset"><strong>occupation_offset</strong></a>  <br></td>
 </tr>
 </tbody>
 </table>
@@ -1210,6 +1270,13 @@
 </code></pre>
 <hr>
 
+<h3 id="variable-g_occ">variable g_occ</h3>
+<pre><code class="language-C++">Vector&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationStepContext::g_occ;
+</code></pre>
+<p>Janak gradient dE/dn_k = eps_k on those coordinates.</p>
+<p>The chemical potential is deliberately not subtracted: it is the multiplier of the particle-number constraint, and <code>arh_joint_direction_</code> recovers it from the constrained solve rather than estimating it. Since every feasible occupation direction conserves the particle number of each type, sum_k eps_k d_k and sum_k (eps_k - mu) d_k agree. </p>
+<hr>
+
 <h3 id="variable-h">variable h</h3>
 <pre><code class="language-C++">Vector&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationStepContext::h;
 </code></pre>
@@ -1225,6 +1292,11 @@
 </code></pre>
 <hr>
 
+<h3 id="variable-n_occ">variable n_occ</h3>
+<pre><code class="language-C++">size_t OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationStepContext::n_occ;
+</code></pre>
+<hr>
+
 <h3 id="variable-n_par">variable n_par</h3>
 <pre><code class="language-C++">size_t OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationStepContext::n_par;
 </code></pre>
@@ -1233,6 +1305,17 @@
 <h3 id="variable-n_ref">variable n_ref</h3>
 <pre><code class="language-C++">OrbitalOccupations&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationStepContext::n_ref;
 </code></pre>
+<hr>
+
+<h3 id="variable-occupation_block">variable occupation_block</h3>
+<pre><code class="language-C++">std::vector&lt;size_t&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationStepContext::occupation_block;
+</code></pre>
+<hr>
+
+<h3 id="variable-occupation_offset">variable occupation_offset</h3>
+<pre><code class="language-C++">std::vector&lt;size_t&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationStepContext::occupation_offset;
+</code></pre>
+<p>Occupation coordinates, laid out after the n_par rotation amplitudes: one per orbital of every block that has any, in block order. <code>occupation_offset</code> indexes the start of each block and <code>occupation_block</code> names the block a coordinate belongs to. The curvature pairs and the joint step share the layout, so a displacement and the gradient change paired with it describe the same coordinate. </p>
 <hr>
 
 <hr />
@@ -1286,10 +1369,10 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": [], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": [], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>

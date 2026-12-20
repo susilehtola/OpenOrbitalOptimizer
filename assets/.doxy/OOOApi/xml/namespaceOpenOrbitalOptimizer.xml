@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8' standalone='no'?>
-<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.17.0" xml:lang="en-US">
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.18.0" xml:lang="en-US">
   <compounddef id="namespaceOpenOrbitalOptimizer" kind="namespace" language="C++">
     <compoundname>OpenOrbitalOptimizer</compoundname>
     <innerclass refid="classOpenOrbitalOptimizer_1_1SCFSolver" prot="public">OpenOrbitalOptimizer::SCFSolver</innerclass>
@@ -24,7 +24,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/eigen_compat.hpp" line="33" column="3" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="33" bodyend="-1"/>
+        <location file="openorbitaloptimizer/eigen_compat.hpp" line="35" column="3" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="35" bodyend="-1"/>
       </memberdef>
       <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" prot="public" static="no">
         <templateparamlist>
@@ -536,7 +536,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/eigen_compat.hpp" line="38" column="10" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="38" bodyend="48"/>
+        <location file="openorbitaloptimizer/eigen_compat.hpp" line="40" column="10" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="40" bodyend="50"/>
       </memberdef>
       <memberdef kind="function" id="namespaceOpenOrbitalOptimizer_1ae3fcef05c7e2c36fb643d3d52513e9c4" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
@@ -560,7 +560,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/eigen_compat.hpp" line="54" column="3" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="54" bodyend="56"/>
+        <location file="openorbitaloptimizer/eigen_compat.hpp" line="56" column="3" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="56" bodyend="58"/>
       </memberdef>
       <memberdef kind="function" id="namespaceOpenOrbitalOptimizer_1ae974527b7c83771ed802e66327e65c4d" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
@@ -584,7 +584,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/eigen_compat.hpp" line="64" column="3" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="64" bodyend="75"/>
+        <location file="openorbitaloptimizer/eigen_compat.hpp" line="66" column="3" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="66" bodyend="77"/>
       </memberdef>
       <memberdef kind="function" id="namespaceOpenOrbitalOptimizer_1ae57d9b32d9026c96bff8b307f1a91def" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
@@ -615,7 +615,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/eigen_compat.hpp" line="80" column="15" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="80" bodyend="90"/>
+        <location file="openorbitaloptimizer/eigen_compat.hpp" line="82" column="15" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="82" bodyend="92"/>
       </memberdef>
       <memberdef kind="function" id="namespaceOpenOrbitalOptimizer_1a50cb07b3e01c3487de37be3d1ae91918" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
@@ -639,7 +639,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/eigen_compat.hpp" line="95" column="15" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="95" bodyend="101"/>
+        <location file="openorbitaloptimizer/eigen_compat.hpp" line="97" column="15" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="97" bodyend="103"/>
       </memberdef>
       <memberdef kind="function" id="namespaceOpenOrbitalOptimizer_1ab5234ea49d41628358745d71c3482f53" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
@@ -663,7 +663,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/eigen_compat.hpp" line="105" column="8" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="105" bodyend="107"/>
+        <location file="openorbitaloptimizer/eigen_compat.hpp" line="107" column="8" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="107" bodyend="109"/>
       </memberdef>
       <memberdef kind="function" id="namespaceOpenOrbitalOptimizer_1a96b5b2cde8ddc98f7ca1a6b0b593d2cc" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
@@ -687,7 +687,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/eigen_compat.hpp" line="111" column="8" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="111" bodyend="113"/>
+        <location file="openorbitaloptimizer/eigen_compat.hpp" line="113" column="8" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="113" bodyend="115"/>
       </memberdef>
       <memberdef kind="function" id="namespaceOpenOrbitalOptimizer_1abbe7d6aa12bd478003e5219d7dbb3760" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
@@ -712,7 +712,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/eigen_compat.hpp" line="123" column="10" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="123" bodyend="155"/>
+        <location file="openorbitaloptimizer/eigen_compat.hpp" line="125" column="10" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="125" bodyend="157"/>
       </memberdef>
       <memberdef kind="function" id="namespaceOpenOrbitalOptimizer_1aafee980572d982823a5ad35cfb3db9a2" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
@@ -738,7 +738,105 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/eigen_compat.hpp" line="177" column="10" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="177" bodyend="186"/>
+        <location file="openorbitaloptimizer/eigen_compat.hpp" line="179" column="10" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="179" bodyend="188"/>
+      </memberdef>
+      <memberdef kind="function" id="namespaceOpenOrbitalOptimizer_1afe1cc8d58a4ff82725aa87bd4a67442f" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+        <templateparamlist>
+          <param>
+            <type>class T</type>
+          </param>
+        </templateparamlist>
+        <type>void</type>
+        <definition>void OpenOrbitalOptimizer::sym_eig</definition>
+        <argsstring>(const Matrix&lt; T &gt; &amp;A, Vector&lt; RealOf&lt; T &gt; &gt; &amp;evals, Matrix&lt; T &gt; &amp;evecs, bool compute_evecs=true)</argsstring>
+        <name>sym_eig</name>
+        <qualifiedname>OpenOrbitalOptimizer::sym_eig</qualifiedname>
+        <param>
+          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; T &gt; &amp;</type>
+          <declname>A</declname>
+        </param>
+        <param>
+          <type><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; <ref refid="namespaceOpenOrbitalOptimizer_1ab6d3889d9982a2c18039ede09d74a583" kindref="member">RealOf</ref>&lt; T &gt; &gt; &amp;</type>
+          <declname>evals</declname>
+        </param>
+        <param>
+          <type><ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; T &gt; &amp;</type>
+          <declname>evecs</declname>
+        </param>
+        <param>
+          <type>bool</type>
+          <declname>compute_evecs</declname>
+          <defval>true</defval>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>Symmetric / Hermitian eigensolver: solves A * evecs = evecs * diag(evals) with eigenvalues sorted in ascending order (referencing the lower triangle of A, matching Eigen::SelfAdjointEigenSolver). Handles 0x0 and 1x1 inputs without hitting Eigen&apos;s empty-matrix assertion; callers that want LAPACK-backed decompositions can enable Eigen&apos;s own EIGEN_USE_LAPACKE. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/eigen_compat.hpp" line="196" column="8" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="196" bodyend="223"/>
+      </memberdef>
+      <memberdef kind="function" id="namespaceOpenOrbitalOptimizer_1a189999db017f5afc0f8cd1f97398f78b" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+        <templateparamlist>
+          <param>
+            <type>class T</type>
+          </param>
+        </templateparamlist>
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1ab6d3889d9982a2c18039ede09d74a583" kindref="member">RealOf</ref>&lt; T &gt;</type>
+        <definition>RealOf&lt; T &gt; OpenOrbitalOptimizer::spectral_norm_antihermitian</definition>
+        <argsstring>(const Matrix&lt; T &gt; &amp;K)</argsstring>
+        <name>spectral_norm_antihermitian</name>
+        <qualifiedname>OpenOrbitalOptimizer::spectral_norm_antihermitian</qualifiedname>
+        <param>
+          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; T &gt; &amp;</type>
+          <declname>K</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>Spectral norm ||K||_2 = sigma_max(K) = max |lambda(-i K)| of an anti-Hermitian matrix K = -K^\dagger.</para>
+<para>Runs up to min(N, 32) steps of reorthogonalised Lanczos on the Hermitian positive-semidefinite operator K^\dagger K (staying in real arithmetic for real K) until either an invariant subspace is reached or the Ritz residual bound satisfies res_bound &lt;= 100 * eps * lam_max (scaling with <ref refid="namespaceOpenOrbitalOptimizer_1ab6d3889d9982a2c18039ede09d74a583" kindref="member">RealOf&lt;T&gt;</ref> so float, double, and _Float128 each keep full working precision). When converged via the residual criterion, returns sqrt(lam_max + res_bound) so the norm is accurate to O(eps) and never under-estimated. If the iteration cap is reached without converging to 100 * eps (for example, on tightly clustered spectra), falls back to the exact Hermitian eigendecomposition of -i K rather than approximating with ||K||_F. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/eigen_compat.hpp" line="239" column="10" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="239" bodyend="348"/>
+      </memberdef>
+      <memberdef kind="function" id="namespaceOpenOrbitalOptimizer_1a375d462da1d1b56223e0ce6216f61e43" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+        <templateparamlist>
+          <param>
+            <type>class T</type>
+          </param>
+        </templateparamlist>
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; T &gt;</type>
+        <definition>Matrix&lt; T &gt; OpenOrbitalOptimizer::apply_expm_antihermitian_lowrank</definition>
+        <argsstring>(const Matrix&lt; T &gt; &amp;C, const Matrix&lt; T &gt; &amp;tK, const std::vector&lt; Index &gt; &amp;active_idx, const std::vector&lt; Index &gt; &amp;passive_idx)</argsstring>
+        <name>apply_expm_antihermitian_lowrank</name>
+        <qualifiedname>OpenOrbitalOptimizer::apply_expm_antihermitian_lowrank</qualifiedname>
+        <param>
+          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; T &gt; &amp;</type>
+          <declname>C</declname>
+        </param>
+        <param>
+          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; T &gt; &amp;</type>
+          <declname>tK</declname>
+        </param>
+        <param>
+          <type>const std::vector&lt; <ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref> &gt; &amp;</type>
+          <declname>active_idx</declname>
+        </param>
+        <param>
+          <type>const std::vector&lt; <ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref> &gt; &amp;</type>
+          <declname>passive_idx</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>Compute C * exp(tK) for an anti-Hermitian matrix tK = -tK^\dagger whose sub-block on passive_idx x passive_idx is identically zero, with active_idx (size k) and passive_idx (size m = N - k) partitioning {0, ..., N - 1}. When 0 &lt; k &lt; N / 4, performs a thin QR of the m x k off-diagonal block tK(passive, active) and exponentiates only a 2k x 2k anti-Hermitian matrix, reducing cost from O(N^3) to O(N^2 k) while matching C * expm_antihermitian(tK) to machine precision. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/eigen_compat.hpp" line="358" column="10" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="358" bodyend="477"/>
       </memberdef>
     </sectiondef>
     <briefdescription>

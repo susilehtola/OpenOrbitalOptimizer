@@ -35,7 +35,7 @@
 
 | Type | Name |
 | ---: | :--- |
-| class | [**SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md) &lt;typename Torb, typename Tbase&gt;<br>_SCF solver class._  |
+| class | [**SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md) &lt;typename Torb, typename Tbase&gt;<br> |
 
 
 ## Public Types
@@ -91,6 +91,7 @@
 
 | Type | Name |
 | ---: | :--- |
+|  [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; T &gt; | [**apply\_expm\_antihermitian\_lowrank**](#function-apply_expm_antihermitian_lowrank) (const [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; T &gt; & C, const [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; T &gt; & tK, const std::vector&lt; [**Index**](namespaceOpenOrbitalOptimizer.md#typedef-index) &gt; & active\_idx, const std::vector&lt; [**Index**](namespaceOpenOrbitalOptimizer.md#typedef-index) &gt; & passive\_idx) <br> |
 |  [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; T &gt; | [**expm\_antihermitian**](#function-expm_antihermitian) (const [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; T &gt; & K) <br> |
 |  [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; T &gt; | [**expm\_antihermitian\_by\_eigendecomposition**](#function-expm_antihermitian_by_eigendecomposition) (const [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; T &gt; & K) <br> |
 |  [**IndexVector**](namespaceOpenOrbitalOptimizer.md#typedef-indexvector) | [**find\_indices\_where**](#function-find_indices_where) (const Vec & v, Pred pred) <br> |
@@ -98,6 +99,8 @@
 |  bool | [**has\_nan**](#function-has_nan) (const Mat & M) <br>_True iff M contains a NaN. Eigen has allFinite() but not_ [_**has\_nan()**_](namespaceOpenOrbitalOptimizer.md#function-has_nan) _._ |
 |  [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; T &gt; | [**join\_columns**](#function-join_columns) (const std::vector&lt; [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; T &gt; &gt; & parts) <br> |
 |  [**IndexVector**](namespaceOpenOrbitalOptimizer.md#typedef-indexvector) | [**sort\_index\_ascending**](#function-sort_index_ascending) (const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; T &gt; & v) <br> |
+|  [**RealOf**](namespaceOpenOrbitalOptimizer.md#typedef-realof)&lt; T &gt; | [**spectral\_norm\_antihermitian**](#function-spectral_norm_antihermitian) (const [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; T &gt; & K) <br> |
+|  void | [**sym\_eig**](#function-sym_eig) (const [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; T &gt; & A, [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; [**RealOf**](namespaceOpenOrbitalOptimizer.md#typedef-realof)&lt; T &gt; &gt; & evals, [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; T &gt; & evecs, bool compute\_evecs=true) <br> |
 |  std::enable\_if\_t&lt;!Eigen::NumTraits&lt; T &gt;::IsComplex, [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; T &gt; &gt; | [**vectorise\_real\_imag**](#function-vectorise_real_imag) (const [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; T &gt; & M) <br> |
 |  std::enable\_if\_t&lt; Eigen::NumTraits&lt; T &gt;::IsComplex, [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; [**RealOf**](namespaceOpenOrbitalOptimizer.md#typedef-realof)&lt; T &gt; &gt; &gt; | [**vectorise\_real\_imag**](#function-vectorise_real_imag) (const [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; T &gt; & M) <br> |
 
@@ -502,6 +505,29 @@ using OpenOrbitalOptimizer::Vector = Eigen::Matrix<T, Eigen::Dynamic, 1>;
 
 
 
+### function apply\_expm\_antihermitian\_lowrank 
+
+```C++
+template<class T>
+Matrix < T > OpenOrbitalOptimizer::apply_expm_antihermitian_lowrank (
+    const Matrix < T > & C,
+    const Matrix < T > & tK,
+    const std::vector< Index > & active_idx,
+    const std::vector< Index > & passive_idx
+) 
+```
+
+
+
+Compute C \* exp(tK) for an anti-Hermitian matrix tK = -tK^\dagger whose sub-block on passive\_idx x passive\_idx is identically zero, with active\_idx (size k) and passive\_idx (size m = N - k) partitioning {0, ..., N - 1}. When 0 &lt; k &lt; N / 4, performs a thin QR of the m x k off-diagonal block tK(passive, active) and exponentiates only a 2k x 2k anti-Hermitian matrix, reducing cost from O(N^3) to O(N^2 k) while matching C \* expm\_antihermitian(tK) to machine precision. 
+
+
+        
+
+<hr>
+
+
+
 ### function expm\_antihermitian 
 
 ```C++
@@ -638,6 +664,52 @@ IndexVector OpenOrbitalOptimizer::sort_index_ascending (
 
 
 Return the indices that sort v in ascending order (stable). Stand-in for arma::sort\_index. 
+
+
+        
+
+<hr>
+
+
+
+### function spectral\_norm\_antihermitian 
+
+```C++
+template<class T>
+RealOf < T > OpenOrbitalOptimizer::spectral_norm_antihermitian (
+    const Matrix < T > & K
+) 
+```
+
+
+
+Spectral norm \|\|K\|\|\_2 = sigma\_max(K) = max \|lambda(-i K)\| of an anti-Hermitian matrix K = -K^\dagger.
+
+
+Runs up to min(N, 32) steps of reorthogonalised Lanczos on the Hermitian positive-semidefinite operator K^\dagger K (staying in real arithmetic for real K) until either an invariant subspace is reached or the Ritz residual bound satisfies res\_bound &lt;= 100 \* eps \* lam\_max (scaling with [**RealOf&lt;T&gt;**](namespaceOpenOrbitalOptimizer.md#typedef-realof) so float, double, and \_Float128 each keep full working precision). When converged via the residual criterion, returns sqrt(lam\_max + res\_bound) so the norm is accurate to O(eps) and never under-estimated. If the iteration cap is reached without converging to 100 \* eps (for example, on tightly clustered spectra), falls back to the exact Hermitian eigendecomposition of -i K rather than approximating with \|\|K\|\|\_F. 
+
+
+        
+
+<hr>
+
+
+
+### function sym\_eig 
+
+```C++
+template<class T>
+void OpenOrbitalOptimizer::sym_eig (
+    const Matrix < T > & A,
+    Vector < RealOf < T > > & evals,
+    Matrix < T > & evecs,
+    bool compute_evecs=true
+) 
+```
+
+
+
+Symmetric / Hermitian eigensolver: solves A \* evecs = evecs \* diag(evals) with eigenvalues sorted in ascending order (referencing the lower triangle of A, matching Eigen::SelfAdjointEigenSolver). Handles 0x0 and 1x1 inputs without hitting Eigen's empty-matrix assertion; callers that want LAPACK-backed decompositions can enable Eigen's own EIGEN\_USE\_LAPACKE. 
 
 
         

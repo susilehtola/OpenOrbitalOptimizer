@@ -17,7 +17,7 @@
       
       
       <link rel="icon" href="assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -25,7 +25,7 @@
       
     
     
-      <link rel="stylesheet" href="assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="assets/stylesheets/main.57a0d79d.min.css">
       
       
 
@@ -44,7 +44,7 @@
       
     
     
-    <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -300,6 +300,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#optional-parallelism-lapack" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Optional Parallelism &amp; LAPACK
+      
+    </span>
+  </a>
   
 </li>
       
@@ -1111,6 +1122,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#optional-parallelism-lapack" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Optional Parallelism &amp; LAPACK
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1216,6 +1238,11 @@ In these examples, the <code>s</code>, <code>p</code>, <code>d</code>, and <code
 <li><a href="https://github.com/wavefunction91/IntegratorXX">IntegratorXX</a></li>
 <li><a href="https://github.com/nlohmann/json">nlohmann-JSON</a></li>
 </ul>
+<h2 id="optional-parallelism-lapack">Optional Parallelism &amp; LAPACK</h2>
+<ul>
+<li><strong>OpenMP block-level parallelism:</strong> Because OpenOrbitalOptimizer is header-only, compiling a downstream consumer with <code>-fopenmp</code> (so <code>_OPENMP</code> is defined) automatically activates <code>#pragma omp parallel for</code> loops across independent symmetry blocks inside <code>SCFSolver</code>. All reductions across blocks are performed serially in fixed block order to preserve bit-reproducibility across thread counts. The library takes no position on OpenMP nesting: a caller that already parallelises over outer work should set <code>omp_set_max_active_levels(1)</code> (or <code>OMP_MAX_ACTIVE_LEVELS=1</code>) or accept oversubscription. Pass <code>-DOpenOrbitalOptimizer_USE_OPENMP=ON</code> to CMake to build the entire test suite with OpenMP enabled.</li>
+<li><strong>LAPACK-backed decompositions:</strong> Consumers that want LAPACK-backed linear algebra can define Eigen's own <code>EIGEN_USE_LAPACKE</code> (and link LAPACKE/LAPACK), which dispatches <code>SelfAdjointEigenSolver</code> and other decompositions throughout Eigen with no extra library dependencies.</li>
+</ul>
 
 
 
@@ -1265,10 +1292,10 @@ In these examples, the <code>s</code>, <code>p</code>, <code>d</code>, and <code
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": [], "search": "assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": [], "search": "assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>

@@ -1,0 +1,145 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.18.0" xml:lang="en-US">
+  <compounddef id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel" kind="struct" language="C++" prot="private">
+    <compoundname>OpenOrbitalOptimizer::SCFSolver::ARHModel</compoundname>
+    <sectiondef kind="public-attrib">
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel_1a5a98a28d9ca53e4a21a344cc7c8c3031" prot="public" static="no" mutable="no">
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; Tbase &gt;</type>
+        <definition>Matrix&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::ARHModel::Q</definition>
+        <argsstring></argsstring>
+        <name>Q</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::ARHModel::Q</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="5082" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="5082" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel_1a9428e91ba41d08c4e8365969f7e92048" prot="public" static="no" mutable="no">
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; Tbase &gt;</type>
+        <definition>Matrix&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::ARHModel::W</definition>
+        <argsstring></argsstring>
+        <name>W</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::ARHModel::W</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="5082" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="5082" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel_1a9fb71f378ef2cdde4a9a3835f945ab01" prot="public" static="no" mutable="no">
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; Tbase &gt;</type>
+        <definition>Matrix&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::ARHModel::B</definition>
+        <argsstring></argsstring>
+        <name>B</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::ARHModel::B</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="5082" column="18" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="5082" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel_1a0a6a4dc9a5a391f46596aba437c4a1b6" prot="public" static="no" mutable="no">
+        <type>size_t</type>
+        <definition>size_t OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::ARHModel::n_rotation</definition>
+        <argsstring></argsstring>
+        <name>n_rotation</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::ARHModel::n_rotation</qualifiedname>
+        <initializer>= 0</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="5083" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="5083" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel_1a28401bbbd2a91a1cb5a321d0938ec1d5" prot="public" static="no" mutable="no">
+        <type>size_t</type>
+        <definition>size_t OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::ARHModel::n_occupation</definition>
+        <argsstring></argsstring>
+        <name>n_occupation</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::ARHModel::n_occupation</qualifiedname>
+        <initializer>= 0</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="5084" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="5084" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel_1ae715aea606e5af48f6e4b1c5616928d8" prot="public" static="no" mutable="no">
+        <type>Tbase</type>
+        <definition>Tbase OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::ARHModel::occupation_scale</definition>
+        <argsstring></argsstring>
+        <name>occupation_scale</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::ARHModel::occupation_scale</qualifiedname>
+        <initializer>= 1</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>Metric factor the occupation coordinates carry, from rescale_occupation_coordinates_: a displacement reads occupation_scale * dn in these coordinates, so a gradient handed to the solve is divided by it and a step that comes back is divided by it again to return to electrons. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="5090" column="13" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="5090" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel_1a9a0d58ab507d8c166e883feb0e1a0565" prot="public" static="no" mutable="no">
+        <type>Tbase</type>
+        <definition>Tbase OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::ARHModel::rotation_curvature</definition>
+        <argsstring></argsstring>
+        <name>rotation_curvature</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::ARHModel::rotation_curvature</qualifiedname>
+        <initializer>= 0</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>Average curvature the rotation directions report, which after the scaling is what the occupation ones carry too, and is therefore the diagonal both halves add the level shift to. Zero where the history reported none. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="5095" column="13" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="5095" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="public-func">
+      <memberdef kind="function" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel_1ac72b0b1cef56a2420707908f3ba089c4" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
+        <type>ARHModel</type>
+        <definition>ARHModel OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::ARHModel::rotation_block</definition>
+        <argsstring>() const</argsstring>
+        <name>rotation_block</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::ARHModel::rotation_block</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>The rotation-rotation block of the model. Q and W are restricted to their rotation rows and B <ndash/> built from the full inner products, and so carrying what the occupation coordinates contributed <ndash/> is left alone. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="5101" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="5101" bodyend="5110"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+    </briefdescription>
+    <detaileddescription>
+<para>Low-rank factors of the augmented Roothaan-Hall Hessian model, H = Omega + W Q^T + Q W^T - Q B Q^T, in the joint rotation-occupation coordinates the curvature pairs are built in. </para>
+    </detaileddescription>
+    <location file="openorbitaloptimizer/scfsolver.hpp" line="5081" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="5081" bodyend="5111"/>
+    <listofallmembers>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel_1a9fb71f378ef2cdde4a9a3835f945ab01" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::ARHModel</scope><name>B</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel_1a28401bbbd2a91a1cb5a321d0938ec1d5" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::ARHModel</scope><name>n_occupation</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel_1a0a6a4dc9a5a391f46596aba437c4a1b6" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::ARHModel</scope><name>n_rotation</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel_1ae715aea606e5af48f6e4b1c5616928d8" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::ARHModel</scope><name>occupation_scale</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel_1a5a98a28d9ca53e4a21a344cc7c8c3031" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::ARHModel</scope><name>Q</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel_1ac72b0b1cef56a2420707908f3ba089c4" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::ARHModel</scope><name>rotation_block</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel_1a9a0d58ab507d8c166e883feb0e1a0565" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::ARHModel</scope><name>rotation_curvature</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel_1a9428e91ba41d08c4e8365969f7e92048" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::ARHModel</scope><name>W</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

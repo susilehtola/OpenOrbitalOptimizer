@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8' standalone='no'?>
-<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.17.0" xml:lang="en-US">
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.18.0" xml:lang="en-US">
   <compounddef id="structEigen_1_1NumTraits_3_01__Float128_01_4" kind="struct" language="C++" prot="public">
     <compoundname>Eigen::NumTraits&lt; _Float128 &gt;</compoundname>
     <basecompoundref prot="public" virt="non-virtual">GenericNumTraits&lt; _Float128 &gt;</basecompoundref>
