@@ -187,6 +187,153 @@ void test_spectral_norm_type(const char * label) {
   std::printf("  spectral_norm_antihermitian<%s>: ok\n", label);
 }
 
+// The seed spectral_norm_antihermitian starts from, reproduced here so a
+// reducible matrix can be built around it. Asserting that the seed really
+// does miss a block is what keeps the test below from going vacuous if
+// this formula ever changes.
+template <class T>
+Vector<T> spectral_norm_seed(Index n) {
+  using R = RealOf<T>;
+  Vector<T> u(n);
+  for (Index i = 0; i < n; ++i) {
+    const double x = static_cast<double>(i + 1);
+    if constexpr (Eigen::NumTraits<T>::IsComplex) {
+      u(i) = T(R(std::cos(1.37 * x)), R(std::sin(2.71 * x)));
+    } else {
+      u(i) = R(std::cos(1.37 * x) + 0.5 * std::sin(2.71 * x));
+    }
+  }
+  return u;
+}
+
+// A spectral norm must see the whole matrix, survive the scales a norm
+// can legitimately take, and refuse to answer for a matrix that has no
+// norm.
+//
+//  - A reducible K splits into blocks no Krylov iteration can cross. The
+//    seed is pushed through K to land it in the range, so a block that
+//    annihilates its own part of the seed drops out, and a norm taken
+//    from the surviving blocks alone is as far below the true one as the
+//    missing block is above them -- unbounded, and on the unsafe side:
+//    the norm is consumed as a step length pi / (2 ||K||).
+//  - K^dagger K squares the singular values, so the representable range
+//    of K is the square root of the type's range. A norm of 1e-200 in
+//    double squares to exactly zero and is reported as zero; one of
+//    1e200 squares to infinity.
+//  - A non-finite entry leaves no norm to report, and zero is the one
+//    answer indistinguishable from the K = 0 that has norm zero for real.
+template <class T>
+void test_spectral_norm_edge_cases(const char * label) {
+  using R = RealOf<T>;
+  const R rel_tol = R(1000) * std::numeric_limits<R>::epsilon();
+
+  // Reducible: a 2x2 block of norm 1 that the seed reaches, plus a 5x5
+  // block of norm 100 that it does not. The second block is built as
+  // sigma (w z^dag - z w^dag) with w and z orthonormal and both
+  // orthogonal to the seed's restriction to that block, so the block has
+  // norm sigma, is anti-Hermitian, and annihilates exactly the part of
+  // the seed that could have reached it.
+  {
+    const Index n1 = 2, n2 = 5, n = n1 + n2;
+    const R sigma2 = R(100);
+    const Vector<T> u = spectral_norm_seed<T>(n);
+    const Vector<T> u2 = u.segment(n1, n2);
+    const Vector<T> uh = u2 / u2.norm();
+
+    Matrix<T> W(n2, 2);
+    Index got = 0;
+    for (Index c = 0; c < n2 && got < 2; ++c) {
+      Vector<T> t = Vector<T>::Zero(n2);
+      t(c) = T(R(1));
+      t -= uh * uh.dot(t);
+      for (Index g = 0; g < got; ++g)
+        t -= W.col(g) * W.col(g).dot(t);
+      const R tn = t.norm();
+      if (tn > R(0.1)) {
+        W.col(got) = t / tn;
+        ++got;
+      }
+    }
+    REQUIRE(got == 2);
+
+    Matrix<T> K = Matrix<T>::Zero(n, n);
+    K(0, 1) = T(R(1));
+    K(1, 0) = T(R(-1));
+    K.bottomRightCorner(n2, n2) =
+        sigma2 * (W.col(0) * W.col(1).adjoint() - W.col(1) * W.col(0).adjoint());
+
+    // The premise: the seed really does miss the dominant block.
+    const Vector<T> v0 = K * u;
+    REQUIRE(v0.segment(n1, n2).norm() <= rel_tol * v0.norm());
+
+    const R exact = exact_antihermitian_norm(K);
+    REQUIRE(std::abs(exact - sigma2) <= rel_tol * sigma2);
+    const R est = spectral_norm_antihermitian(K);
+    REQUIRE(std::abs(est - exact) <= rel_tol * exact);
+  }
+
+  // Scales whose squares leave the type's range in either direction.
+  {
+    const R tiny = std::sqrt(std::numeric_limits<R>::denorm_min()) / R(100);
+    const R huge = std::sqrt(std::numeric_limits<R>::max()) * R(10);
+    for (R s : {tiny, huge}) {
+      Matrix<T> K = Matrix<T>::Zero(4, 4);
+      K(0, 1) = T(s);
+      K(1, 0) = T(-s);
+      const R est = spectral_norm_antihermitian(K);
+      REQUIRE(std::abs(est - s) <= rel_tol * s);
+    }
+  }
+
+  // No norm to report.
+  {
+    Matrix<T> K = Matrix<T>::Zero(8, 8);
+    K(0, 1) = T(std::numeric_limits<R>::quiet_NaN());
+    K(1, 0) = T(-std::numeric_limits<R>::quiet_NaN());
+    REQUIRE(std::isnan(spectral_norm_antihermitian(K)));
+
+    // The low-rank rotation reads its off-diagonal block the same way:
+    // a non-finite block must not be taken for an absent one and return
+    // an unchanged C that looks like a rotation which did nothing.
+    Matrix<T> C = Matrix<T>::Identity(8, 8);
+    Matrix<T> tK = Matrix<T>::Zero(8, 8);
+    tK(2, 0) = T(std::numeric_limits<R>::quiet_NaN());
+    tK(0, 2) = T(-std::numeric_limits<R>::quiet_NaN());
+    const Matrix<T> Cout =
+        apply_expm_antihermitian_lowrank(C, tK, {0}, {1, 2, 3, 4, 5, 6, 7});
+    REQUIRE(!Cout.allFinite());
+  }
+
+  std::printf("  spectral_norm_antihermitian edge cases<%s>: ok\n", label);
+}
+
+// What "negligible" has to mean for the off-diagonal that decides the
+// Krylov space is exhausted: small next to the eigenvalue being sought,
+// not next to the sum of all of them. The two differ by up to a factor of
+// the dimension, so this is a plain spectrum at a size where that factor
+// matters -- 499 singular values at 1.0 and one at 1.05, in float, where
+// the seed's support on the dominant pair is sqrt(2/1000) and the
+// residual that support leaves behind is smaller than a threshold built
+// from the Frobenius norm squared.
+void test_spectral_norm_breakdown_scale() {
+  const Index N = 1000;
+  Matrix<float> K = Matrix<float>::Zero(N, N);
+  for (Index i = 0; i + 2 < N; i += 2) {
+    K(i, i + 1) = 1.0f;
+    K(i + 1, i) = -1.0f;
+  }
+  K(N - 2, N - 1) = 1.05f;
+  K(N - 1, N - 2) = -1.05f;
+
+  const float est = spectral_norm_antihermitian(K);
+  std::printf("  breakdown scale: est = %.6f, exact = 1.050000\n",
+              (double) est);
+  // Loose enough that no platform's floating-point contraction can flip
+  // it, tight enough that the dimension-scaled threshold -- which lands
+  // near 1.0002, five percent low -- cannot pass.
+  REQUIRE(std::abs(est - 1.05f) <= 1e-3f);
+}
+
 template <class T>
 void test_lowrank_expm_type(const char * label) {
   using R = RealOf<T>;
@@ -403,6 +550,12 @@ int main() {
   test_spectral_norm_type<double>("double");
   test_spectral_norm_type<std::complex<float>>("complex<float>");
   test_spectral_norm_type<std::complex<double>>("complex<double>");
+
+  test_spectral_norm_edge_cases<float>("float");
+  test_spectral_norm_edge_cases<double>("double");
+  test_spectral_norm_edge_cases<std::complex<float>>("complex<float>");
+  test_spectral_norm_edge_cases<std::complex<double>>("complex<double>");
+  test_spectral_norm_breakdown_scale();
 
   test_lowrank_expm_type<float>("float");
   test_lowrank_expm_type<double>("double");

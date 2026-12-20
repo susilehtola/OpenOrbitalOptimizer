@@ -225,13 +225,32 @@ namespace OpenOrbitalOptimizer {
   /// Spectral norm ||K||_2 = sigma_max(K) = max |lambda(-i K)| of an
   /// anti-Hermitian matrix K = -K^\dagger.
   ///
+  /// A K holding a non-finite entry has no spectral norm and is reported
+  /// as NaN, which zero cannot do: zero is also the norm of K = 0.
+  ///
+  /// Otherwise K is scaled to unit largest magnitude and the factor is
+  /// restored on the way out. The iteration runs on K^\dagger K, which
+  /// squares the singular values, so unscaled it could only measure a K
+  /// whose norm is within the square root of the type's range -- outside
+  /// that the spectrum underflows to zero or overflows to infinity.
+  ///
   /// Runs up to min(N, 32) steps of reorthogonalised Lanczos on the Hermitian
   /// positive-semidefinite operator K^\dagger K (staying in real arithmetic for
-  /// real K) until either an invariant subspace is reached or the Ritz residual
-  /// bound satisfies res_bound <= 100 * eps * lam_max (scaling with RealOf<T>
+  /// real K) until the Ritz residual bound satisfies
+  /// res_bound <= 100 * eps * lam_max (scaling with RealOf<T>
   /// so float, double, and _Float128 each keep full working precision). When
   /// converged via the residual criterion, returns sqrt(lam_max + res_bound)
-  /// so the norm is accurate to O(eps) and never under-estimated. If the
+  /// so the norm is accurate to O(eps) and never under-estimated.
+  ///
+  /// Reaching an invariant subspace does not end it. A reducible K has
+  /// subspaces no Krylov iteration can cross, and the subspace maximum
+  /// is then not the matrix maximum, so the iteration restarts from the
+  /// column of K left furthest outside the span built so far. It stops
+  /// only once the columns -- which span the range of K -- have nothing
+  /// left outside that span, at which point every singular value has
+  /// been seen.
+  ///
+  /// If the
   /// iteration cap is reached without converging to 100 * eps (for example, on
   /// tightly clustered spectra), falls back to the exact Hermitian
   /// eigendecomposition of -i K rather than approximating with ||K||_F.
@@ -244,9 +263,32 @@ namespace OpenOrbitalOptimizer {
     if (n == 1)
       return std::abs(K(0, 0));
 
-    const R frob = K.norm();
-    if (!(frob > R(0)))
+    // A matrix with a non-finite entry has no spectral norm, and zero is
+    // the one answer that cannot be told apart from the K = 0 that
+    // genuinely has norm zero: a caller testing the result learns
+    // nothing, and one dividing into it to size a step gets a quotient
+    // built from a matrix it never examined. Hand the non-finiteness
+    // back so it stays visible.
+    if (!K.allFinite())
+      return std::numeric_limits<R>::quiet_NaN();
+
+    // Past the check above every entry is finite, so a largest magnitude
+    // that is not positive is a zero matrix.
+    const R scale = K.cwiseAbs().maxCoeff();
+    if (scale <= R(0))
       return R(0);
+
+    // Everything below runs on K scaled to unit largest magnitude, and
+    // the factor goes back on at every exit. The iteration works on
+    // K^dagger K, whose eigenvalues are the squares of the singular
+    // values wanted, so the squaring sets the range of K this can
+    // measure at all: a K of norm 1e-200 squares to exactly zero in
+    // double and the whole spectrum underflows, reporting a norm of zero
+    // for a matrix that has one, and a K of norm 1e200 squares to
+    // infinity at the other end. Scaled to unit magnitude nothing a
+    // finite K can hold squares out of range.
+    const Matrix<T> Ks = K / scale;
+    const R frob = Ks.norm();
 
     // Deterministic full-support starting vector pushed through K so it lies
     // in the range of K and has support across every non-trivial block.
@@ -259,22 +301,22 @@ namespace OpenOrbitalOptimizer {
         u(i) = R(std::cos(1.37 * x) + 0.5 * std::sin(2.71 * x));
       }
     }
-    Vector<T> v0 = K * u;
+    Vector<T> v0 = Ks * u;
     R v0_norm = v0.norm();
     const R min_seed = R(1e-6) * frob / std::sqrt(R(n));
-    if (!(v0_norm > min_seed)) {
+    if (v0_norm <= min_seed) {
       Index best_col = 0;
       R best_sq = R(0);
       for (Index c = 0; c < n; ++c) {
-        R sq = K.col(c).squaredNorm();
+        R sq = Ks.col(c).squaredNorm();
         if (sq > best_sq) {
           best_sq = sq;
           best_col = c;
         }
       }
-      if (!(best_sq > R(0)))
+      if (best_sq <= R(0))
         return R(0);
-      v0 = K.col(best_col);
+      v0 = Ks.col(best_col);
       v0_norm = std::sqrt(best_sq);
     }
     v0 /= v0_norm;
@@ -286,14 +328,22 @@ namespace OpenOrbitalOptimizer {
     std::vector<R> beta(static_cast<size_t>(max_steps), R(0));
 
     const R eps = std::numeric_limits<R>::epsilon();
-    const R breakdown_tol = R(100) * eps * frob * frob;
     // Scale the convergence criterion strictly with the working precision so
     // _Float128 retains full precision and double reaches ~1e-14 relative error.
     const R rel_tol = R(100) * eps;
 
+    // Largest diagonal entry of Ks^dagger Ks. Each diagonal entry is that
+    // operator's Rayleigh quotient at a unit coordinate vector, so this is
+    // a certified lower bound on its largest eigenvalue, and scaling puts
+    // it at or above one. It is the yardstick the off-diagonal beta is
+    // measured against below, and the running alpha sharpen it as they
+    // come in.
+    const Vector<R> col_sq = Ks.colwise().squaredNorm().transpose();
+    R lam_ref = col_sq.maxCoeff();
+
     for (Index m = 0; m < max_steps; ++m) {
-      Vector<T> z = K * V.col(m);
-      Vector<T> w = K.adjoint() * z;
+      Vector<T> z = Ks * V.col(m);
+      Vector<T> w = Ks.adjoint() * z;
       const R a = z.squaredNorm();
       alpha[static_cast<size_t>(m)] = a;
       w -= a * V.col(m);
@@ -310,6 +360,17 @@ namespace OpenOrbitalOptimizer {
       const R b = w.norm();
       beta[static_cast<size_t>(m)] = b;
 
+      // Judge the off-diagonal against the size of the eigenvalue being
+      // sought, which is what "negligible" has to mean for it. Measuring
+      // it against the Frobenius norm squared instead measures it against
+      // the sum of every eigenvalue, which exceeds the largest one by up
+      // to a factor of the dimension: at N = 1000 in float that puts the
+      // threshold around a percent of the leading eigenvalue, so a step
+      // whose residual is merely small is read as an exhausted Krylov
+      // space and the norm is returned several percent low on a spectrum
+      // with nothing adversarial about it.
+      lam_ref = std::max(lam_ref, a);
+      const R breakdown_tol = R(100) * eps * lam_ref;
       const bool invariant = (b <= breakdown_tol);
       const bool last = (m + 1 == max_steps);
       if (invariant || last || (m >= 3 && (m % 2 == 1))) {
@@ -325,10 +386,65 @@ namespace OpenOrbitalOptimizer {
         Eigen::SelfAdjointEigenSolver<Matrix<R>> es(T_mat);
         const R lam_max = std::max(R(0), es.eigenvalues()(dim - 1));
         const R res_bound = b * std::abs(es.eigenvectors()(dim - 1, dim - 1));
-        if (invariant)
-          return std::sqrt(lam_max);
+        if (invariant) {
+          // A closed Krylov space means this subspace is exhausted, not
+          // that it holds the largest singular value. A reducible K
+          // splits into blocks that the iteration cannot cross, and the
+          // seed is pushed through K to put it in the range, so any block
+          // whose part of the seed lies in that block's nullspace -- and
+          // every odd-dimensional anti-Hermitian block has a nullspace --
+          // drops out of the seed entirely. What comes back is then the
+          // norm of the blocks that survived, which can be arbitrarily
+          // far below the norm of K.
+          //
+          // So restart in the orthogonal complement rather than
+          // returning, taking the column of Ks left furthest outside the
+          // span. The columns span the range of Ks, so once none of them
+          // has anything left outside it, every singular value has been
+          // seen and the subspace maximum is the matrix maximum. Zeroing
+          // beta uncouples the restart in the tridiagonal matrix, so the
+          // new block's eigenvalues are returned alongside those already
+          // found with no bookkeeping of its own, and a Ritz vector
+          // supported only on an exhausted block has a zero last
+          // component and so a zero residual bound -- which is right,
+          // that block is converged exactly.
+          bool restarted = false;
+          if (!last) {
+            const auto Vm = V.leftCols(dim);
+            const Matrix<T> H = Vm.adjoint() * Ks;
+            Index best_col = -1;
+            R best_res = rel_tol * lam_ref;
+            for (Index c = 0; c < n; ++c) {
+              // Orthonormal Vm, so Pythagoras gives the residual without
+              // forming it. The cancellation here is immaterial: this
+              // only ranks the candidates, and the winner's residual is
+              // formed and measured before it is used.
+              const R res_sq = col_sq(c) - H.col(c).squaredNorm();
+              if (res_sq > best_res) {
+                best_res = res_sq;
+                best_col = c;
+              }
+            }
+            if (best_col >= 0) {
+              Vector<T> r = Ks.col(best_col);
+              for (int pass = 0; pass < 2; ++pass) {
+                Vector<T> h = Vm.adjoint() * r;
+                r -= Vm * h;
+              }
+              const R rn = r.norm();
+              if (rn > R(0)) {
+                beta[static_cast<size_t>(m)] = R(0);
+                V.col(m + 1) = r / rn;
+                restarted = true;
+              }
+            }
+          }
+          if (!restarted)
+            return scale * std::sqrt(lam_max);
+          continue;
+        }
         if (lam_max > R(0) && res_bound <= rel_tol * lam_max)
-          return std::sqrt(lam_max + res_bound);
+          return scale * std::sqrt(lam_max + res_bound);
         if (last)
           break;
       }
@@ -339,12 +455,12 @@ namespace OpenOrbitalOptimizer {
     // Iteration cap reached before tight convergence: fall back to the exact
     // Hermitian eigenvalues of -i K so the trust radius is exact to round-off.
     Matrix<std::complex<R>> KI =
-        K.template cast<std::complex<R>>() * std::complex<R>(R(0), R(-1));
+        Ks.template cast<std::complex<R>>() * std::complex<R>(R(0), R(-1));
     KI = std::complex<R>(R(1) / R(2)) * (KI + KI.adjoint().eval());
     Vector<R> ev;
     Matrix<std::complex<R>> evecs_unused;
     sym_eig(KI, ev, evecs_unused, false);
-    return (ev.size() > 0) ? ev.cwiseAbs().maxCoeff() : R(0);
+    return (ev.size() > 0) ? scale * ev.cwiseAbs().maxCoeff() : R(0);
   }
 
   /// Compute C * exp(tK) for an anti-Hermitian matrix tK = -tK^\dagger whose
@@ -423,8 +539,12 @@ namespace OpenOrbitalOptimizer {
     }
 
     // Fast path when off-diagonal block B is identically zero: only active
-    // columns rotate among themselves.
-    if (!(B.squaredNorm() > RealOf<T>(0))) {
+    // columns rotate among themselves. A non-finite B is not a zero one,
+    // and must not take this path: it would return C with the passive
+    // columns untouched and every entry finite, reporting a rotation
+    // that quietly did nothing where the general path below carries the
+    // non-finite entry into the result for the caller to test.
+    if (B.squaredNorm() <= RealOf<T>(0)) {
       Matrix<T> E_AA = expm_antihermitian(K_AA);
       Matrix<T> C_new = C;
       if (contiguous) {
