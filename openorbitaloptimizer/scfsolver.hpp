@@ -7167,8 +7167,30 @@ namespace OpenOrbitalOptimizer {
           continue;
         occupations[iblock] = Vector<Tbase>::Zero(orbital_energies[iblock].size());
 
+        // Fill the block in ascending energy order, which is not always
+        // the order the energies are stored in. Pseudo-canonicalisation
+        // sorts only within sub-blocks of equal occupation, so a block
+        // holding orbitals at differing occupations comes back in
+        // whatever order the caller stored its columns. Filling along
+        // the stored order there puts the particles on whichever
+        // orbitals happen to come first, and everything measured
+        // against this filling is then read off the wrong orbitals: the
+        // Aufbau error takes its Fermi level from an empty orbital and
+        // reports a full one below it as an error, so an exact ground
+        // state comes back unconverged. Where the energies do arrive
+        // sorted -- every filling built straight from a diagonalisation
+        // -- this is the stored order and nothing changes.
+        const Index n_orb = orbital_energies[iblock].size();
+        std::vector<Index> order(n_orb);
+        std::iota(order.begin(), order.end(), Index(0));
+        std::stable_sort(order.begin(), order.end(),
+                         [&](Index a, Index b) {
+                           return orbital_energies[iblock](a)
+                                < orbital_energies[iblock](b);
+                         });
+
         Tbase num_left = number_of_particles(iblock);
-        for(Index iorb=0; iorb < occupations[iblock].size(); iorb++) {
+        for(Index iorb : order) {
           auto fill = std::min(maximum_occupation_(iblock), num_left);
           occupations[iblock](iorb) = fill;
           num_left -= fill;
