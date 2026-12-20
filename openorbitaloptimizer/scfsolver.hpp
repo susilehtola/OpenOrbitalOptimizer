@@ -1344,6 +1344,25 @@ namespace OpenOrbitalOptimizer {
       return mat;
     }
 
+    /// Drop the pseudo-canonical cache.
+    ///
+    /// It is keyed on the history index of entry zero, which identifies
+    /// that entry only while the indices keep increasing. Anything that
+    /// rewinds next_history_index_ makes a later entry reuse an index the
+    /// cache may still be holding, and the key then matches an entry the
+    /// cache was never built from -- handing back another state's
+    /// orbitals, orbital energies and pseudo-canonical Fock matrix as if
+    /// they belonged to this one. So every path that discards, replaces
+    /// or rewinds history comes through here.
+    void invalidate_pseudo_canon_cache_() const {
+      pseudo_canon_cache_.valid = false;
+      pseudo_canon_cache_.has_vectors = false;
+      pseudo_canon_cache_.has_F_pseudo = false;
+      pseudo_canon_cache_.C_pseudo.clear();
+      pseudo_canon_cache_.eps.clear();
+      pseudo_canon_cache_.F_pseudo.clear();
+    }
+
     /// Empty every history-derived cache. Called on any operation
     /// that discards or replaces history entries wholesale
     /// (initialize_with_*, reset_history).
@@ -1352,12 +1371,7 @@ namespace OpenOrbitalOptimizer {
       trace_DF_cache_.clear();
       diis_matrix_cache_.clear();
       density_diff_cache_.clear();
-      pseudo_canon_cache_.valid = false;
-      pseudo_canon_cache_.has_vectors = false;
-      pseudo_canon_cache_.has_F_pseudo = false;
-      pseudo_canon_cache_.C_pseudo.clear();
-      pseudo_canon_cache_.eps.clear();
-      pseudo_canon_cache_.F_pseudo.clear();
+      invalidate_pseudo_canon_cache_();
     }
 
     /// Drop cache entries belonging to history entries that no longer
@@ -1395,14 +1409,8 @@ namespace OpenOrbitalOptimizer {
       prune_pair_keyed(diis_matrix_cache_);
       prune_pair_keyed(density_diff_cache_);
       if(pseudo_canon_cache_.valid &&
-         (orbital_history_.empty() || get_index(0) != pseudo_canon_cache_.history_index)) {
-        pseudo_canon_cache_.valid = false;
-        pseudo_canon_cache_.has_vectors = false;
-        pseudo_canon_cache_.has_F_pseudo = false;
-        pseudo_canon_cache_.C_pseudo.clear();
-        pseudo_canon_cache_.eps.clear();
-        pseudo_canon_cache_.F_pseudo.clear();
-      }
+         (orbital_history_.empty() || get_index(0) != pseudo_canon_cache_.history_index))
+        invalidate_pseudo_canon_cache_();
     }
 
     /// Ordered index pair for symmetric caches, so lookups agree
@@ -8101,7 +8109,14 @@ namespace OpenOrbitalOptimizer {
 
     void restore_history_(const HistorySnapshot & snapshot) {
       orbital_history_ = snapshot.history;
+      // Rewinding the index counter puts indices back into circulation,
+      // so the cache keyed on them cannot survive the rollback. The
+      // snapshot does not carry it: it is derived from entry zero and
+      // costs one pseudo-canonicalisation to rebuild, which is cheaper
+      // than carrying a copy through every speculative step that is then
+      // thrown away.
       next_history_index_ = snapshot.next_index;
+      invalidate_pseudo_canon_cache_();
       diis_commutator_cache_ = snapshot.commutators;
       trace_DF_cache_ = snapshot.trace_DF;
       diis_matrix_cache_ = snapshot.diis_matrix;

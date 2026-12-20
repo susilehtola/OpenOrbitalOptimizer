@@ -51,6 +51,12 @@
 //    rank test calls the system singular as soon as the error is small
 //    and the method turns itself off over the whole range it exists to
 //    improve on.
+//
+//  - A rejected refinement rolls the history back, rewinding the
+//    counter that issues history indices. The pseudo-canonical cache is
+//    keyed on one of those indices, so the next entries reuse an index
+//    it is still holding and read another state's orbitals, orbital
+//    energies and Fock matrix back out of it.
 
 #include <openorbitaloptimizer/scfsolver.hpp>
 
@@ -593,6 +599,97 @@ void check_lciis_threshold_floor() {
   REQUIRE(thr_d <= 1e-10);
 }
 
+// A history rollback must not leave a cache keyed on an index that is
+// about to be handed out again.
+//
+// The refinement saves the history, steps, and on rejection restores
+// what it saved -- including next_history_index_, which is what makes
+// the indices stop being unique: an index is live, then it is not, then
+// it is issued again to a different state. The pseudo-canonical cache
+// keys on the index of history entry zero, so after a rollback its key
+// can match an entry it was never built from, and it answers with the
+// previous state's orbitals, orbital energies and pseudo-canonical Fock
+// matrix.
+//
+// What that corrupts is the Fermi-level residual, which is read out of
+// the cached orbital energies. The entries added below put the three
+// a-type blocks at -10, 0 and +10 Eh or further apart, so the true
+// residual is tens of Eh; a stale cache answers with the energies from
+// before the rollback, which are within milli-Eh of each other. The
+// error is not merely wrong but wrong in the direction that stops a
+// run: a residual of 1e-3 Eh passes every convergence test there is.
+//
+// Reaching it needs the Aufbau check out of the way, since at default
+// settings that check recomputes the cache on entry zero before any of
+// this can matter -- hence the documented -1 opt-out.
+void check_cache_after_history_rollback() {
+  IndexVector blocks_per_particle_type(2);
+  blocks_per_particle_type << 3, 1;
+  Vector<double> maximum_occupation = Vector<double>::Ones(4);
+  Vector<double> number_of_particles(2);
+  number_of_particles << 2.0, 1.0;
+
+  const double ea[3] = {0.0, 0.002, 0.004};
+  FockBuilder<double, double> fock_builder =
+      [&](const DensityMatrix<double, double> & dm) {
+        double E = 0.0;
+        FockMatrix<double> F(4);
+        for(int p = 0; p < 3; ++p) {
+          const double x = dm.second[p](0), d = x - 2.0 / 3.0;
+          E += ea[p] * x + 2.0 * d * d * d * d - 0.02 * d * d;
+          F[p] = Matrix<double>::Constant(1, 1, ea[p] + 8.0 * d * d * d - 0.04 * d);
+        }
+        Matrix<double> Db = Matrix<double>::Zero(2, 2);
+        for(int k = 0; k < 2; ++k)
+          Db += dm.second[3](k) * dm.first[3].col(k) * dm.first[3].col(k).transpose();
+        Matrix<double> Fb(2, 2);
+        Fb << -1.0, 0.0, 0.0, 2.0;
+        E += (Fb * Db).trace();
+        F[3] = Fb;
+        return FockBuilderReturn<double, double>{E, F};
+      };
+
+  SCFSolver<double, double> solver(blocks_per_particle_type, maximum_occupation,
+                                   number_of_particles, fock_builder,
+                                   {"a0", "a1", "a2", "b0"});
+  solver.set(std::string("verbosity"), 0);
+  solver.set(std::string("kkt_occupation_refinement_steps"), 1);
+  solver.set(std::string("aufbau_convergence_threshold"), -1.0);
+
+  Orbitals<double> C0(4);
+  C0[0] = C0[1] = C0[2] = Matrix<double>::Identity(1, 1);
+  C0[3] = Matrix<double>::Identity(2, 2);
+  OrbitalOccupations<double> occ0(4);
+  occ0[0] = Vector<double>::Constant(1, 0.68);
+  occ0[1] = Vector<double>::Constant(1, 0.66);
+  occ0[2] = Vector<double>::Constant(1, 0.66);
+  occ0[3] = Vector<double>(2);
+  occ0[3] << 1.0, 0.0;
+  solver.initialize_with_orbitals(C0, occ0);
+  solver.run();
+
+  // Entries whose orbital energies are nothing like the ones the cache
+  // may still be holding, so a stale answer is unmistakable.
+  const double E_cur = solver.get_energy();
+  for(int step = 1; step <= 7; ++step) {
+    FockMatrix<double> F_new(4);
+    F_new[0] = Matrix<double>::Constant(1, 1, -10.0 - step);
+    F_new[1] = Matrix<double>::Constant(1, 1, 0.0);
+    F_new[2] = Matrix<double>::Constant(1, 1, +10.0 + step);
+    F_new[3] = Matrix<double>(2, 2);
+    F_new[3] << -1.0, 0.0, 0.0, 2.0;
+    solver.add_entry(std::make_pair(C0, occ0),
+                     std::make_pair(E_cur - 0.1 * step, F_new));
+  }
+
+  // Entry zero holds the lowest energy, which is the last one added, so
+  // the Fermi level sits between its occupied -17 Eh and empty +17 Eh.
+  const double reported = solver.get_real("fermi_level_error");
+  std::printf("  cache after rollback: fermi_level_error = %.6e Eh "
+              "(from the entry's own energies: 1.700000e+01 Eh)\n", reported);
+  REQUIRE(std::abs(reported - 17.0) <= 1e-9);
+}
+
 }  // namespace
 
 int main() {
@@ -609,6 +706,8 @@ int main() {
   std::printf("LCIIS scale and precision\n");
   check_lciis<double>(1e-11, "double", 2);
   check_lciis_threshold_floor();
+  std::printf("Derived caches after a history rollback\n");
+  check_cache_after_history_rollback();
 
   if(failures) {
     std::printf("%d check(s) failed\n", failures);
