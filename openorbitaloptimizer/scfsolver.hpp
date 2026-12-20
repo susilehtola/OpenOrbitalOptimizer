@@ -2646,12 +2646,15 @@ namespace OpenOrbitalOptimizer {
         Vector<Tbase> p_step = Vector<Tbase>::Zero(npars);
         nu.setZero();
         bool solved = true;
-        // Curvature of the model along the step that is about to be
-        // taken. Positive means the Newton length is the one-dimensional
-        // minimum; non-positive means the model falls all the way to the
-        // polytope boundary. Zero here is the no-free-axis case, where
-        // no step is taken at all.
+        // Slope and curvature of the model along the step that is about
+        // to be taken, and whether that step is steepest descent rather
+        // than the Newton step. Positive curvature means the model has a
+        // one-dimensional minimum along the step; non-positive means it
+        // falls all the way to the polytope boundary. Zero curvature
+        // here is the no-free-axis case, where no step is taken at all.
+        Tbase step_slope = 0;
         Tbase step_curvature = 0;
+        bool steepest_descent = false;
 
         if(n_free > 0) {
           Matrix<Tbase> H_red(n_free, n_free);
@@ -2718,7 +2721,8 @@ namespace OpenOrbitalOptimizer {
           // Steepest descent is always a descent direction, and on the
           // active sum-caps it stays feasible once its component along
           // each of them is removed.
-          if(solved && grad_free.dot(step_free) >= Tbase(0)) {
+          steepest_descent = (solved && grad_free.dot(step_free) >= Tbase(0));
+          if(steepest_descent) {
             step_free = -grad_free;
             for(size_t c = 0; c < n_eq; c++) {
               const size_t p = active_sum_p[c];
@@ -2737,6 +2741,7 @@ namespace OpenOrbitalOptimizer {
             }
           }
           if(solved) {
+            step_slope = grad_free.dot(step_free);
             step_curvature = (step_free.transpose() * H_red * step_free).value();
             for(size_t k = 0; k < n_free; k++)
               p_step(free_axes[k]) = step_free(k);
@@ -2801,17 +2806,29 @@ namespace OpenOrbitalOptimizer {
           }
         }
 
-        // Unit alpha is the one-dimensional minimum only where the model
-        // curves upward along the step. Where it does not, the model
-        // falls monotonically along the step and its least value over
-        // the polytope is on the boundary, so the step runs to the first
-        // constraint instead of stopping at an length that means
-        // nothing here. Capping such a step at one is what reduces this
-        // search to steepest descent with an arbitrary scale, which
-        // crawls: on a concave model it costs hundreds of iterations to
-        // cover what one boundary step covers.
-        const bool to_boundary = (step_curvature <= Tbase(0));
-        Tbase alpha = to_boundary ? alpha_max : std::min(alpha_max, Tbase(1));
+        // How far along the step the model stops falling. The Newton
+        // step carries its own scale: on the free block it solves
+        // H_red p = -grad_free while preserving every active sum-cap,
+        // so p'H_red p = -grad_free'p identically and the
+        // one-dimensional minimum -slope/curvature sits at unit length.
+        // Steepest descent is in gradient units and carries no such
+        // scale, so unit length means nothing along it and its minimum
+        // has to be computed: on a stiff indefinite block the Rayleigh
+        // quotient curvature/-slope runs well above two, and a unit
+        // step then overshoots the minimum far enough to come out above
+        // where it started -- an ODA step that raises the very model it
+        // is minimising. Where the curvature is not positive the model
+        // falls monotonically and its least value over the polytope is
+        // on the boundary, so the step runs to the first constraint
+        // rather than stopping at a length that means nothing here;
+        // capping it at one reduces this search to steepest descent
+        // with an arbitrary scale, which crawls, costing hundreds of
+        // iterations on a concave model to cover what one boundary step
+        // covers.
+        Tbase alpha_1d = 1;
+        if(step_curvature <= Tbase(0)) alpha_1d = alpha_max;
+        else if(steepest_descent) alpha_1d = -step_slope / step_curvature;
+        Tbase alpha = std::min(alpha_max, alpha_1d);
         // A descent ray that no constraint stops would leave the
         // polytope. It cannot arise here -- every axis is bounded below
         // and every particle's sum above -- but an unbounded alpha must

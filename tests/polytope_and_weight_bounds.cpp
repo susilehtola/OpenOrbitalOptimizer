@@ -6,11 +6,12 @@
  file, You can obtain one at http://mozilla.org/MPL/2.0/.
 */
 
-// Covers four places where the solver's own search directions and
-// mixing weights can leave the region they are defined on, and one
-// where a scale comparison disables a method outright. Every case here
-// is a model small enough to reason about by hand, and each one is
-// chosen because it fails on exactly one of the fixes being guarded.
+// Covers five places where the solver's own search directions and
+// mixing weights can leave the region they are defined on or overshoot
+// the minimum they aim at, and one where a scale comparison disables a
+// method outright. Every case here is a model small enough to reason
+// about by hand, and each one is chosen because it fails on exactly
+// one of the fixes being guarded.
 //
 //  - The polytope QP takes a Newton step even where the model curves
 //    downward, which points out of the polytope and leaves the search
@@ -18,6 +19,16 @@
 //    candidate to try and gives up, discarding a Roothaan step it has
 //    already paid a Fock build for. A concave on-site term is what
 //    produces the negative curvature.
+//
+//  - The same QP falls back to steepest descent where the Newton step
+//    points uphill, but takes it at unit length. That length is the
+//    one-dimensional minimum of the Newton step and of nothing else,
+//    so on an indefinite block whose curvature along the fallback
+//    direction is still positive the step overshoots its own minimum
+//    and comes out above where it started. Positive same-spin
+//    repulsions under a stronger opposite-spin coupling make the
+//    Hessian indefinite while leaving both diagonal curvatures
+//    positive.
 //
 //  - The KKT occupation refinement reads the state it steps from once
 //    a sweep rather than once a particle, so with two particle types
@@ -95,6 +106,23 @@ size_t count_lines_containing(const std::vector<std::string> & log,
   size_t n = 0;
   for(const auto & line : log)
     if(line.find(needle) != std::string::npos) ++n;
+  return n;
+}
+
+/// Number of quadratic-model minima the polytope search reports above
+/// the energy it started from. Minimising a model cannot raise it, so
+/// any of these is a step that overshot.
+size_t count_uphill_model_steps(const std::vector<std::string> & log) {
+  const std::string needle = "model energy change";
+  size_t n = 0;
+  for(const auto & line : log) {
+    const size_t at = line.find(needle);
+    if(at == std::string::npos) continue;
+    const char * p = line.c_str() + at + needle.size();
+    char * end = nullptr;
+    const double change = std::strtod(p, &end);
+    if(end != p && change > 0.0) ++n;
+  }
   return n;
 }
 
@@ -421,11 +449,89 @@ void check_lciis(T convergence_threshold, const char * label,
   REQUIRE(s.converged());
 }
 
+// ---------------------------------------------------------------
+// Indefinite curvature in the optimal-damping polytope.
+// ---------------------------------------------------------------
+void check_indefinite_cauchy_step() {
+  IndexVector bpp(2); bpp << 1, 1;
+  Vector<double> maxocc(2); maxocc << 1.0, 1.0;
+  Vector<double> npart(2); npart << 1.0, 1.0;
+
+  Matrix<double> ha(2, 2), hb(2, 2);
+  ha << 0.0, -0.5,
+       -0.5,  0.2;
+  hb << 0.0, -0.4,
+       -0.4,  0.1;
+  // Same-spin repulsions with a stronger coupling between the two
+  // particle types: both diagonal curvatures of the model are
+  // positive, but the determinant is negative, so the polytope
+  // Hessian is indefinite. The Newton step then points uphill on part
+  // of the polytope and the search falls back to steepest descent,
+  // whose scale is set by the magnitude of these terms rather than by
+  // the model.
+  const double ua = 400.0, ub = 100.0, J = 250.0;
+
+  FockBuilder<double, double> fb =
+      [&ha, &hb, ua, ub, J](const DensityMatrix<double, double> & dm) {
+    Matrix<double> Da = Matrix<double>::Zero(2, 2);
+    Matrix<double> Db = Matrix<double>::Zero(2, 2);
+    for(int k = 0; k < 2; ++k) {
+      Da += dm.second[0](k) * dm.first[0].col(k) * dm.first[0].col(k).transpose();
+      Db += dm.second[1](k) * dm.first[1].col(k) * dm.first[1].col(k).transpose();
+    }
+    double E = (ha * Da).trace() + (hb * Db).trace();
+    Matrix<double> Fa = ha, Fb = hb;
+    for(int p = 0; p < 2; ++p) {
+      E += 0.5 * ua * Da(p, p) * Da(p, p) + 0.5 * ub * Db(p, p) * Db(p, p)
+         + J * Da(p, p) * Db(p, p);
+      Fa(p, p) += ua * Da(p, p) + J * Db(p, p);
+      Fb(p, p) += ub * Db(p, p) + J * Da(p, p);
+    }
+    return FockBuilderReturn<double, double>{E, {Fa, Fb}};
+  };
+
+  SCFSolver<double, double> s(bpp, maxocc, npart, fb, {"alpha", "beta"});
+
+  std::vector<std::string> log;
+  s.logger([&log](int, const std::string & msg) { log.push_back(msg); });
+
+  Orbitals<double> C0(2);
+  const double ang = 0.785;
+  C0[0] = Matrix<double>(2, 2);
+  C0[0] << std::cos(ang), -std::sin(ang),
+           std::sin(ang),  std::cos(ang);
+  C0[1] = C0[0];
+  OrbitalOccupations<double> occ0(2);
+  occ0[0] = Vector<double>(2); occ0[0] << 1.0, 0.0;
+  occ0[1] = Vector<double>(2); occ0[1] << 1.0, 0.0;
+
+  s.set(std::string("verbosity"), 5);
+  // DIIS-free, so the step under test is the one that runs.
+  s.set(std::string("methods"), std::string("ODA"));
+  s.set(std::string("maximum_iterations"), 15);
+  s.initialize_with_orbitals(C0, occ0);
+  s.run();
+
+  // The search minimises its model over the polytope, and lambda = 0
+  // is always in the polytope, so no step it reports can be above the
+  // energy the model starts from. One that is has overshot the
+  // minimum along its own direction.
+  const size_t uphill = count_uphill_model_steps(log);
+  if(uphill) std::printf("  %zu quadratic-model step(s) raise the model\n", uphill);
+  REQUIRE(uphill == 0);
+
+  // Descending every step gets this model well below where a step that
+  // overshoots twice leaves it.
+  REQUIRE(s.get_energy() < 235.70);
+}
+
 }  // namespace
 
 int main() {
   std::printf("Negative curvature in the damping polytope\n");
   check_concave_polytope();
+  std::printf("Indefinite curvature in the damping polytope\n");
+  check_indefinite_cauchy_step();
   std::printf("Two particle types in one refinement sweep\n");
   check_two_particle_refinement();
   std::printf("Curvature probe against a rotated basis\n");
