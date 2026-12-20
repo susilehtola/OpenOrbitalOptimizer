@@ -408,10 +408,17 @@ namespace OpenOrbitalOptimizer {
         settings_, "lciis_maximum_iterations",
         "max Newton iterations in the LCIIS quartic minimisation", 50};
 
-    /// Convergence threshold on the LCIIS Newton step norm.
+    /// Convergence threshold on the LCIIS Newton step norm. Floored at
+    /// the working precision: a fixed 1e-10 is below float epsilon, so
+    /// in that instantiation the Newton step norm can never reach it and
+    /// every LCIIS call spends its full iteration budget before giving
+    /// up. In double and quadruple precision the floor is far below
+    /// 1e-10 and the value is unchanged.
     Setting<Tbase> lciis_convergence_threshold_{
         settings_, "lciis_convergence_threshold",
-        "convergence threshold on the LCIIS Newton step norm", Tbase(1e-10)};
+        "convergence threshold on the LCIIS Newton step norm",
+        std::max(Tbase(1e-10),
+                 Tbase(100) * std::numeric_limits<Tbase>::epsilon())};
 
     /// Criterion for max error for which to use optimal damping
     Setting<Tbase> optimal_damping_threshold_{
@@ -1870,13 +1877,32 @@ namespace OpenOrbitalOptimizer {
           }
         const Vector<Tbase> g = (H * c) / Tbase(3);
 
-        // Bordered KKT system.
+        // Bordered KKT system, with the quartic block brought to the
+        // border's scale.
+        //
+        // H is quartic in the error matrices and the border rows are
+        // exactly one, so the two differ by whatever power of the DIIS
+        // error the iteration currently sits at. ColPivHouseholderQR
+        // measures its pivots against the largest of them: once
+        // ||H|| drops below the working epsilon the whole H block falls
+        // under a threshold set by the border, the rank test calls a
+        // perfectly good system singular, and LCIIS hands every call
+        // back to CDIIS from about ||r|| ~ eps^(1/4) down -- 1e-4 in
+        // double, 1e-2 in float, which is the entire range it exists to
+        // improve on.
+        //
+        // Dividing the first block row by that scale leaves the
+        // solution untouched and puts the pivots on one footing. The
+        // multiplier comes back in the same units, so it is scaled on
+        // the way out.
+        const Tbase Hscale = std::max(H.cwiseAbs().maxCoeff(),
+                                      std::numeric_limits<Tbase>::min());
         Matrix<Tbase> K = Matrix<Tbase>::Zero(M + 1, M + 1);
-        K.block(0, 0, M, M) = H;
+        K.block(0, 0, M, M) = H / Hscale;
         K.block(0, M, M, 1) = Vector<Tbase>::Ones(M);
         K.block(M, 0, 1, M) = Vector<Tbase>::Ones(M).transpose();
         Vector<Tbase> rhs(M + 1);
-        rhs.head(M) = -(g + lambda * Vector<Tbase>::Ones(M));
+        rhs.head(M) = -(g + lambda * Vector<Tbase>::Ones(M)) / Hscale;
         rhs(M) = -(c.sum() - Tbase(1));
 
         Eigen::ColPivHouseholderQR<Matrix<Tbase>> qr(K);
@@ -1887,7 +1913,7 @@ namespace OpenOrbitalOptimizer {
           break;
 
         c += step.head(M);
-        lambda += step(M);
+        lambda += Hscale * step(M);
 
         const Tbase f_new = quartic_value(c);
         const Tbase step_norm = step.head(M).norm();
@@ -2008,6 +2034,20 @@ namespace OpenOrbitalOptimizer {
 
         // Repeat line search along this direction
         Tbase step = optimal_step(dx, x);
+        // The direction is a difference of two points of the simplex,
+        // so it preserves their unit sum but not their signs: along it
+        // every coordinate whose component is negative falls, and once
+        // one has reached zero the next step carries it below. These
+        // weights multiply densities, and a negative one asks the
+        // extrapolation for a density no combination of the history can
+        // produce, so the step stops at the first coordinate to reach
+        // zero. ``optimal_step`` is the unconstrained minimiser of the
+        // quadratic along the direction and knows nothing of the
+        // bounds; the caller's own 0 < step <= 1 test bounds the
+        // length, not the feasibility.
+        for(Index i = 0; i < dx.size(); i++)
+          if(dx(i) < Tbase(0))
+            step = std::min(step, -x(i) / dx(i));
         if(std::isnormal(step) and step > Tbase(0) and step <= Tbase(1)) {
           auto new_point = fx(x+step*dx);
           if(new_point < current_point) {
@@ -2606,6 +2646,15 @@ namespace OpenOrbitalOptimizer {
         Vector<Tbase> p_step = Vector<Tbase>::Zero(npars);
         nu.setZero();
         bool solved = true;
+        // Slope and curvature of the model along the step that is about
+        // to be taken, and whether that step is steepest descent rather
+        // than the Newton step. Positive curvature means the model has a
+        // one-dimensional minimum along the step; non-positive means it
+        // falls all the way to the polytope boundary. Zero curvature
+        // here is the no-free-axis case, where no step is taken at all.
+        Tbase step_slope = 0;
+        Tbase step_curvature = 0;
+        bool steepest_descent = false;
 
         if(n_free > 0) {
           Matrix<Tbase> H_red(n_free, n_free);
@@ -2658,9 +2707,45 @@ namespace OpenOrbitalOptimizer {
                 nu(active_sum_p[c]) = sol(n_free + c);
             }
           }
-          if(solved)
+          // The Newton step descends only where the free block is
+          // positive definite. On negative or indefinite curvature it
+          // points uphill, and since every free axis was just dropped
+          // from its lower bound, lam is still zero along it: the
+          // feasibility walk below then reads alpha = -lam_i/p_i = 0,
+          // moves nowhere, and re-adds the axis it just dropped. The
+          // working set returns to what it was an iteration earlier, so
+          // the search two-cycles until max_iter and reports lam = 0 --
+          // no step at all on precisely the curvature where a step
+          // helps most.
+          //
+          // Steepest descent is always a descent direction, and on the
+          // active sum-caps it stays feasible once its component along
+          // each of them is removed.
+          steepest_descent = (solved && grad_free.dot(step_free) >= Tbase(0));
+          if(steepest_descent) {
+            step_free = -grad_free;
+            for(size_t c = 0; c < n_eq; c++) {
+              const size_t p = active_sum_p[c];
+              Tbase sum = 0;
+              size_t count = 0;
+              for(size_t k = 0; k < n_free; k++)
+                if(particle_of[free_axes[k]] == p) {
+                  sum += step_free(k);
+                  count++;
+                }
+              if(count > 0) {
+                const Tbase mean = sum / Tbase(count);
+                for(size_t k = 0; k < n_free; k++)
+                  if(particle_of[free_axes[k]] == p) step_free(k) -= mean;
+              }
+            }
+          }
+          if(solved) {
+            step_slope = grad_free.dot(step_free);
+            step_curvature = (step_free.transpose() * H_red * step_free).value();
             for(size_t k = 0; k < n_free; k++)
               p_step(free_axes[k]) = step_free(k);
+          }
         }
 
         if(!solved) break;  // singular KKT; keep best lam so far
@@ -2721,12 +2806,44 @@ namespace OpenOrbitalOptimizer {
           }
         }
 
-        Tbase alpha = std::min(alpha_max, Tbase(1));
+        // How far along the step the model stops falling. The Newton
+        // step carries its own scale: on the free block it solves
+        // H_red p = -grad_free while preserving every active sum-cap,
+        // so p'H_red p = -grad_free'p identically and the
+        // one-dimensional minimum -slope/curvature sits at unit length.
+        // Steepest descent is in gradient units and carries no such
+        // scale, so unit length means nothing along it and its minimum
+        // has to be computed: on a stiff indefinite block the Rayleigh
+        // quotient curvature/-slope runs well above two, and a unit
+        // step then overshoots the minimum far enough to come out above
+        // where it started -- an ODA step that raises the very model it
+        // is minimising. Where the curvature is not positive the model
+        // falls monotonically and its least value over the polytope is
+        // on the boundary, so the step runs to the first constraint
+        // rather than stopping at a length that means nothing here;
+        // capping it at one reduces this search to steepest descent
+        // with an arbitrary scale, which crawls, costing hundreds of
+        // iterations on a concave model to cover what one boundary step
+        // covers.
+        Tbase alpha_1d = 1;
+        if(step_curvature <= Tbase(0)) alpha_1d = alpha_max;
+        else if(steepest_descent) alpha_1d = -step_slope / step_curvature;
+        Tbase alpha = std::min(alpha_max, alpha_1d);
+        // A descent ray that no constraint stops would leave the
+        // polytope. It cannot arise here -- every axis is bounded below
+        // and every particle's sum above -- but an unbounded alpha must
+        // never reach lam.
+        if(alpha >= std::numeric_limits<Tbase>::infinity()) alpha = 0;
         if(alpha < 0) alpha = 0;
         lam += alpha * p_step;
         for(size_t i = 0; i < npars; i++)
           if(lam(i) < 0 && lam(i) > -tol) lam(i) = 0;
-        if(alpha < Tbase(1) - tol && block_kind != 0) {
+        // Whatever stopped the step joins the working set. The test is
+        // on the step having been cut short by a constraint rather than
+        // on its length: a boundary step is exactly alpha_max and can
+        // exceed one, and leaving its blocking constraint inactive would
+        // let the next iteration propose the same direction again.
+        if(block_kind != 0 && alpha_max <= alpha + tol) {
           if(block_kind == 1) at_zero[block_axis] = true;
           else                sum_active[block_p] = true;
         }
@@ -8016,17 +8133,10 @@ namespace OpenOrbitalOptimizer {
       FockBuilderReturn<Torb, Tbase> accepted_fock;
       Tbase trust = kkt_occupation_trust_radius_;
       for(int sweep = 0; sweep < kkt_occupation_refinement_steps_; sweep++) {
-        const Tbase residual_before = fermi_level_error();
+        const Tbase sweep_residual = fermi_level_error();
         log_(5, "KKT refinement: sweep %i, residual %e.\n", sweep,
-             (double) residual_before);
-        if(residual_before <= kkt_occupation_threshold_) break;
-
-        Orbitals<Torb> C_pseudo;
-        OrbitalEnergies<Tbase> eps;
-        auto occupations = get_orbital_occupations();
-        pseudo_canonicalise_current_(C_pseudo, eps);
-        const Tbase E_before = get_energy();
-        const auto state_before = get_solution();
+             (double) sweep_residual);
+        if(sweep_residual <= kkt_occupation_threshold_) break;
 
         // Active set: the fractional orbitals, plus any pinned orbital
         // whose energy puts it on the wrong side of the chemical
@@ -8035,6 +8145,24 @@ namespace OpenOrbitalOptimizer {
         for(Index iparticle = 0;
             iparticle < number_of_blocks_per_particle_type_.size();
             iparticle++) {
+          // The state this particle's step starts from, read once per
+          // particle. Reading it once per sweep instead pairs every
+          // particle after the first with the state as it stood before
+          // the sweep began: its trial occupations are built from
+          // occupations an earlier particle has already moved, so
+          // accepting it discards that particle's step, and rejecting
+          // it restores a state from before that step as well. Either
+          // way the sweep keeps only its last particle's work, and a
+          // rejection can throw away the best iterate the refinement
+          // has reached.
+          const Tbase residual_before = fermi_level_error();
+          Orbitals<Torb> C_pseudo;
+          OrbitalEnergies<Tbase> eps;
+          auto occupations = get_orbital_occupations();
+          pseudo_canonicalise_current_(C_pseudo, eps);
+          const Tbase E_before = get_energy();
+          const auto state_before = get_solution();
+
           std::vector<std::pair<size_t, size_t>> active;
           std::vector<Tbase> active_eps;
           std::vector<Tbase> fractional_eps;
@@ -8121,7 +8249,19 @@ namespace OpenOrbitalOptimizer {
           const Tbase h = kkt_occupation_probe_;
           auto epsilon_at = [&](const OrbitalOccupations<Tbase> & occ,
                                 Vector<Tbase> & out) {
-            initialize_with_orbitals(get_orbitals(), occ);
+            // The occupations are indexed in the pseudo-canonical basis,
+            // which is also the basis the energies are read back in just
+            // below, so that is the basis the displaced occupation has
+            // to be applied in. Displacing column i of the stored
+            // orbitals instead moves a different orbital whenever the
+            // two bases are relatively rotated, and the curvature then
+            // comes back rank deficient -- every probe returning one
+            // energy, a singular Hessian, and a step that drives the
+            // residual up rather than down. The two agree at the
+            // unperturbed occupations, because this basis only mixes
+            // orbitals that share an occupation and the density is
+            // invariant under that mixing.
+            initialize_with_orbitals(C_pseudo, occ);
             const auto & F = get_fock_matrix();
             out.resize(m_active);
             for(Index k = 0; k < m_active; k++) {
@@ -8291,7 +8431,10 @@ namespace OpenOrbitalOptimizer {
           // and a couple are rejected on the residual, which an energy
           // screen cannot see. The cost lives in the sweeps that are
           // accepted and grinding, not the ones turned away.
-          initialize_with_orbitals(get_orbitals(), trial);
+          // Same basis as the probes that produced this step: the
+          // entries of dn are displacements of pseudo-canonical
+          // occupations, so they belong on pseudo-canonical orbitals.
+          initialize_with_orbitals(C_pseudo, trial);
           relax_orbitals_at_fixed_occupations_(allowed);
           const Tbase E_after = get_energy();
           const Tbase residual_after = fermi_level_error();
@@ -8379,8 +8522,18 @@ namespace OpenOrbitalOptimizer {
             // 2e-5, some seventy-five Fock builds spent re-deriving a
             // verdict already in hand. Anchoring on the step length
             // guarantees the next proposal differs.
-            trust = std::min(trust, step_length) / Tbase(4);
-            any_step = true;   // a shrunk radius is worth another sweep
+            // A degenerate proposal has no length to anchor on, and
+            // dividing it would leave the radius at zero -- after which
+            // every later proposal is scaled to zero too, every sweep
+            // rebuilds the same empty step, rejects it, and reports
+            // progress, and the loop runs to its sweep cap having moved
+            // nothing. Keeping the radius where it is and not calling
+            // this progress lets the sweep end instead.
+            const Tbase shrunk = std::min(trust, step_length) / Tbase(4);
+            if(shrunk > 0) {
+              trust = shrunk;
+              any_step = true;   // a shrunk radius is worth another sweep
+            }
           }
         }
         if(!any_step) break;
