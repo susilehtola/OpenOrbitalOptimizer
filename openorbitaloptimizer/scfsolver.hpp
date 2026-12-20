@@ -8076,17 +8076,10 @@ namespace OpenOrbitalOptimizer {
       FockBuilderReturn<Torb, Tbase> accepted_fock;
       Tbase trust = kkt_occupation_trust_radius_;
       for(int sweep = 0; sweep < kkt_occupation_refinement_steps_; sweep++) {
-        const Tbase residual_before = fermi_level_error();
+        const Tbase sweep_residual = fermi_level_error();
         log_(5, "KKT refinement: sweep %i, residual %e.\n", sweep,
-             (double) residual_before);
-        if(residual_before <= kkt_occupation_threshold_) break;
-
-        Orbitals<Torb> C_pseudo;
-        OrbitalEnergies<Tbase> eps;
-        auto occupations = get_orbital_occupations();
-        pseudo_canonicalise_current_(C_pseudo, eps);
-        const Tbase E_before = get_energy();
-        const auto state_before = get_solution();
+             (double) sweep_residual);
+        if(sweep_residual <= kkt_occupation_threshold_) break;
 
         // Active set: the fractional orbitals, plus any pinned orbital
         // whose energy puts it on the wrong side of the chemical
@@ -8095,6 +8088,24 @@ namespace OpenOrbitalOptimizer {
         for(Index iparticle = 0;
             iparticle < number_of_blocks_per_particle_type_.size();
             iparticle++) {
+          // The state this particle's step starts from, read once per
+          // particle. Reading it once per sweep instead pairs every
+          // particle after the first with the state as it stood before
+          // the sweep began: its trial occupations are built from
+          // occupations an earlier particle has already moved, so
+          // accepting it discards that particle's step, and rejecting
+          // it restores a state from before that step as well. Either
+          // way the sweep keeps only its last particle's work, and a
+          // rejection can throw away the best iterate the refinement
+          // has reached.
+          const Tbase residual_before = fermi_level_error();
+          Orbitals<Torb> C_pseudo;
+          OrbitalEnergies<Tbase> eps;
+          auto occupations = get_orbital_occupations();
+          pseudo_canonicalise_current_(C_pseudo, eps);
+          const Tbase E_before = get_energy();
+          const auto state_before = get_solution();
+
           std::vector<std::pair<size_t, size_t>> active;
           std::vector<Tbase> active_eps;
           std::vector<Tbase> fractional_eps;
@@ -8454,8 +8465,18 @@ namespace OpenOrbitalOptimizer {
             // 2e-5, some seventy-five Fock builds spent re-deriving a
             // verdict already in hand. Anchoring on the step length
             // guarantees the next proposal differs.
-            trust = std::min(trust, step_length) / Tbase(4);
-            any_step = true;   // a shrunk radius is worth another sweep
+            // A degenerate proposal has no length to anchor on, and
+            // dividing it would leave the radius at zero -- after which
+            // every later proposal is scaled to zero too, every sweep
+            // rebuilds the same empty step, rejects it, and reports
+            // progress, and the loop runs to its sweep cap having moved
+            // nothing. Keeping the radius where it is and not calling
+            // this progress lets the sweep end instead.
+            const Tbase shrunk = std::min(trust, step_length) / Tbase(4);
+            if(shrunk > 0) {
+              trust = shrunk;
+              any_step = true;   // a shrunk radius is worth another sweep
+            }
           }
         }
         if(!any_step) break;
