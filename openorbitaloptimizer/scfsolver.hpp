@@ -6745,6 +6745,54 @@ namespace OpenOrbitalOptimizer {
       return out;
     }
 
+    /// Throw unless every occupation is a physical particle count, i.e.
+    /// within round-off of [0, maximum_occupation_(iblock)].
+    ///
+    /// An occupation counts particles, so a negative one is not a state
+    /// the solver may consider and reject but a defect in whatever
+    /// produced it. Left unchecked it reaches the Fock builder, which is
+    /// a caller's code: a density built from it carries a negative
+    /// electron density into a DFT functional, which returns NaN, which
+    /// arrives back here as a NaN energy and is reported against the
+    /// builder -- naming the one participant that did nothing wrong, and
+    /// in a build without a functional naming nothing at all, since a
+    /// bare Coulomb energy stays finite and the occupation passes
+    /// through into the history. Check the counts themselves so the
+    /// report names what is actually wrong, before the builder is handed
+    /// anything.
+    ///
+    /// The tolerance is wide because it is not measuring anything. An
+    /// occupation is built by summing convex combinations over the
+    /// history, whose weights need not sum to exactly one in floating
+    /// point, so an exactly full orbital arrives a few ulps over its
+    /// capacity -- twelve of them, in the degenerate-frontier ODA of the
+    /// unit tests. What this catches is a defect, and a defect puts a
+    /// whole particle or an appreciable fraction of one where it cannot
+    /// go; nothing is gained by drawing the line close enough to
+    /// round-off to argue with it.
+    void validate_occupations_(const OrbitalOccupations<Tbase> & occupations) const {
+      for(size_t iblock = 0; iblock < occupations.size(); iblock++) {
+        const Tbase max_occ = maximum_occupation_((Index) iblock);
+        const Tbase tol = Tbase(1000) * max_occ * std::numeric_limits<Tbase>::epsilon();
+        for(Index i = 0; i < occupations[iblock].size(); i++) {
+          const Tbase n = occupations[iblock](i);
+          if(n < -tol || n > max_occ + tol) {
+            // Printed in exponential form: the values that get here are
+            // often a round-off excess over a bound, and a fixed-point
+            // format shows those as the bound itself.
+            char message[256];
+            std::snprintf(message, sizeof(message),
+                          "Unphysical occupation number %.17g in block %llu, "
+                          "orbital %lld: outside [0, %.17g] by %.3e\n",
+                          (double) n, (unsigned long long) iblock,
+                          (long long) i, (double) max_occ,
+                          (double) (n < Tbase(0) ? -n : n - max_occ));
+            throw std::logic_error(message);
+          }
+        }
+      }
+    }
+
   public:
 
     /// Set an option, dispatching on the argument type: integral
@@ -6963,6 +7011,10 @@ namespace OpenOrbitalOptimizer {
 
     /// Add entry to history, return value is True if energy was lowered
     bool add_entry(const DensityMatrix<Torb, Tbase> & density) {
+      // Check before the builder runs, so a bad occupation is reported
+      // as itself rather than as whatever the builder makes of it.
+      validate_occupations_(density.second);
+
       // Compute the Fock matrix
       auto fock = fock_builder_(density);
       number_of_fock_evaluations_++;
@@ -6976,6 +7028,11 @@ namespace OpenOrbitalOptimizer {
 
     /// Add entry to history, return value is True if energy was lowered
     bool add_entry(const DensityMatrix<Torb, Tbase> & density, const FockBuilderReturn<Torb, Tbase> & fock) {
+      // Every entry reaches the history through here, including those
+      // whose Fock matrix was built elsewhere, so this is the one place
+      // that sees all of them.
+      validate_occupations_(density.second);
+
       // Make a pair
       orbital_history_.push_back(make_history_entry(density, fock));
 

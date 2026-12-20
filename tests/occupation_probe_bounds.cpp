@@ -27,6 +27,8 @@
 
 #include <cmath>
 #include <cstdio>
+#include <limits>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -189,8 +191,90 @@ void check_run(int n_orbital, const std::string & methods, int refinements) {
 
 }  // namespace
 
+// The same contract from the other side: the solver refuses an
+// occupation that is not a particle count, rather than passing it on.
+//
+// The check above watches what the solver hands a builder during its own
+// searches. This one hands the solver a bad occupation directly, which
+// is what a defect anywhere upstream of add_entry amounts to. Reporting
+// it here names the occupation; letting it through names whatever the
+// builder makes of it instead -- a DFT functional handed a negative
+// density returns NaN, which arrives back as a NaN energy blamed on the
+// builder, and a model without a functional stays finite and admits the
+// occupation into the history unremarked.
+void check_add_entry_rejects_unphysical_occupations() {
+  IndexVector blocks_per_particle_type(1);
+  blocks_per_particle_type << 1;
+  Vector<double> maximum_occupation(1);
+  maximum_occupation << 2.0;
+  Vector<double> number_of_particles(1);
+  number_of_particles << 2.0;
+
+  int builds = 0;
+  Matrix<double> h(2, 2);
+  h << -1.0, 0.0, 0.0, 1.0;
+  FockBuilder<double, double> fock_builder =
+      [&](const DensityMatrix<double, double> & dm) {
+        ++builds;
+        Matrix<double> D = Matrix<double>::Zero(2, 2);
+        for (int k = 0; k < 2; ++k)
+          D += dm.second[0](k) * dm.first[0].col(k) * dm.first[0].col(k).transpose();
+        return FockBuilderReturn<double, double>{(h * D).trace(), {h}};
+      };
+
+  SCFSolver<double, double> solver(blocks_per_particle_type, maximum_occupation,
+                                   number_of_particles, fock_builder, {"s"});
+  solver.set(std::string("verbosity"), 0);
+
+  OpenOrbitalOptimizer::Orbitals<double> C(1);
+  C[0] = Matrix<double>::Identity(2, 2);
+  OpenOrbitalOptimizer::OrbitalOccupations<double> occ(1);
+  occ[0] = Vector<double>(2);
+
+  // A physical filling goes through, and does reach the builder.
+  occ[0] << 2.0, 0.0;
+  const int builds_before = builds;
+  solver.add_entry(std::make_pair(C, occ));
+  REQUIRE(builds == builds_before + 1);
+
+  // Below zero and above capacity are both refused, and refused before
+  // the builder is invoked -- the point of checking is to report the
+  // occupation rather than its consequences.
+  for (double bad : {-0.25, 2.5}) {
+    occ[0] << bad, 0.0;
+    const int builds_at_entry = builds;
+    bool threw = false;
+    try {
+      solver.add_entry(std::make_pair(C, occ));
+    } catch (const std::logic_error &) {
+      threw = true;
+    }
+    std::printf("  add_entry(occupation = %+.2f of max 2.00): threw = %d, "
+                "builder called = %d\n",
+                bad, (int) threw, (int) (builds != builds_at_entry));
+    REQUIRE(threw);
+    REQUIRE(builds == builds_at_entry);
+  }
+
+  // Round-off at the bounds is not a defect: occupations are summed over
+  // convex combinations whose weights need not total exactly one, so an
+  // exactly full orbital can arrive a few ulps over capacity.
+  const double ulp = std::numeric_limits<double>::epsilon();
+  for (double edge : {-20.0 * ulp, 2.0 + 40.0 * ulp}) {
+    occ[0] << edge, (edge < 1.0 ? 2.0 : 0.0);
+    bool threw = false;
+    try {
+      solver.add_entry(std::make_pair(C, occ));
+    } catch (const std::logic_error &) {
+      threw = true;
+    }
+    REQUIRE(!threw);
+  }
+}
+
 int main() {
   std::printf("Running occupation probe bound checks\n");
+  check_add_entry_rejects_unphysical_occupations();
   // Two and three polytope parameters, across the rotation steps. The
   // joint ARH occupation step moves occupations itself, so it is worth
   // seeing alongside the ones that leave them to the cleanup.
