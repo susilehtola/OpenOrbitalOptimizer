@@ -109,6 +109,10 @@ size_t count_lines_containing(const std::vector<std::string> & log,
   return n;
 }
 
+/// Passed as ``allowed_fallbacks`` where the fallback count is not
+/// reproducible across platforms and only the structural checks apply.
+constexpr size_t no_fallback_bound = static_cast<size_t>(-1);
+
 /// Number of quadratic-model minima the polytope search reports above
 /// the energy it started from. Minimising a model cannot raise it, so
 /// any of these is a step that overshot.
@@ -437,16 +441,35 @@ void check_lciis(T convergence_threshold, const char * label,
   s.run();
 
   const size_t fallbacks = count_lines_containing(log, "falling back to CDIIS");
-  std::printf("  LCIIS<%s>: %zu CDIIS fallbacks, converged = %d\n",
-              label, fallbacks, (int) s.converged());
+  const size_t calls = count_lines_containing(log, "LCIIS step");
+  std::printf("  LCIIS<%s>: %zu CDIIS fallbacks out of %zu LCIIS steps, "
+              "converged = %d\n", label, fallbacks, calls, (int) s.converged());
 
   // Falling back is not wrong in itself; falling back on essentially
   // every call is, because then the method is doing nothing but
-  // spending its iteration budget first. The step-norm threshold also
-  // has to be reachable in the working precision, which a fixed 1e-10
-  // is not in float.
-  REQUIRE(fallbacks <= allowed_fallbacks);
+  // spending its iteration budget first.
+  REQUIRE(calls > 0);
   REQUIRE(s.converged());
+
+  // Anything finer than that is only worth asserting where the number
+  // is a property of the method rather than of the machine. The rank
+  // test crosses over at a residual of about eps^(1/4): around 1e-4 in
+  // double, which the run passes once and late, so the count either
+  // side of it is reproducible. In float the crossover is around 2e-2,
+  // in the middle of the descent, so the count follows whatever the
+  // platform's arithmetic does with the iterations either side and runs
+  // an order of magnitude higher on Apple silicon than on x86 while the
+  // method goes on working. What separates a working LCIIS from one
+  // that has turned itself off differs with the precision too: in
+  // double an unscaled rank test still converges and is caught only by
+  // the count, while in float the step-norm threshold is below
+  // epsilon, every call exhausts its iteration budget, and the run
+  // reaches its cap without converging at all -- which the check above
+  // catches on any platform.
+  if(allowed_fallbacks != no_fallback_bound) {
+    REQUIRE(fallbacks < calls);
+    REQUIRE(fallbacks <= allowed_fallbacks);
+  }
 }
 
 // ---------------------------------------------------------------
@@ -540,7 +563,7 @@ int main() {
   check_aediis_simplex();
   std::printf("LCIIS scale and precision\n");
   check_lciis<double>(1e-11, "double", 2);
-  check_lciis<float>(1e-5f, "float", 2);
+  check_lciis<float>(1e-5f, "float", no_fallback_bound);
 
   if(failures) {
     std::printf("%d check(s) failed\n", failures);
