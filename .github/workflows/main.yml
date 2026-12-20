@@ -8,6 +8,7 @@ on:
       - master
   schedule:
     - cron: "9 16 * * 1"
+  workflow_dispatch:
 
 jobs:
   build-test-repo:
