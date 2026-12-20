@@ -1,0 +1,203 @@
+/*
+ Copyright (C) 2023- Susi Lehtola
+
+ This Source Code Form is subject to the terms of the Mozilla Public
+ License, v. 2.0. If a copy of the MPL was not distributed with this
+ file, You can obtain one at http://mozilla.org/MPL/2.0/.
+*/
+
+// Holds the solver to two contracts it can only break through the
+// caller: that every occupation vector it hands the Fock builder is a
+// physical one, and that the Fock-evaluation count it reports is not
+// larger than the number of builds it actually asked for.
+//
+// Both are checked from inside the Fock builder, because that is the
+// only place they are observable. The occupations the solver *reports*
+// are already covered by degenerate_occupations.cpp; what the solver
+// passes a builder mid-search is not the same thing, and a search that
+// steps outside the simplex on the way to a converged answer still
+// hands a density functional a negative density and gets a NaN back.
+//
+// The model is the triangle polytope of degenerate_occupations.cpp --
+// three near-degenerate orbitals sharing two particles -- because the
+// occupation Hessian is probed pairwise, so the off-diagonal probes
+// only exist once the polytope has at least two parameters.
+
+#include <openorbitaloptimizer/scfsolver.hpp>
+
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+using OpenOrbitalOptimizer::SCFSolver;
+using OpenOrbitalOptimizer::Matrix;
+using OpenOrbitalOptimizer::Vector;
+using OpenOrbitalOptimizer::IndexVector;
+using OpenOrbitalOptimizer::FockBuilder;
+using OpenOrbitalOptimizer::FockBuilderReturn;
+using OpenOrbitalOptimizer::DensityMatrix;
+using OpenOrbitalOptimizer::FockMatrix;
+
+namespace {
+
+int failures = 0;
+
+#define REQUIRE(cond)                                                   \
+  do {                                                                  \
+    if (!(cond)) {                                                      \
+      std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond);       \
+      ++failures;                                                       \
+    }                                                                   \
+  } while (0)
+
+/// What the Fock builder saw, accumulated across a whole run.
+struct BuilderWitness {
+  int calls = 0;
+  int out_of_range = 0;      // an occupation outside [0, max_occ]
+  int particle_mismatch = 0; // deviation beyond the probe displacement
+  double worst_low = 0.0;    // most negative occupation seen
+  double worst_high = 0.0;   // largest excess over max_occ seen
+  double worst_particle = 0.0; // largest |sum n - n_particles| seen
+  // Largest particle-number deviation the solver is allowed to hand
+  // over, filled in from the solver's own catalog once it exists.
+  double probe_bound = 0.0;
+};
+
+// Three near-degenerate orbitals above one bound level, sharing
+// n_particles, with an on-site repulsion that couples the occupations
+// to the orbitals. Lifted from degenerate_occupations.cpp so the two
+// tests exercise the same polytope.
+SCFSolver<double, double> make_solver(int n_orbital, double n_particles,
+                                      double u, double max_occ,
+                                      BuilderWitness & witness) {
+  IndexVector blocks_per_particle(1);
+  blocks_per_particle(0) = 1;
+  Vector<double> maxocc(1);
+  maxocc(0) = max_occ;
+  Vector<double> nparticles(1);
+  nparticles(0) = n_particles;
+
+  Matrix<double> h = Matrix<double>::Zero(n_orbital, n_orbital);
+  for (int p = 0; p < n_orbital; ++p)
+    for (int q = 0; q < n_orbital; ++q)
+      if (p != q) h(p, q) = -1.0;
+  for (int p = 1; p < n_orbital; ++p)
+    h(p, p) = 1e-3 * p;
+
+  FockBuilder<double, double> fb =
+    [n_orbital, h, u, max_occ, n_particles, &witness]
+    (const DensityMatrix<double, double> & dm) {
+      const auto & C = dm.first[0];
+      const auto & n = dm.second[0];
+
+      // The contract check. A tolerance of 1e-10 is far below any
+      // occupation the search legitimately produces and far above
+      // roundoff on a sum of a handful of terms.
+      const double tol = 1e-10;
+      ++witness.calls;
+      double total = 0.0;
+      for (int k = 0; k < n.size(); ++k) {
+        total += n(k);
+        if (n(k) < -tol || n(k) > max_occ + tol) {
+          ++witness.out_of_range;
+          witness.worst_low = std::min(witness.worst_low, n(k));
+          witness.worst_high =
+            std::max(witness.worst_high, n(k) - max_occ);
+        }
+      }
+      // Particle number is bounded rather than fixed. The KKT
+      // refinement probes d(epsilon)/dn by displacing one occupation by
+      // kkt_occupation_probe and reading the orbital energy back, and
+      // that displacement is deliberately uncompensated -- a
+      // compensating move on another orbital would put that orbital's
+      // own response into the derivative being measured. So a vector
+      // off by up to the probe is intended; anything larger is a step
+      // that lost particles rather than a derivative being taken.
+      witness.worst_particle =
+        std::max(witness.worst_particle, std::abs(total - n_particles));
+      if (std::abs(total - n_particles) > witness.probe_bound)
+        ++witness.particle_mismatch;
+
+      Matrix<double> D = Matrix<double>::Zero(n_orbital, n_orbital);
+      for (int k = 0; k < n_orbital; ++k)
+        D += n(k) * C.col(k) * C.col(k).transpose();
+
+      double energy = (h * D).trace();
+      Matrix<double> F = h;
+      for (int p = 0; p < n_orbital; ++p) {
+        energy += 0.5 * u * D(p, p) * D(p, p);
+        F(p, p) += u * D(p, p);
+      }
+      return FockBuilderReturn<double, double>{energy, {F}};
+    };
+
+  return SCFSolver<double, double>(blocks_per_particle, maxocc, nparticles,
+                                   fb, {"level"});
+}
+
+void check_run(int n_orbital, const std::string & methods) {
+  BuilderWitness witness;
+  auto s = make_solver(n_orbital, /*n_particles=*/2.0, /*u=*/0.3,
+                       /*max_occ=*/1.0, witness);
+  // Read the permitted displacement off the solver rather than
+  // hard-coding it, so retuning the setting cannot silently loosen or
+  // break this check. The margin covers roundoff on the sum.
+  witness.probe_bound = s.get_real("kkt_occupation_probe") + 1e-10;
+  FockMatrix<double> guess(1);
+  guess[0] = Matrix<double>::Zero(n_orbital, n_orbital);
+  for (int p = 0; p < n_orbital; ++p)
+    for (int q = 0; q < n_orbital; ++q)
+      if (p != q) guess[0](p, q) = -1.0;
+  s.initialize_with_fock(guess);
+  s.set(std::string("verbosity"), 0);
+  s.set(std::string("methods"), methods);
+  s.set(std::string("maximum_iterations"), 200);
+  s.run();
+
+  REQUIRE(s.converged());
+  REQUIRE(s.particle_number_error() <= 1e-10);
+
+  // Every occupation vector the builder was handed has to have been a
+  // physical one. The pairwise Hessian probe used to evaluate two unit
+  // vertices at once, which spends a weight of two on one particle
+  // type's axes and enters the remaining skeleton with 1 - 2 = -1.
+  REQUIRE(witness.out_of_range == 0);
+  REQUIRE(witness.particle_mismatch == 0);
+
+  // The reported Fock count cannot exceed the builds actually made.
+  // Only resets can move it down, and each build moves it up by one,
+  // so exceeding the builder's own tally means something added a count
+  // nobody paid for.
+  const int reported = s.get_int("number_of_fock_evaluations");
+  REQUIRE(reported <= witness.calls);
+
+  std::printf("  %-14s n_orbital=%d: %d builds, reported %d, "
+              "out of range %d (low %.3e, high %.3e), "
+              "worst particle dev %.3e\n",
+              methods.c_str(), n_orbital, witness.calls, reported,
+              witness.out_of_range, witness.worst_low, witness.worst_high,
+              witness.worst_particle);
+}
+
+}  // namespace
+
+int main() {
+  std::printf("Running occupation probe bound checks\n");
+  // Two and three polytope parameters, across the rotation steps. The
+  // joint ARH occupation step moves occupations itself, so it is worth
+  // seeing alongside the ones that leave them to the cleanup.
+  for (const std::string & methods :
+       {std::string("ODA + LBFGS"), std::string("ODA + CG"),
+        std::string("ODA + ARH")}) {
+    check_run(/*n_orbital=*/4, methods);
+    check_run(/*n_orbital=*/5, methods);
+  }
+
+  if (failures) {
+    std::printf("%i checks failed\n", failures);
+    return 1;
+  }
+  std::printf("All occupation probe bound checks passed\n");
+  return 0;
+}
