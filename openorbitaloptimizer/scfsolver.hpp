@@ -2008,6 +2008,20 @@ namespace OpenOrbitalOptimizer {
 
         // Repeat line search along this direction
         Tbase step = optimal_step(dx, x);
+        // The direction is a difference of two points of the simplex,
+        // so it preserves their unit sum but not their signs: along it
+        // every coordinate whose component is negative falls, and once
+        // one has reached zero the next step carries it below. These
+        // weights multiply densities, and a negative one asks the
+        // extrapolation for a density no combination of the history can
+        // produce, so the step stops at the first coordinate to reach
+        // zero. ``optimal_step`` is the unconstrained minimiser of the
+        // quadratic along the direction and knows nothing of the
+        // bounds; the caller's own 0 < step <= 1 test bounds the
+        // length, not the feasibility.
+        for(Index i = 0; i < dx.size(); i++)
+          if(dx(i) < Tbase(0))
+            step = std::min(step, -x(i) / dx(i));
         if(std::isnormal(step) and step > Tbase(0) and step <= Tbase(1)) {
           auto new_point = fx(x+step*dx);
           if(new_point < current_point) {
