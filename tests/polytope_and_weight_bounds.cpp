@@ -1,0 +1,445 @@
+/*
+ Copyright (C) 2023- Susi Lehtola
+
+ This Source Code Form is subject to the terms of the Mozilla Public
+ License, v. 2.0. If a copy of the MPL was not distributed with this
+ file, You can obtain one at http://mozilla.org/MPL/2.0/.
+*/
+
+// Covers four places where the solver's own search directions and
+// mixing weights can leave the region they are defined on, and one
+// where a scale comparison disables a method outright. Every case here
+// is a model small enough to reason about by hand, and each one is
+// chosen because it fails on exactly one of the fixes being guarded.
+//
+//  - The polytope QP takes a Newton step even where the model curves
+//    downward, which points out of the polytope and leaves the search
+//    cycling between two working sets at lambda = 0. ODA then has no
+//    candidate to try and gives up, discarding a Roothaan step it has
+//    already paid a Fock build for. A concave on-site term is what
+//    produces the negative curvature.
+//
+//  - The KKT occupation refinement reads the state it steps from once
+//    a sweep rather than once a particle, so with two particle types
+//    the second one builds its trial from occupations the first has
+//    already moved. A rejection then restores the state from before
+//    the first particle's accepted step as well, which can throw away
+//    the best iterate the refinement has reached.
+//
+//  - The same refinement probes the curvature by displacing stored
+//    orbitals while reading the response in the pseudo-canonical
+//    basis. Where the two are relatively rotated the probes all return
+//    one energy and the curvature comes back singular.
+//
+//  - The A/EDIIS weight optimiser line-searches along a difference of
+//    two simplex points, which preserves the unit sum but not the
+//    signs, so weights leave the simplex and the extrapolation is
+//    handed a density no combination of the history can produce.
+//
+//  - LCIIS compares a quartic Hessian against a border of ones, so the
+//    rank test calls the system singular as soon as the error is small
+//    and the method turns itself off over the whole range it exists to
+//    improve on.
+
+#include <openorbitaloptimizer/scfsolver.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+using OpenOrbitalOptimizer::SCFSolver;
+using OpenOrbitalOptimizer::Matrix;
+using OpenOrbitalOptimizer::Vector;
+using OpenOrbitalOptimizer::IndexVector;
+using OpenOrbitalOptimizer::Orbitals;
+using OpenOrbitalOptimizer::OrbitalOccupations;
+using OpenOrbitalOptimizer::FockBuilder;
+using OpenOrbitalOptimizer::FockBuilderReturn;
+using OpenOrbitalOptimizer::DensityMatrix;
+using OpenOrbitalOptimizer::FockMatrix;
+
+namespace {
+
+int failures = 0;
+
+#define REQUIRE(cond)                                                   \
+  do {                                                                  \
+    if(!(cond)) {                                                       \
+      std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);       \
+      ++failures;                                                       \
+    }                                                                   \
+  } while(0)
+
+/// Every number on a log line of the form "<tag>: a b c".
+std::vector<double> numbers_after_colon(const std::string & line) {
+  std::vector<double> out;
+  const size_t colon = line.find(':');
+  if(colon == std::string::npos) return out;
+  const char * p = line.c_str() + colon + 1;
+  char * end = nullptr;
+  while(*p) {
+    const double v = std::strtod(p, &end);
+    if(end == p) { ++p; continue; }
+    out.push_back(v);
+    p = end;
+  }
+  return out;
+}
+
+/// Counts occurrences of a substring across captured log lines.
+size_t count_lines_containing(const std::vector<std::string> & log,
+                              const std::string & needle) {
+  size_t n = 0;
+  for(const auto & line : log)
+    if(line.find(needle) != std::string::npos) ++n;
+  return n;
+}
+
+// ---------------------------------------------------------------
+// Negative curvature in the optimal-damping polytope.
+// ---------------------------------------------------------------
+void check_concave_polytope() {
+  IndexVector bpp(2); bpp << 1, 1;
+  Vector<double> maxocc(2); maxocc << 1.0, 1.0;
+  Vector<double> npart(2); npart << 1.0, 1.0;
+
+  Matrix<double> h(2, 2);
+  h << 0.0, -0.3,
+      -0.3,  0.1;
+  // A concave on-site term. The model the polytope search minimises is
+  // then concave along both rays, which is what makes its Newton step
+  // point the wrong way.
+  const double u = 1.0;
+
+  FockBuilder<double, double> fb =
+      [&h, u](const DensityMatrix<double, double> & dm) {
+    Matrix<double> Da = Matrix<double>::Zero(2, 2);
+    Matrix<double> Db = Matrix<double>::Zero(2, 2);
+    for(int k = 0; k < 2; ++k) {
+      Da += dm.second[0](k) * dm.first[0].col(k) * dm.first[0].col(k).transpose();
+      Db += dm.second[1](k) * dm.first[1].col(k) * dm.first[1].col(k).transpose();
+    }
+    double E = (h * Da).trace() + (h * Db).trace();
+    Matrix<double> Fa = h, Fb = h;
+    for(int p = 0; p < 2; ++p) {
+      E -= 0.5 * u * (Da(p, p) * Da(p, p) + Db(p, p) * Db(p, p));
+      Fa(p, p) -= u * Da(p, p);
+      Fb(p, p) -= u * Db(p, p);
+    }
+    return FockBuilderReturn<double, double>{E, {Fa, Fb}};
+  };
+
+  SCFSolver<double, double> s(bpp, maxocc, npart, fb, {"alpha", "beta"});
+
+  std::vector<std::string> log;
+  s.logger([&log](int, const std::string & msg) { log.push_back(msg); });
+
+  Orbitals<double> C0(2);
+  const double ang = 0.6;
+  C0[0] = Matrix<double>(2, 2);
+  C0[0] << std::cos(ang), -std::sin(ang),
+           std::sin(ang),  std::cos(ang);
+  C0[1] = C0[0];
+  OrbitalOccupations<double> occ0(2);
+  occ0[0] = Vector<double>(2); occ0[0] << 1.0, 0.0;
+  occ0[1] = Vector<double>(2); occ0[1] << 1.0, 0.0;
+
+  s.set(std::string("verbosity"), 5);
+  // DIIS-free, so the step under test is the one that runs.
+  s.set(std::string("methods"), std::string("ODA"));
+  s.set(std::string("maximum_iterations"), 200);
+  s.initialize_with_orbitals(C0, occ0);
+  s.run();
+
+  // ODA has to produce a step. Returning lambda = 0 leaves the trial
+  // loop with nothing to evaluate, and with no other method enabled
+  // the run stops at the first iteration -- holding its starting
+  // energy, with an already-evaluated downhill Roothaan step thrown
+  // away.
+  REQUIRE(count_lines_containing(log, "All allowed SCF methods failed") == 0);
+  REQUIRE(count_lines_containing(log, "0 candidates") == 0);
+  REQUIRE(s.converged());
+
+  // Each Roothaan vertex here lowers the energy by about 3.07e-2 Eh,
+  // so anything at or above the starting energy means the step was
+  // discarded rather than taken.
+  REQUIRE(s.get_energy() < -1.09);
+}
+
+// ---------------------------------------------------------------
+// Two particle types sharing one KKT refinement sweep.
+// ---------------------------------------------------------------
+void check_two_particle_refinement() {
+  IndexVector bpp(2); bpp << 1, 1;
+  Vector<double> maxocc(2); maxocc << 1.0, 1.0;
+  Vector<double> npart(2); npart << 2.0, 2.0;
+
+  Matrix<double> ha = Matrix<double>::Zero(4, 4);
+  Matrix<double> hb = Matrix<double>::Zero(4, 4);
+  for(int p = 0; p < 4; ++p)
+    for(int q = 0; q < 4; ++q)
+      if(p != q) { ha(p, q) = -1.0; hb(p, q) = -1.0; }
+  // Nearly degenerate frontier levels, slightly different between the
+  // two particle types, so both of them have fractional occupations to
+  // refine in the same sweep.
+  for(int p = 1; p < 4; ++p) {
+    ha(p, p) = 1.0e-3 * p;
+    hb(p, p) = 1.3e-3 * p;
+  }
+  const double ua = 0.30, ub = 0.40, J = 0.05;
+
+  FockBuilder<double, double> fb =
+      [&ha, &hb, ua, ub, J](const DensityMatrix<double, double> & dm) {
+    Matrix<double> Da = Matrix<double>::Zero(4, 4);
+    Matrix<double> Db = Matrix<double>::Zero(4, 4);
+    for(int k = 0; k < 4; ++k) {
+      Da += dm.second[0](k) * dm.first[0].col(k) * dm.first[0].col(k).transpose();
+      Db += dm.second[1](k) * dm.first[1].col(k) * dm.first[1].col(k).transpose();
+    }
+    double E = (ha * Da).trace() + (hb * Db).trace();
+    Matrix<double> Fa = ha, Fb = hb;
+    for(int p = 0; p < 4; ++p) {
+      E += 0.5 * ua * Da(p, p) * Da(p, p) + 0.5 * ub * Db(p, p) * Db(p, p)
+         + J * Da(p, p) * Db(p, p);
+      Fa(p, p) += ua * Da(p, p) + J * Db(p, p);
+      Fb(p, p) += ub * Db(p, p) + J * Da(p, p);
+    }
+    return FockBuilderReturn<double, double>{E, {Fa, Fb}};
+  };
+
+  SCFSolver<double, double> s(bpp, maxocc, npart, fb, {"alpha", "beta"});
+
+  std::vector<std::string> log;
+  s.logger([&log](int, const std::string & msg) { log.push_back(msg); });
+
+  s.set(std::string("verbosity"), 5);
+  s.initialize_with_fock({ha, hb});
+  s.run();
+
+  REQUIRE(s.converged());
+
+  // The refinement has to reach its own target. Leaving the residual
+  // above it means the sweeps ran out while the state was still being
+  // overwritten and restored between the two particle types.
+  const double target = s.get_real("kkt_occupation_threshold");
+  REQUIRE(s.get_real("fermi_level_error") <= target);
+
+  // A trust radius of exactly zero can never admit another step, so a
+  // sweep that reports one has collapsed the radius and is spinning:
+  // every later sweep rebuilds an empty step, rejects it, and calls
+  // the shrink progress.
+  REQUIRE(count_lines_containing(log, "trust radius 0.000000e+00") == 0);
+}
+
+// ---------------------------------------------------------------
+// Curvature probed in one basis and read in another.
+// ---------------------------------------------------------------
+void check_rotated_basis_probe() {
+  IndexVector bpp(1); bpp << 2;
+  Vector<double> maxocc(2); maxocc << 1.0, 1.0;
+  Vector<double> npart(1); npart << 2.0;
+
+  // The coupling g_cpl puts an off-diagonal element into the second
+  // block's Fock matrix whose sign follows the first block's
+  // occupation. The two frontier orbitals there share an occupation,
+  // so pseudo-canonicalising rotates them against the stored orbitals
+  // and the probe and its readback no longer refer to the same
+  // orbital.
+  const double h0 = 0.098, u = 0.4, g_cpl = 0.25;
+  FockBuilder<double, double> fb =
+      [h0, u, g_cpl](const DensityMatrix<double, double> & dm) {
+    double D0 = dm.second[0](0);
+    Matrix<double> D1 = Matrix<double>::Zero(2, 2);
+    for(int k = 0; k < 2; ++k)
+      D1 += dm.second[1](k) * dm.first[1].col(k) * dm.first[1].col(k).transpose();
+
+    double E = h0 * D0 + 0.5 * u * (D0 * D0 + (D1 * D1).trace())
+             + g_cpl * (D0 - 0.5) * (D1(0, 1) + D1(1, 0));
+    Matrix<double> F0(1, 1);
+    F0(0, 0) = h0 + u * D0 + g_cpl * (D1(0, 1) + D1(1, 0));
+    Matrix<double> F1 = u * D1;
+    F1(0, 1) += g_cpl * (D0 - 0.5);
+    F1(1, 0) += g_cpl * (D0 - 0.5);
+    return FockBuilderReturn<double, double>{E, {F0, F1}};
+  };
+
+  SCFSolver<double, double> s(bpp, maxocc, npart, fb, {"b0", "b1"});
+
+  std::vector<std::string> log;
+  s.logger([&log](int, const std::string & msg) { log.push_back(msg); });
+
+  s.set(std::string("verbosity"), 5);
+  Orbitals<double> C0(2);
+  C0[0] = Matrix<double>::Identity(1, 1);
+  C0[1] = Matrix<double>::Identity(2, 2);
+  OrbitalOccupations<double> occ0(2);
+  occ0[0] = Vector<double>::Constant(1, 0.5);
+  occ0[1] = Vector<double>::Constant(2, 0.75);
+  s.initialize_with_orbitals(C0, occ0);
+  s.run();
+
+  REQUIRE(s.converged());
+  REQUIRE(s.get_real("fermi_level_error")
+          <= s.get_real("kkt_occupation_threshold"));
+
+  // A singular curvature sends the step off along a direction the
+  // model cannot see, and the refinement pays a full orbital
+  // relaxation to find out the residual went up instead of down.
+  REQUIRE(count_lines_containing(log, "step rejected") == 0);
+}
+
+// ---------------------------------------------------------------
+// A/EDIIS weights stay in the probability simplex.
+// ---------------------------------------------------------------
+void check_aediis_simplex() {
+  const int n_orb = 8;
+  const double u = 6.0;
+  IndexVector bpp(1); bpp << 1;
+  Vector<double> maxocc(1); maxocc << 1.0;
+  Vector<double> npart(1); npart << 4.0;
+
+  Matrix<double> h = Matrix<double>::Zero(n_orb, n_orb);
+  for(int p = 0; p < n_orb; ++p) {
+    h(p, p) = 0.15 * p;
+    for(int q = 0; q < n_orb; ++q)
+      if(p != q) h(p, q) = -0.4 / (1.0 + std::abs(p - q));
+  }
+  // A repulsion this strong keeps the iteration far from its fixed
+  // point for long enough to build a history of ten entries, which is
+  // where the weight optimiser starts running coordinates down to zero
+  // and stepping past them.
+  FockBuilder<double, double> fb =
+      [&h, u, n_orb](const DensityMatrix<double, double> & dm) {
+    Matrix<double> D = Matrix<double>::Zero(n_orb, n_orb);
+    for(int k = 0; k < n_orb; ++k)
+      D += dm.second[0](k) * dm.first[0].col(k) * dm.first[0].col(k).transpose();
+    double E = (h * D).trace();
+    Matrix<double> F = h;
+    for(int p = 0; p < n_orb; ++p) {
+      E += 0.5 * u * D(p, p) * D(p, p);
+      F(p, p) += u * D(p, p);
+    }
+    return FockBuilderReturn<double, double>{E, {F}};
+  };
+
+  SCFSolver<double, double> s(bpp, maxocc, npart, fb, {"m"});
+
+  std::vector<std::string> log;
+  s.logger([&log](int, const std::string & msg) { log.push_back(msg); });
+
+  // The weights are only reported at verbosity 10, and reading them
+  // back out of the log is the only way to see them: the routine that
+  // produces them is private and returns through the step it drives.
+  s.set(std::string("verbosity"), 10);
+  s.set(std::string("maximum_iterations"), 40);
+  s.initialize_with_fock({h});
+  s.run();
+
+  size_t weight_lines = 0, negative_entries = 0;
+  double worst = 0.0;
+  for(const auto & line : log) {
+    const bool is_adiis = line.compare(0, 14, "ADIIS weights:") == 0;
+    const bool is_ediis = line.compare(0, 14, "EDIIS weights:") == 0;
+    if(!is_adiis && !is_ediis) continue;
+    ++weight_lines;
+    for(double v : numbers_after_colon(line))
+      if(v < -1e-12) {
+        ++negative_entries;
+        worst = std::min(worst, v);
+      }
+  }
+
+  // The models above have to actually reach A/EDIIS, or this says
+  // nothing at all about the weights.
+  REQUIRE(weight_lines > 0);
+  if(negative_entries != 0)
+    std::printf("  worst A/EDIIS weight %.6g over %zu negative entries\n",
+                worst, negative_entries);
+  // These weights multiply densities in a convex combination. A
+  // negative one asks for a density outside the span of the history,
+  // and the plain CDIIS weights -- which are unconstrained by
+  // construction and legitimately go negative -- are a separate
+  // quantity reported on their own line.
+  REQUIRE(negative_entries == 0);
+}
+
+// ---------------------------------------------------------------
+// LCIIS survives a small error and a narrow mantissa.
+// ---------------------------------------------------------------
+template<typename T>
+void check_lciis(T convergence_threshold, const char * label,
+                 size_t allowed_fallbacks) {
+  IndexVector bpp(1); bpp << 1;
+  Vector<T> maxocc(1); maxocc << T(1);
+  Vector<T> npart(1); npart << T(2);
+
+  Matrix<T> h(4, 4);
+  h << T(-2.0), T(-0.3), T( 0.1), T( 0.0),
+       T(-0.3), T(-1.0), T(-0.2), T( 0.1),
+       T( 0.1), T(-0.2), T( 0.5), T(-0.2),
+       T( 0.0), T( 0.1), T(-0.2), T( 1.5);
+  const T u = T(1.2);
+
+  FockBuilder<T, T> fb = [&h, u](const DensityMatrix<T, T> & dm) {
+    Matrix<T> D = Matrix<T>::Zero(4, 4);
+    for(int k = 0; k < 4; ++k)
+      D += dm.second[0](k) * dm.first[0].col(k) * dm.first[0].col(k).transpose();
+    T E = (h * D).trace();
+    Matrix<T> F = h;
+    for(int p = 0; p < 4; ++p) {
+      E += T(0.5) * u * D(p, p) * D(p, p);
+      F(p, p) += u * D(p, p);
+    }
+    return FockBuilderReturn<T, T>{E, {F}};
+  };
+
+  SCFSolver<T, T> s(bpp, maxocc, npart, fb, {"m"});
+
+  std::vector<std::string> log;
+  s.logger([&log](int, const std::string & msg) { log.push_back(msg); });
+
+  s.set(std::string("verbosity"), 10);
+  s.set(std::string("methods"), std::string("LCIIS"));
+  s.set(std::string("convergence_threshold"), convergence_threshold);
+  s.set(std::string("maximum_iterations"), 30);
+  s.initialize_with_fock({h});
+  s.run();
+
+  const size_t fallbacks = count_lines_containing(log, "falling back to CDIIS");
+  std::printf("  LCIIS<%s>: %zu CDIIS fallbacks, converged = %d\n",
+              label, fallbacks, (int) s.converged());
+
+  // Falling back is not wrong in itself; falling back on essentially
+  // every call is, because then the method is doing nothing but
+  // spending its iteration budget first. The step-norm threshold also
+  // has to be reachable in the working precision, which a fixed 1e-10
+  // is not in float.
+  REQUIRE(fallbacks <= allowed_fallbacks);
+  REQUIRE(s.converged());
+}
+
+}  // namespace
+
+int main() {
+  std::printf("Negative curvature in the damping polytope\n");
+  check_concave_polytope();
+  std::printf("Two particle types in one refinement sweep\n");
+  check_two_particle_refinement();
+  std::printf("Curvature probe against a rotated basis\n");
+  check_rotated_basis_probe();
+  std::printf("A/EDIIS weights in the simplex\n");
+  check_aediis_simplex();
+  std::printf("LCIIS scale and precision\n");
+  check_lciis<double>(1e-11, "double", 2);
+  check_lciis<float>(1e-5f, "float", 2);
+
+  if(failures) {
+    std::printf("%d check(s) failed\n", failures);
+    return 1;
+  }
+  std::printf("All checks passed\n");
+  return 0;
+}

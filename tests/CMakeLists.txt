@@ -151,6 +151,26 @@ set_tests_properties(
     COMMAND $<TARGET_FILE:openorbopt-occupation-probe-bounds>
   )
 
+  # Search directions and mixing weights staying inside the regions
+  # they are defined on: the damping polytope under negative
+  # curvature, the KKT refinement across two particle types and
+  # against a rotated basis, the A/EDIIS probability simplex, and the
+  # LCIIS rank test's scale.
+  add_executable(
+    openorbopt-polytope-and-weight-bounds
+    polytope_and_weight_bounds.cpp
+  )
+  target_link_libraries(
+    openorbopt-polytope-and-weight-bounds
+    PRIVATE
+    ${ooo}::OpenOrbitalOptimizer
+  )
+  ooo_apply_test_options(openorbopt-polytope-and-weight-bounds)
+  add_test(
+    NAME openorbopt/polytope-and-weight-bounds
+    COMMAND $<TARGET_FILE:openorbopt-polytope-and-weight-bounds>
+  )
+
   # Conventions of the ARH curvature pairs, checked against
   # numerically differentiated gradients on a model whose two particle
   # types are coupled.
