@@ -2606,6 +2606,12 @@ namespace OpenOrbitalOptimizer {
         Vector<Tbase> p_step = Vector<Tbase>::Zero(npars);
         nu.setZero();
         bool solved = true;
+        // Curvature of the model along the step that is about to be
+        // taken. Positive means the Newton length is the one-dimensional
+        // minimum; non-positive means the model falls all the way to the
+        // polytope boundary. Zero here is the no-free-axis case, where
+        // no step is taken at all.
+        Tbase step_curvature = 0;
 
         if(n_free > 0) {
           Matrix<Tbase> H_red(n_free, n_free);
@@ -2658,9 +2664,43 @@ namespace OpenOrbitalOptimizer {
                 nu(active_sum_p[c]) = sol(n_free + c);
             }
           }
-          if(solved)
+          // The Newton step descends only where the free block is
+          // positive definite. On negative or indefinite curvature it
+          // points uphill, and since every free axis was just dropped
+          // from its lower bound, lam is still zero along it: the
+          // feasibility walk below then reads alpha = -lam_i/p_i = 0,
+          // moves nowhere, and re-adds the axis it just dropped. The
+          // working set returns to what it was an iteration earlier, so
+          // the search two-cycles until max_iter and reports lam = 0 --
+          // no step at all on precisely the curvature where a step
+          // helps most.
+          //
+          // Steepest descent is always a descent direction, and on the
+          // active sum-caps it stays feasible once its component along
+          // each of them is removed.
+          if(solved && grad_free.dot(step_free) >= Tbase(0)) {
+            step_free = -grad_free;
+            for(size_t c = 0; c < n_eq; c++) {
+              const size_t p = active_sum_p[c];
+              Tbase sum = 0;
+              size_t count = 0;
+              for(size_t k = 0; k < n_free; k++)
+                if(particle_of[free_axes[k]] == p) {
+                  sum += step_free(k);
+                  count++;
+                }
+              if(count > 0) {
+                const Tbase mean = sum / Tbase(count);
+                for(size_t k = 0; k < n_free; k++)
+                  if(particle_of[free_axes[k]] == p) step_free(k) -= mean;
+              }
+            }
+          }
+          if(solved) {
+            step_curvature = (step_free.transpose() * H_red * step_free).value();
             for(size_t k = 0; k < n_free; k++)
               p_step(free_axes[k]) = step_free(k);
+          }
         }
 
         if(!solved) break;  // singular KKT; keep best lam so far
@@ -2721,12 +2761,32 @@ namespace OpenOrbitalOptimizer {
           }
         }
 
-        Tbase alpha = std::min(alpha_max, Tbase(1));
+        // Unit alpha is the one-dimensional minimum only where the model
+        // curves upward along the step. Where it does not, the model
+        // falls monotonically along the step and its least value over
+        // the polytope is on the boundary, so the step runs to the first
+        // constraint instead of stopping at an length that means
+        // nothing here. Capping such a step at one is what reduces this
+        // search to steepest descent with an arbitrary scale, which
+        // crawls: on a concave model it costs hundreds of iterations to
+        // cover what one boundary step covers.
+        const bool to_boundary = (step_curvature <= Tbase(0));
+        Tbase alpha = to_boundary ? alpha_max : std::min(alpha_max, Tbase(1));
+        // A descent ray that no constraint stops would leave the
+        // polytope. It cannot arise here -- every axis is bounded below
+        // and every particle's sum above -- but an unbounded alpha must
+        // never reach lam.
+        if(alpha >= std::numeric_limits<Tbase>::infinity()) alpha = 0;
         if(alpha < 0) alpha = 0;
         lam += alpha * p_step;
         for(size_t i = 0; i < npars; i++)
           if(lam(i) < 0 && lam(i) > -tol) lam(i) = 0;
-        if(alpha < Tbase(1) - tol && block_kind != 0) {
+        // Whatever stopped the step joins the working set. The test is
+        // on the step having been cut short by a constraint rather than
+        // on its length: a boundary step is exactly alpha_max and can
+        // exceed one, and leaving its blocking constraint inactive would
+        // let the next iteration propose the same direction again.
+        if(block_kind != 0 && alpha_max <= alpha + tol) {
           if(block_kind == 1) at_zero[block_axis] = true;
           else                sum_active[block_p] = true;
         }
