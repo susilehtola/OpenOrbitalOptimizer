@@ -408,10 +408,17 @@ namespace OpenOrbitalOptimizer {
         settings_, "lciis_maximum_iterations",
         "max Newton iterations in the LCIIS quartic minimisation", 50};
 
-    /// Convergence threshold on the LCIIS Newton step norm.
+    /// Convergence threshold on the LCIIS Newton step norm. Floored at
+    /// the working precision: a fixed 1e-10 is below float epsilon, so
+    /// in that instantiation the Newton step norm can never reach it and
+    /// every LCIIS call spends its full iteration budget before giving
+    /// up. In double and quadruple precision the floor is far below
+    /// 1e-10 and the value is unchanged.
     Setting<Tbase> lciis_convergence_threshold_{
         settings_, "lciis_convergence_threshold",
-        "convergence threshold on the LCIIS Newton step norm", Tbase(1e-10)};
+        "convergence threshold on the LCIIS Newton step norm",
+        std::max(Tbase(1e-10),
+                 Tbase(100) * std::numeric_limits<Tbase>::epsilon())};
 
     /// Criterion for max error for which to use optimal damping
     Setting<Tbase> optimal_damping_threshold_{
@@ -1870,13 +1877,32 @@ namespace OpenOrbitalOptimizer {
           }
         const Vector<Tbase> g = (H * c) / Tbase(3);
 
-        // Bordered KKT system.
+        // Bordered KKT system, with the quartic block brought to the
+        // border's scale.
+        //
+        // H is quartic in the error matrices and the border rows are
+        // exactly one, so the two differ by whatever power of the DIIS
+        // error the iteration currently sits at. ColPivHouseholderQR
+        // measures its pivots against the largest of them: once
+        // ||H|| drops below the working epsilon the whole H block falls
+        // under a threshold set by the border, the rank test calls a
+        // perfectly good system singular, and LCIIS hands every call
+        // back to CDIIS from about ||r|| ~ eps^(1/4) down -- 1e-4 in
+        // double, 1e-2 in float, which is the entire range it exists to
+        // improve on.
+        //
+        // Dividing the first block row by that scale leaves the
+        // solution untouched and puts the pivots on one footing. The
+        // multiplier comes back in the same units, so it is scaled on
+        // the way out.
+        const Tbase Hscale = std::max(H.cwiseAbs().maxCoeff(),
+                                      std::numeric_limits<Tbase>::min());
         Matrix<Tbase> K = Matrix<Tbase>::Zero(M + 1, M + 1);
-        K.block(0, 0, M, M) = H;
+        K.block(0, 0, M, M) = H / Hscale;
         K.block(0, M, M, 1) = Vector<Tbase>::Ones(M);
         K.block(M, 0, 1, M) = Vector<Tbase>::Ones(M).transpose();
         Vector<Tbase> rhs(M + 1);
-        rhs.head(M) = -(g + lambda * Vector<Tbase>::Ones(M));
+        rhs.head(M) = -(g + lambda * Vector<Tbase>::Ones(M)) / Hscale;
         rhs(M) = -(c.sum() - Tbase(1));
 
         Eigen::ColPivHouseholderQR<Matrix<Tbase>> qr(K);
@@ -1887,7 +1913,7 @@ namespace OpenOrbitalOptimizer {
           break;
 
         c += step.head(M);
-        lambda += step(M);
+        lambda += Hscale * step(M);
 
         const Tbase f_new = quartic_value(c);
         const Tbase step_norm = step.head(M).norm();
