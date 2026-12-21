@@ -301,8 +301,9 @@ namespace OpenOrbitalOptimizer {
       Source source_;
     };
 
-    /// Postfix increment for the Fock-evaluation counter, so the call
-    /// sites stay ``number_of_fock_evaluations_++``.
+    /// Postfix increment for the Fock-evaluation counter, so the two
+    /// places that count a build -- evaluate_fock_ and the batched path
+    /// of evaluate_batch_ -- read as ``number_of_fock_evaluations_++``.
     friend int operator++(Setting<int> & s, int) {
       int old = s.get();
       s = old + 1;
@@ -3035,9 +3036,8 @@ namespace OpenOrbitalOptimizer {
               reference_occupations[offset + iblock] = trials[0][iblock];
             trials.erase(trials.begin());
           }
-          auto reference_build = fock_builder_(
+          auto reference_build = evaluate_fock_(
               std::make_pair(reference_orbitals, reference_occupations));
-          number_of_fock_evaluations_++;
           reference_energy = reference_build.first;
           // The Fock matrix has to move with the energy. Everything
           // below expands about the reference point: the gradient is
@@ -3257,7 +3257,7 @@ namespace OpenOrbitalOptimizer {
 
         auto evaluate = [this, &interpolate_density](const Vector<Tbase> & lambda) {
           auto dm = interpolate_density(lambda);
-          auto fock = fock_builder_(dm);
+          auto fock = evaluate_fock_(dm);
           return std::make_pair(dm, fock);
         };
 
@@ -3684,7 +3684,6 @@ namespace OpenOrbitalOptimizer {
           for(const auto & cand : candidates) {
             Vector<Tbase> x_scaled = scale * cand.lam;
             auto eval = evaluate(x_scaled);
-            number_of_fock_evaluations_++;
             // Only the excluded-reference path wants this, and there
             // best_evaluated was seeded from the promoted vertex above,
             // so the comparison always has something to compare to.
@@ -3768,7 +3767,6 @@ namespace OpenOrbitalOptimizer {
               break;
             }
             auto eval_new = evaluate(lam_new);
-            number_of_fock_evaluations_++;
             bool ok = add_entry(eval_new.first, eval_new.second);
             Tbase E_new = eval_new.second.first;
             Tbase delta_E = E_new - E_at_x;
@@ -4144,8 +4142,7 @@ namespace OpenOrbitalOptimizer {
             ctx.C_pseudo[b], tK, active_idx, passive_idx);
       }
       DensityMatrix<Torb, Tbase> dm = std::make_pair(C_new, occupations);
-      auto fock = fock_builder_(dm);
-      number_of_fock_evaluations_++;
+      auto fock = evaluate_fock_(dm);
       return std::make_pair(dm, fock);
     }
 
@@ -5730,6 +5727,19 @@ namespace OpenOrbitalOptimizer {
       return allowed.lbfgs ? "LBFGS" : "CG";
     }
 
+    /// The one place the Fock builder is called on a single density.
+    /// Every build the solver performs reaches the builder through here
+    /// or through evaluate_batch_, so the evaluation counter is
+    /// maintained in two places rather than at each call site, and a new
+    /// caller cannot forget to count. Counted after the call returns, so
+    /// a builder that throws does not register a build.
+    FockBuilderReturn<Torb, Tbase>
+    evaluate_fock_(const DensityMatrix<Torb, Tbase> & density) {
+      auto fock = fock_builder_(density);
+      number_of_fock_evaluations_++;
+      return fock;
+    }
+
     /// Evaluate the Fock builder on a batch of densities. Dispatches
     /// to batched_fock_builder_ when set, otherwise loops over
     /// fock_builder_. Either way, number_of_fock_evaluations_ is
@@ -5749,10 +5759,8 @@ namespace OpenOrbitalOptimizer {
       }
       std::vector<FockBuilderReturn<Torb, Tbase>> results;
       results.reserve(densities.size());
-      for(const auto & dm: densities) {
-        results.push_back(fock_builder_(dm));
-        number_of_fock_evaluations_++;
-      }
+      for(const auto & dm: densities)
+        results.push_back(evaluate_fock_(dm));
       return results;
     }
 
@@ -6640,8 +6648,7 @@ namespace OpenOrbitalOptimizer {
       validate_occupations_(density.second);
 
       // Compute the Fock matrix
-      auto fock = fock_builder_(density);
-      number_of_fock_evaluations_++;
+      auto fock = evaluate_fock_(density);
 
       if(verbosity_>=5) {
         auto reference_energy = orbital_history_.size()>0 ? get_energy() : Tbase(0);
