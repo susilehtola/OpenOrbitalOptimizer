@@ -1,6 +1,19 @@
-find_package(Libxc CONFIG REQUIRED)
-find_package(IntegratorXX CONFIG REQUIRED)
-find_package(nlohmann_json CONFIG REQUIRED)
+# Only the atomic driver needs a functional library, a quadrature grid
+# and a JSON parser. Requiring them here instead made the whole test
+# directory fail to configure without them, unit tests that depend on
+# nothing but Eigen included -- so a reader who wanted to check one
+# solver routine had to compile it by hand.
+find_package(Libxc CONFIG QUIET)
+find_package(IntegratorXX CONFIG QUIET)
+find_package(nlohmann_json CONFIG QUIET)
+if (Libxc_FOUND AND IntegratorXX_FOUND AND nlohmann_json_FOUND)
+  set(OPENORBOPT_ATOMTEST_DEPS ON)
+else()
+  set(OPENORBOPT_ATOMTEST_DEPS OFF)
+  message(STATUS
+    "Skipping the atomic driver tests: need Libxc, IntegratorXX and "
+    "nlohmann_json. The solver tests below do not use them.")
+endif()
 
 # Optional OpenMP support for tests. Defaults OFF so the library stays pure
 # header-only Eigen unless requested, while the dedicated parallel-determinism
@@ -17,86 +30,88 @@ function(ooo_apply_test_options target)
   endif()
 endfunction()
 
-# The atom tester uses (Torb,Tbase) = (double,double)
-add_executable(
-  openorbopt-atomtest
-  atomtest.cpp
-  )
-target_link_libraries(
-  openorbopt-atomtest
-  PRIVATE
-    ${ooo}::OpenOrbitalOptimizer
-    Libxc::xc
-    IntegratorXX::IntegratorXX
-    nlohmann_json::nlohmann_json
-  )
-ooo_apply_test_options(openorbopt-atomtest)
-add_test(  # Test #1
-  NAME openorbopt/atomtest/build
-  COMMAND "${CMAKE_COMMAND}" --build ${CMAKE_BINARY_DIR} --target openorbopt-atomtest
-  )
-set_tests_properties(
-  openorbopt/atomtest/build
-  PROPERTIES
-    FIXTURES_SETUP OPENORBOPT_ATOMTEST_EXEC
-  )
-# On Windows, the run1/run2 tests give `Exit code 0xc0000374` = STATUS_HEAP_CORRUPTION with MinGW (Gnu) compilers. Use clang-cl instead.
-add_test(  # Test #2
-  NAME openorbopt/atomtest/run1
-  COMMAND $<TARGET_FILE:openorbopt-atomtest> --Z 8 --xfunc GGA_X_PBE --cfunc GGA_C_PBE --M 1 --basis "${CMAKE_CURRENT_SOURCE_DIR}/cc-pvdz.json" --reference-energy -74.9164866611 --energy-tolerance 1e-8
-  )
-add_test(  # Test #3
-  NAME openorbopt/atomtest/run2
-  COMMAND $<TARGET_FILE:openorbopt-atomtest> --Z 8 --xfunc GGA_X_PBE --cfunc GGA_C_PBE --M 3 --basis "${CMAKE_CURRENT_SOURCE_DIR}/cc-pvdz.json" --reference-energy -74.9722875549 --energy-tolerance 1e-8
-  )
-# Transition metals. These are the cases where the occupations of a
-# fractionally filled shell are free to settle anywhere along a very
-# flat valley -- iron shares its valence between 4s and 3d -- and
-# before the occupations were held to their stationarity conditions
-# the same command reproducibly gave two different answers 2e-6 Eh
-# apart, both reporting convergence. There was nothing stable to
-# assert until then, which is why they are only now in CI.
-#
-# They are run without DIIS. The extrapolation converges these cases
-# on its own and the orbital-rotation step barely runs, so a mix
-# containing it would not exercise what these tests are here for.
-#
-# Each takes three to five minutes, comparable to the instantiation
-# builds below.
-add_test(  # Test #4
-  NAME openorbopt/atomtest/iron-unrestricted
-  COMMAND $<TARGET_FILE:openorbopt-atomtest> --Z 26 --M 5 --xfunc GGA_X_PBE --cfunc GGA_C_PBE --basis "${CMAKE_CURRENT_SOURCE_DIR}/cc-pvdz.json" --methods "ODA + ARH" --max-gradient 1e-5 --reference-energy -1263.4350147950 --energy-tolerance 1e-7 --max-fermi-level-error 1e-5
-  )
-# The restricted atom asserts its gradient explicitly rather than
-# deferring to the solver's own verdict, and is held to a tighter
-# Fermi-level residual.
-#
-# Settling the occupations perturbs the orbitals, and winning that back
-# is worth about g^2/2H -- some 1e-12 at the gradient reached here,
-# three orders under what the Fock builder reproduces. No line search
-# can pay for it, so where the gradient ends up is decided by the
-# arithmetic rather than by the algorithm, and it does not reproduce
-# between machines: 5.0e-7 and 1.1e-6 on the two kinds of core here,
-# 2.26e-6 on CI. A threshold set from the first two duly failed on the
-# third.
-#
-# 1e-5 is ten times the convergence threshold, which this case holds
-# with room to spare, while --max-fermi-level-error and
-# --reference-energy keep the physics under test. Demanding convergence
-# outright would only mean reporting the unsettled occupations instead:
-# this case used to pass with a Fermi-level error of 0.13.
-add_test(  # Test #5
-  NAME openorbopt/atomtest/iron-restricted
-  COMMAND $<TARGET_FILE:openorbopt-atomtest> --Z 26 --M 0 --xfunc GGA_X_PBE --cfunc GGA_C_PBE --basis "${CMAKE_CURRENT_SOURCE_DIR}/cc-pvdz.json" --methods "ODA + ARH" --max-gradient 1e-5 --reference-energy -1263.3342431303 --energy-tolerance 1e-6 --max-fermi-level-error 1e-5
-  )
-set_tests_properties(
-  openorbopt/atomtest/run1
-  openorbopt/atomtest/run2
-  openorbopt/atomtest/iron-unrestricted
-  openorbopt/atomtest/iron-restricted
-  PROPERTIES
-    FIXTURES_REQUIRED OPENORBOPT_ATOMTEST_EXEC
-  )
+if (OPENORBOPT_ATOMTEST_DEPS)
+  # The atom tester uses (Torb,Tbase) = (double,double)
+  add_executable(
+    openorbopt-atomtest
+    atomtest.cpp
+    )
+  target_link_libraries(
+    openorbopt-atomtest
+    PRIVATE
+      ${ooo}::OpenOrbitalOptimizer
+      Libxc::xc
+      IntegratorXX::IntegratorXX
+      nlohmann_json::nlohmann_json
+    )
+  ooo_apply_test_options(openorbopt-atomtest)
+  add_test(  # Test #1
+    NAME openorbopt/atomtest/build
+    COMMAND "${CMAKE_COMMAND}" --build ${CMAKE_BINARY_DIR} --target openorbopt-atomtest
+    )
+  set_tests_properties(
+    openorbopt/atomtest/build
+    PROPERTIES
+      FIXTURES_SETUP OPENORBOPT_ATOMTEST_EXEC
+    )
+  # On Windows, the run1/run2 tests give `Exit code 0xc0000374` = STATUS_HEAP_CORRUPTION with MinGW (Gnu) compilers. Use clang-cl instead.
+  add_test(  # Test #2
+    NAME openorbopt/atomtest/run1
+    COMMAND $<TARGET_FILE:openorbopt-atomtest> --Z 8 --xfunc GGA_X_PBE --cfunc GGA_C_PBE --M 1 --basis "${CMAKE_CURRENT_SOURCE_DIR}/cc-pvdz.json" --reference-energy -74.9164866611 --energy-tolerance 1e-8
+    )
+  add_test(  # Test #3
+    NAME openorbopt/atomtest/run2
+    COMMAND $<TARGET_FILE:openorbopt-atomtest> --Z 8 --xfunc GGA_X_PBE --cfunc GGA_C_PBE --M 3 --basis "${CMAKE_CURRENT_SOURCE_DIR}/cc-pvdz.json" --reference-energy -74.9722875549 --energy-tolerance 1e-8
+    )
+  # Transition metals. These are the cases where the occupations of a
+  # fractionally filled shell are free to settle anywhere along a very
+  # flat valley -- iron shares its valence between 4s and 3d -- and
+  # before the occupations were held to their stationarity conditions
+  # the same command reproducibly gave two different answers 2e-6 Eh
+  # apart, both reporting convergence. There was nothing stable to
+  # assert until then, which is why they are only now in CI.
+  #
+  # They are run without DIIS. The extrapolation converges these cases
+  # on its own and the orbital-rotation step barely runs, so a mix
+  # containing it would not exercise what these tests are here for.
+  #
+  # Each takes three to five minutes, comparable to the instantiation
+  # builds below.
+  add_test(  # Test #4
+    NAME openorbopt/atomtest/iron-unrestricted
+    COMMAND $<TARGET_FILE:openorbopt-atomtest> --Z 26 --M 5 --xfunc GGA_X_PBE --cfunc GGA_C_PBE --basis "${CMAKE_CURRENT_SOURCE_DIR}/cc-pvdz.json" --methods "ODA + ARH" --max-gradient 1e-5 --reference-energy -1263.4350147950 --energy-tolerance 1e-7 --max-fermi-level-error 1e-5
+    )
+  # The restricted atom asserts its gradient explicitly rather than
+  # deferring to the solver's own verdict, and is held to a tighter
+  # Fermi-level residual.
+  #
+  # Settling the occupations perturbs the orbitals, and winning that back
+  # is worth about g^2/2H -- some 1e-12 at the gradient reached here,
+  # three orders under what the Fock builder reproduces. No line search
+  # can pay for it, so where the gradient ends up is decided by the
+  # arithmetic rather than by the algorithm, and it does not reproduce
+  # between machines: 5.0e-7 and 1.1e-6 on the two kinds of core here,
+  # 2.26e-6 on CI. A threshold set from the first two duly failed on the
+  # third.
+  #
+  # 1e-5 is ten times the convergence threshold, which this case holds
+  # with room to spare, while --max-fermi-level-error and
+  # --reference-energy keep the physics under test. Demanding convergence
+  # outright would only mean reporting the unsettled occupations instead:
+  # this case used to pass with a Fermi-level error of 0.13.
+  add_test(  # Test #5
+    NAME openorbopt/atomtest/iron-restricted
+    COMMAND $<TARGET_FILE:openorbopt-atomtest> --Z 26 --M 0 --xfunc GGA_X_PBE --cfunc GGA_C_PBE --basis "${CMAKE_CURRENT_SOURCE_DIR}/cc-pvdz.json" --methods "ODA + ARH" --max-gradient 1e-5 --reference-energy -1263.3342431303 --energy-tolerance 1e-6 --max-fermi-level-error 1e-5
+    )
+  set_tests_properties(
+    openorbopt/atomtest/run1
+    openorbopt/atomtest/run2
+    openorbopt/atomtest/iron-unrestricted
+    openorbopt/atomtest/iron-restricted
+    PROPERTIES
+      FIXTURES_REQUIRED OPENORBOPT_ATOMTEST_EXEC
+    )
+endif()
 
   # Runtime coverage of the SCFSolver settings façade: catalog
   # round-trip and unknown-key rejection.
@@ -413,21 +428,23 @@ set_tests_properties(
   unset(CMAKE_REQUIRED_FLAGS)
 
   if (OPENORBOPT_HAS_FLOAT128)
-    # Give the atom driver a quad-precision path too. The solver runs in
-    # _Float128 while the Fock build stays double, which brackets where a
-    # numerical effect originates -- see restricted_scf_quad. Needs C++23
-    # for the libstdc++ _Float128 math overloads, so it is only switched
-    # on where those exist.
-    target_compile_features(openorbopt-atomtest PRIVATE cxx_std_23)
-    target_compile_definitions(openorbopt-atomtest PRIVATE OPENORBOPT_QUAD)
+    if (OPENORBOPT_ATOMTEST_DEPS)
+      # Give the atom driver a quad-precision path too. The solver runs in
+      # _Float128 while the Fock build stays double, which brackets where a
+      # numerical effect originates -- see restricted_scf_quad. Needs C++23
+      # for the libstdc++ _Float128 math overloads, so it is only switched
+      # on where those exist.
+      target_compile_features(openorbopt-atomtest PRIVATE cxx_std_23)
+      target_compile_definitions(openorbopt-atomtest PRIVATE OPENORBOPT_QUAD)
 
-    # libquadmath is GCC's runtime for __float128/_Float128 math intrinsics.
-    # libstdc++'s std::sqrt/exp/log/... for _Float128 emit calls into it on
-    # some toolchains and link directly into the program on others. Link it
-    # when available; harmless if all the math has been inlined.
-    find_library(QUADMATH_LIBRARY NAMES quadmath)
-    if (QUADMATH_LIBRARY)
-      target_link_libraries(openorbopt-atomtest PRIVATE ${QUADMATH_LIBRARY})
+      # libquadmath is GCC's runtime for __float128/_Float128 math intrinsics.
+      # libstdc++'s std::sqrt/exp/log/... for _Float128 emit calls into it on
+      # some toolchains and link directly into the program on others. Link it
+      # when available; harmless if all the math has been inlined.
+      find_library(QUADMATH_LIBRARY NAMES quadmath)
+      if (QUADMATH_LIBRARY)
+        target_link_libraries(openorbopt-atomtest PRIVATE ${QUADMATH_LIBRARY})
+      endif()
     endif()
 
     add_executable(
@@ -487,6 +504,56 @@ set_tests_properties(
 # brings some fifty tests of its own and a good many targets, and none
 # of that belongs in this project's suite; this way only the driver
 # binary crosses the boundary.
+# Test tiers, so the cheap checks can be run on their own:
+#
+#   ctest -L unit           kernel tests, one stateless header each
+#   ctest -L integration    solver-level behaviour
+#   ctest -L atomtest       the atomic driver, needs Libxc and IntegratorXX
+#   ctest -L instantiation  compile-only template and shim checks
+#
+# Guarded on existence because several of these are conditional on a
+# dependency or a compiler feature being present.
+function(ooo_label_tests label)
+  foreach(name IN LISTS ARGN)
+    if (TEST ${name})
+      set_tests_properties(${name} PROPERTIES LABELS ${label})
+    endif()
+  endforeach()
+endfunction()
+
+ooo_label_tests(unit
+  openorbopt/unit/polytope-qp
+  openorbopt/unit/simplex-weights
+)
+ooo_label_tests(integration
+  openorbopt/settings/roundtrip
+  openorbopt/degenerate-occupations
+  openorbopt/occupation-probe-bounds
+  openorbopt/polytope-and-weight-bounds
+  openorbopt/configuration-search-and-filling
+  openorbopt/arh-hessian
+  openorbopt/fixed-block-counts
+  openorbopt/lowrank-eig
+  openorbopt/parallel-determinism
+  openorbopt/armadillo-storage-order
+)
+ooo_label_tests(atomtest
+  openorbopt/atomtest/build
+  openorbopt/atomtest/run1
+  openorbopt/atomtest/run2
+  openorbopt/atomtest/iron-unrestricted
+  openorbopt/atomtest/iron-restricted
+)
+ooo_label_tests(instantiation
+  openorbopt/float-real/build
+  openorbopt/float-complex/build
+  openorbopt/double-complex/build
+  openorbopt/quad-real/build
+  openorbopt/quad-complex/build
+  openorbopt/armadillo-compat/build
+)
+
+
 if(${ooo}_BUILD_HELFEM_TESTS)
   include(ExternalProject)
 
