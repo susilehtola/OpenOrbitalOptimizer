@@ -8405,11 +8405,31 @@ namespace OpenOrbitalOptimizer {
             H.resize(m_active, m_active);
             bool curvature_ok = true;
             for(Index l = 0; l < m_active && curvature_ok; l++) {
+              const size_t probe_block = active[l].first;
+              const Index probe_orbital = active[l].second;
+              const Tbase n_l = occupations[probe_block](probe_orbital);
+              // Difference away from whichever bound the orbital is
+              // against. The active set admits orbitals sitting exactly
+              // at full occupancy -- a pinned orbital whose energy puts
+              // it on the wrong side of the chemical potential is
+              // precisely the case this refinement exists to move -- and
+              // a forward difference from there asks the Fock builder
+              // for more particles in an orbital than it can hold. A
+              // density functional answers that with a NaN.
+              Tbase step = h;
+              if(n_l + h > maximum_occupation_(probe_block))
+                step = -h;
+              if(n_l + step < Tbase(0)) {
+                // Narrower than the probe in both directions, so there is
+                // no displacement that stays physical.
+                curvature_ok = false;
+                break;
+              }
               auto probe = occupations;
-              probe[active[l].first](active[l].second) += h;
+              probe[probe_block](probe_orbital) += step;
               Vector<Tbase> eps_probe;
               epsilon_at(probe, eps_probe);
-              H.col(l) = (eps_probe - eps_reference) / h;
+              H.col(l) = (eps_probe - eps_reference) / step;
               if(!H.col(l).allFinite()) curvature_ok = false;
             }
             initialize_with_orbitals(state_before.first, state_before.second);
