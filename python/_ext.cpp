@@ -60,23 +60,41 @@ PYBIND11_MODULE(_ext, m) {
          py::return_value_policy::reference)
     // C++-side `set` is a SFINAE-constrained member template (a plain
     // (Tbase) / (int) overload pair is ambiguous for any Tbase that is
-    // not double), so py::overload_cast cannot name it. Bind the
-    // explicit typed entry points instead and let pybind11 dispatch.
+    // not double), so py::overload_cast cannot name it.
     //
-    // Registration order matters: pybind11 first tries every overload
-    // with conversions disabled, then retries allowing them. Listing
-    // the integer form first means integral values that require a
-    // conversion (numpy integer scalars, say) land in set_int rather
-    // than being silently widened to the real setter.
-    .def("set", &Solver::set_int,
+    // Route by the option's declared type rather than by the Python type
+    // of the value. Binding the three typed setters as overloads cannot
+    // do that: pybind11 picks among them by the value, so a real-valued
+    // option set to 0 goes to set_int and is refused for being real --
+    // and 0 is not an unusual thing to write, since several real-valued
+    // options take an integer as a documented sentinel (0 turns the
+    // noise floor off, -1 opts out of the Aufbau convergence check). The
+    // catalog already knows what each option is, so ask it.
+    .def("set",
+         [](Solver & self, const std::string & key, const py::object & value) {
+           for(const auto & opt : Solver::options()) {
+             if(key != opt.key) continue;
+             const std::string type(opt.type);
+             if(type == "real")
+               self.set_real(key, value.cast<double>());
+             else if(type == "int")
+               self.set_int(key, value.cast<int>());
+             else
+               self.set_string(key, value.cast<std::string>());
+             return;
+           }
+           // No such option. Hand it to the typed setter matching the
+           // value so the solver raises its own error, naming the key.
+           if(py::isinstance<py::str>(value))
+             self.set_string(key, value.cast<std::string>());
+           else if(py::isinstance<py::int_>(value))
+             self.set_int(key, value.cast<int>());
+           else
+             self.set_real(key, value.cast<double>());
+         },
          py::arg("key"), py::arg("value"),
-         "Set an integer-valued option by name.")
-    .def("set", &Solver::set_real,
-         py::arg("key"), py::arg("value"),
-         "Set a real-valued option by name.")
-    .def("set", &Solver::set_string,
-         py::arg("key"), py::arg("value"),
-         "Set a string-valued option by name.")
+         "Set an option by name, with the value interpreted as the\n"
+         "option's declared type.")
     // The same three under their explicit names, mirroring the getters.
     .def("set_int",    &Solver::set_int,    py::arg("key"), py::arg("value"),
          "Set an integer-valued option by name.")

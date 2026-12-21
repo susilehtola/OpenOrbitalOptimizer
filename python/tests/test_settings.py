@@ -47,6 +47,46 @@ def test_settings_roundtrip_string(solver):
     assert solver.settings.error_norm == "fro"
 
 
+# A real-valued setting accepts a Python int. Nothing distinguishes 0
+# from 0.0 as a number, and several real-valued settings document an
+# integer sentinel -- 0 turns the noise floor off, -1 opts out of the
+# Aufbau convergence check -- so these are the values a caller is most
+# likely to type, and routing by the type of the value rather than by
+# the catalog is what rejects them.
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("noise_safety_factor", 0),
+        ("aufbau_convergence_threshold", -1),
+        ("convergence_threshold", 0),
+    ],
+)
+def test_set_real_accepts_int(solver, key, value):
+    solver.set(key, value)
+    assert solver.get_real(key) == pytest.approx(float(value))
+
+
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("noise_safety_factor", 0),
+        ("aufbau_convergence_threshold", -1),
+    ],
+)
+def test_settings_attribute_real_accepts_int(solver, key, value):
+    setattr(solver.settings, key, value)
+    assert getattr(solver.settings, key) == pytest.approx(float(value))
+
+
+def test_set_int_still_routes_to_int(solver):
+    # The catalog, not the value, decides: an int-valued setting given an
+    # int still reaches the integer setter.
+    solver.set("maximum_iterations", 17)
+    assert solver.get_int("maximum_iterations") == 17
+    solver.settings.maximum_iterations = 19
+    assert solver.settings.maximum_iterations == 19
+
+
 def test_settings_methods_uppercase(solver):
     # Stored form is canonical uppercase, per the C++-side normaliser.
     solver.settings.methods = "oda + cg"

@@ -78,7 +78,23 @@ class Settings:
             raise AttributeError(
                 "Setting %r is a read-only diagnostic." % name
             )
-        self._solver.set(name, value)
+        # Dispatch on the catalog type, as __getattr__ does. The
+        # catalog says what a setting is; the Python type of the value
+        # only says how it was written, and for a real setting 0 and 0.0
+        # are the same number written two ways. Several real-valued
+        # settings take a plain integer as a documented sentinel -- 0
+        # turns the noise floor off, -1 opts out of the Aufbau
+        # convergence check -- so routing by the value's type rejects
+        # exactly the values a caller is most likely to type by hand.
+        s = self._solver
+        if t == "real":
+            s.set_real(name, float(value))
+        elif t == "int":
+            s.set_int(name, value)
+        elif t == "string":
+            s.set_string(name, value)
+        else:
+            raise TypeError("Unknown catalog type %r for %r" % (t, name))
 
     def __dir__(self):
         return sorted(self._meta)

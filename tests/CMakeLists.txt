@@ -133,6 +133,25 @@ set_tests_properties(
     COMMAND $<TARGET_FILE:openorbopt-degenerate-occupations>
   )
 
+  # The two places the solver decides which orbitals hold the particles:
+  # the Aufbau filling built from a set of orbital energies, and the
+  # search over per-block particle counts. Both are reached with
+  # caller-supplied orbitals, in whatever order the caller stored them.
+  add_executable(
+    openorbopt-configuration-search-and-filling
+    configuration_search_and_filling.cpp
+  )
+  target_link_libraries(
+    openorbopt-configuration-search-and-filling
+    PRIVATE
+    ${ooo}::OpenOrbitalOptimizer
+  )
+  ooo_apply_test_options(openorbopt-configuration-search-and-filling)
+  add_test(
+    NAME openorbopt/configuration-search-and-filling
+    COMMAND $<TARGET_FILE:openorbopt-configuration-search-and-filling>
+  )
+
   # Contracts the solver can only break through the caller: the
   # occupation vectors it hands the Fock builder, and the Fock count it
   # reports against the builds it asked for.

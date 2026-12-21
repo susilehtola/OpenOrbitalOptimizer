@@ -29,6 +29,7 @@
 #ifndef OPENORBITALOPTIMIZER_QUAD_SUPPORT_HPP
 #define OPENORBITALOPTIMIZER_QUAD_SUPPORT_HPP
 
+#include <complex>
 #include <limits>
 #include <ostream>
 
@@ -46,6 +47,36 @@
 #if !defined(__FLT128_MANT_DIG__) || __LDBL_MANT_DIG__ != __FLT128_MANT_DIG__
 inline std::ostream & operator<<(std::ostream & os, _Float128 x) {
   return os << static_cast<long double>(x);
+}
+
+/// The same insertion for a complex quad, which does not follow from the
+/// one above.
+///
+/// libstdc++ streams a std::complex by inserting its two components from
+/// inside namespace std. Ordinary unqualified lookup there stops at the
+/// first scope holding any declaration of the name, and std is full of
+/// operator<< declarations, so it never reaches the one above in the
+/// global namespace. Argument-dependent lookup does not recover it
+/// either: _Float128 is a built-in type and so contributes no associated
+/// namespace, while the stream contributes only std. What remains are
+/// the member overloads for float, double and long double, each needing
+/// a conversion and all ranking equally -- so streaming a
+/// std::complex<_Float128> is not merely imprecise but ambiguous, and
+/// the quad instantiation fails to compile the moment a caller prints
+/// one.
+///
+/// Inserting the complex itself is what callers actually write, and this
+/// overload is found by the ordinary lookup that runs from their scope.
+/// It beats the std template on partial ordering, holding
+/// std::complex<_Float128> fixed where that one takes any
+/// std::complex<T>, so the components are inserted here -- in the global
+/// namespace, where the operator above is visible -- rather than inside
+/// std, where it is not. The layout matches libstdc++'s own.
+template <class CharT, class Traits>
+std::basic_ostream<CharT, Traits> &
+operator<<(std::basic_ostream<CharT, Traits> & os,
+           const std::complex<_Float128> & z) {
+  return os << CharT('(') << z.real() << CharT(',') << z.imag() << CharT(')');
 }
 #endif
 

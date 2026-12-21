@@ -27,6 +27,8 @@
 
 #include <cmath>
 #include <cstdio>
+#include <limits>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -59,6 +61,7 @@ struct BuilderWitness {
   double worst_low = 0.0;    // most negative occupation seen
   double worst_high = 0.0;   // largest excess over max_occ seen
   double worst_particle = 0.0; // largest |sum n - n_particles| seen
+  double highest_seen = 0.0;   // largest occupation seen, in range or not
   // Largest particle-number deviation the solver is allowed to hand
   // over, filled in from the solver's own catalog once it exists.
   double probe_bound = 0.0;
@@ -99,6 +102,7 @@ SCFSolver<double, double> make_solver(int n_orbital, double n_particles,
       double total = 0.0;
       for (int k = 0; k < n.size(); ++k) {
         total += n(k);
+        witness.highest_seen = std::max(witness.highest_seen, n(k));
         if (n(k) < -tol || n(k) > max_occ + tol) {
           ++witness.out_of_range;
           witness.worst_low = std::min(witness.worst_low, n(k));
@@ -189,8 +193,178 @@ void check_run(int n_orbital, const std::string & methods, int refinements) {
 
 }  // namespace
 
+// The same contract from the other side: the solver refuses an
+// occupation that is not a particle count, rather than passing it on.
+//
+// The check above watches what the solver hands a builder during its own
+// searches. This one hands the solver a bad occupation directly, which
+// is what a defect anywhere upstream of add_entry amounts to. Reporting
+// it here names the occupation; letting it through names whatever the
+// builder makes of it instead -- a DFT functional handed a negative
+// density returns NaN, which arrives back as a NaN energy blamed on the
+// builder, and a model without a functional stays finite and admits the
+// occupation into the history unremarked.
+// The curvature probe against the upper bound.
+//
+// kkt_occupation_refinement_ admits to its active set any orbital whose
+// energy puts it on the wrong side of the chemical potential, including
+// one pinned at full occupancy -- moving exactly those is what the
+// refinement is for. Displacing such an orbital by +kkt_occupation_probe
+// asks the Fock builder to put more particles in an orbital than it can
+// hold, which a density functional answers with a NaN. The displacement
+// has to be taken away from the bound instead.
+void check_probe_near_full_occupancy() {
+  const double max_occ = 1.0;
+  IndexVector blocks_per_particle_type(1);
+  blocks_per_particle_type << 3;
+  Vector<double> maximum_occupation = Vector<double>::Constant(3, max_occ);
+  Vector<double> number_of_particles(1);
+  number_of_particles << 2.0;
+
+  // One level just below the bound, two sharing the rest, with an on-site
+  // repulsion so the orbital energies respond to the occupations and the
+  // refinement has a curvature to find.
+  const double level[3] = {-0.008735, 0.0, 0.0005};
+  const double u = 0.01, v = 0.005;
+  BuilderWitness witness;
+  FockBuilder<double, double> fock_builder =
+      [&](const DensityMatrix<double, double> & dm) {
+        const double tol = 1e-10;
+        ++witness.calls;
+        double energy = 0.0, total = 0.0;
+        FockMatrix<double> F(3);
+        for (int b = 0; b < 3; ++b) {
+          const double n = dm.second[b](0);
+          total += n;
+          witness.highest_seen = std::max(witness.highest_seen, n);
+          if (n < -tol || n > max_occ + tol) {
+            ++witness.out_of_range;
+            witness.worst_low = std::min(witness.worst_low, n);
+            witness.worst_high = std::max(witness.worst_high, n - max_occ);
+          }
+          energy += level[b] * n + 0.5 * u * n * n + (v / 3.0) * n * n * n;
+          F[b] = Matrix<double>::Constant(1, 1,
+                                          level[b] + u * n + v * n * n);
+        }
+        witness.worst_particle =
+            std::max(witness.worst_particle, std::abs(total - 2.0));
+        return FockBuilderReturn<double, double>{energy, F};
+      };
+
+  SCFSolver<double, double> solver(blocks_per_particle_type,
+                                   maximum_occupation, number_of_particles,
+                                   fock_builder, {"a0", "a1", "a2"});
+  solver.set(std::string("verbosity"), 0);
+  const double probe = solver.get_real("kkt_occupation_probe");
+  witness.probe_bound = probe + 1e-10;
+
+  OpenOrbitalOptimizer::Orbitals<double> C(3, Matrix<double>::Identity(1, 1));
+  OpenOrbitalOptimizer::OrbitalOccupations<double> occ(3);
+  // Inside one probe displacement of the bound, which is what puts the
+  // forward difference over it.
+  occ[0] = Vector<double>::Constant(1, max_occ - 0.5 * probe);
+  occ[1] = Vector<double>::Constant(1, 0.5 + 0.5 * probe);
+  occ[2] = Vector<double>::Constant(1, 0.5);
+  solver.initialize_with_orbitals(C, occ);
+
+  bool threw = false;
+  try {
+    solver.run();
+  } catch (const std::logic_error & e) {
+    threw = true;
+    std::printf("  run() threw: %s\n", e.what());
+  }
+  std::printf("  near-full probe: threw = %d, builder calls = %d,"
+              " highest occupation seen = %.17g, excess = %.3e\n",
+              (int) threw, witness.calls, witness.highest_seen,
+              witness.worst_high);
+  REQUIRE(!threw);
+  REQUIRE(witness.out_of_range == 0);
+  // The premise: without an orbital this close to the bound the forward
+  // difference never crosses it and the check says nothing at all.
+  REQUIRE(witness.highest_seen > max_occ - probe);
+  REQUIRE(witness.calls > 0);
+}
+
+void check_add_entry_rejects_unphysical_occupations() {
+  IndexVector blocks_per_particle_type(1);
+  blocks_per_particle_type << 1;
+  Vector<double> maximum_occupation(1);
+  maximum_occupation << 2.0;
+  Vector<double> number_of_particles(1);
+  number_of_particles << 2.0;
+
+  int builds = 0;
+  Matrix<double> h(2, 2);
+  h << -1.0, 0.0, 0.0, 1.0;
+  FockBuilder<double, double> fock_builder =
+      [&](const DensityMatrix<double, double> & dm) {
+        ++builds;
+        Matrix<double> D = Matrix<double>::Zero(2, 2);
+        for (int k = 0; k < 2; ++k)
+          D += dm.second[0](k) * dm.first[0].col(k) * dm.first[0].col(k).transpose();
+        return FockBuilderReturn<double, double>{(h * D).trace(), {h}};
+      };
+
+  SCFSolver<double, double> solver(blocks_per_particle_type, maximum_occupation,
+                                   number_of_particles, fock_builder, {"s"});
+  solver.set(std::string("verbosity"), 0);
+
+  OpenOrbitalOptimizer::Orbitals<double> C(1);
+  C[0] = Matrix<double>::Identity(2, 2);
+  OpenOrbitalOptimizer::OrbitalOccupations<double> occ(1);
+  occ[0] = Vector<double>(2);
+
+  // A physical filling goes through, and does reach the builder.
+  occ[0] << 2.0, 0.0;
+  const int builds_before = builds;
+  solver.add_entry(std::make_pair(C, occ));
+  REQUIRE(builds == builds_before + 1);
+
+  // Below zero and above capacity are both refused, and refused before
+  // the builder is invoked -- the point of checking is to report the
+  // occupation rather than its consequences. A NaN is refused for the
+  // same reason and is the case a range test has to be written for
+  // deliberately: it compares false against both bounds, so asking
+  // whether it is outside them answers no.
+  for (double bad : {-0.25, 2.5, std::numeric_limits<double>::quiet_NaN(),
+                     std::numeric_limits<double>::infinity(),
+                     -std::numeric_limits<double>::infinity()}) {
+    occ[0] << bad, 0.0;
+    const int builds_at_entry = builds;
+    bool threw = false;
+    try {
+      solver.add_entry(std::make_pair(C, occ));
+    } catch (const std::logic_error &) {
+      threw = true;
+    }
+    std::printf("  add_entry(occupation = %+.2f of max 2.00): threw = %d, "
+                "builder called = %d\n",
+                bad, (int) threw, (int) (builds != builds_at_entry));
+    REQUIRE(threw);
+    REQUIRE(builds == builds_at_entry);
+  }
+
+  // Round-off at the bounds is not a defect: occupations are summed over
+  // convex combinations whose weights need not total exactly one, so an
+  // exactly full orbital can arrive a few ulps over capacity.
+  const double ulp = std::numeric_limits<double>::epsilon();
+  for (double edge : {-20.0 * ulp, 2.0 + 40.0 * ulp}) {
+    occ[0] << edge, (edge < 1.0 ? 2.0 : 0.0);
+    bool threw = false;
+    try {
+      solver.add_entry(std::make_pair(C, occ));
+    } catch (const std::logic_error &) {
+      threw = true;
+    }
+    REQUIRE(!threw);
+  }
+}
+
 int main() {
   std::printf("Running occupation probe bound checks\n");
+  check_add_entry_rejects_unphysical_occupations();
+  check_probe_near_full_occupancy();
   // Two and three polytope parameters, across the rotation steps. The
   // joint ARH occupation step moves occupations itself, so it is worth
   // seeing alongside the ones that leave them to the cleanup.
