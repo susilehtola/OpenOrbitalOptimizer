@@ -31,6 +31,7 @@ The library is templated on two types: `SCFSolver<Torb, Tbase>` where `Torb` is 
 - `tests/parallel_determinism.cpp` — verifies that `#ifdef _OPENMP` block-level parallel loops produce bit-identical results against a single-threaded run across real and complex coupled multi-block SCF models.
 - `tests/polytope_and_weight_bounds.cpp` — checks that the solver's search directions and mixing weights stay inside the regions they are defined on: the optimal-damping polytope under negative curvature, the KKT occupation refinement across two particle types and against a pseudo-canonically rotated basis, the A/EDIIS probability simplex (read back through the verbosity-10 log), and the scale the LCIIS rank test compares against, in both `double` and `float`.
 - `tests/{float_real,float_complex,double_complex,quad_real,quad_complex}.cpp` — compile-only template instantiation tests for the non-default `(Torb,Tbase)` pairs.
+- `tests/test_common.hpp` — the shared `REQUIRE` macro and failure counter (`ooo_test::failures`) used by the standalone tests. They count failures and return non-zero at the end rather than aborting, so a run reports every broken check.
 - `tests/settings_api_check.hpp` — included by every instantiation test; forces instantiation of the settings-façade member templates, which explicit class instantiation does not cover.
 - `cmake/` — `OpenOrbitalOptimizerConfig.cmake.in` and an Armadillo-target healing helper for Conda Windows builds.
 
@@ -46,7 +47,15 @@ ctest --output-on-failure --test-dir objdir
 
 A pre-existing `objdir/` is checked into the working tree and is the conventional build directory.
 
-Test dependencies (only required when `OpenOrbitalOptimizer_BUILD_TESTING=ON`, which is the default for top-level builds): Armadillo (always required), Libxc, IntegratorXX, nlohmann_json. CI installs these via conda-forge.
+Test dependencies (only when `OpenOrbitalOptimizer_BUILD_TESTING=ON`, the default for top-level builds): Armadillo for the compatibility shim, and Libxc, IntegratorXX and nlohmann_json for the atomic driver only. The last three are found quietly: without them the driver and its four runs are skipped and the remaining 18 tests still configure, build and pass. CI installs them via conda-forge.
+
+Tests are labelled by tier, so a subset can be run on its own:
+```bash
+ctest --test-dir objdir -L unit           # kernel tests, 0.01 s
+ctest --test-dir objdir -L integration    # solver-level behaviour
+ctest --test-dir objdir -L atomtest       # the atomic driver
+ctest --test-dir objdir -L instantiation  # compile-only checks
+```
 
 CTest targets defined in `tests/CMakeLists.txt`:
 - `openorbopt/atomtest/build` — builds `openorbopt-atomtest`.
