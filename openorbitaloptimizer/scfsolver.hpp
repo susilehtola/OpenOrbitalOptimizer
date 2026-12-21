@@ -5735,6 +5735,16 @@ namespace OpenOrbitalOptimizer {
     /// a builder that throws does not register a build.
     FockBuilderReturn<Torb, Tbase>
     evaluate_fock_(const DensityMatrix<Torb, Tbase> & density) {
+      // Checked before the builder runs, so a bad occupation is reported
+      // as itself rather than as whatever the builder makes of it -- a
+      // negative occupation reaches a DFT functional as a negative
+      // density and comes back as a NaN energy, which is then reported
+      // from wherever the NaN is first noticed rather than from here.
+      // The trial points the damping step and the orbital rotations
+      // build at are occupations the caller never asked for, so this
+      // covers the paths a caller cannot see.
+      validate_occupations_(density.second);
+
       auto fock = fock_builder_(density);
       number_of_fock_evaluations_++;
       return fock;
@@ -5747,6 +5757,10 @@ namespace OpenOrbitalOptimizer {
     std::vector<FockBuilderReturn<Torb, Tbase>>
     evaluate_batch_(const std::vector<DensityMatrix<Torb, Tbase>> & densities) {
       if(batched_fock_builder_) {
+        // The unbatched path below validates through evaluate_fock_, so
+        // this branch has to do it for itself to hold the same contract.
+        for(const auto & dm: densities)
+          validate_occupations_(dm.second);
         auto results = batched_fock_builder_(densities);
         if(results.size() != densities.size()) {
           std::ostringstream oss;
@@ -6643,11 +6657,8 @@ namespace OpenOrbitalOptimizer {
 
     /// Add entry to history, return value is True if energy was lowered
     bool add_entry(const DensityMatrix<Torb, Tbase> & density) {
-      // Check before the builder runs, so a bad occupation is reported
-      // as itself rather than as whatever the builder makes of it.
-      validate_occupations_(density.second);
-
-      // Compute the Fock matrix
+      // Compute the Fock matrix. evaluate_fock_ checks the
+      // occupations before handing them over.
       auto fock = evaluate_fock_(density);
 
       if(verbosity_>=5) {
