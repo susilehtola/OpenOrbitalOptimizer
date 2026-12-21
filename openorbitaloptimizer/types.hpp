@@ -22,9 +22,16 @@
 
 namespace OpenOrbitalOptimizer {
 
-  /// Dense matrix alias.
+  /// Dense matrix alias. The storage order is pinned rather than left to
+  /// Eigen's default, because it is part of the library's contract with
+  /// its callers: the Armadillo shim maps an arma::Mat buffer straight
+  /// into a Matrix and hands a Matrix's buffer straight back, and
+  /// Armadillo is column-major. A consumer translation unit built with
+  /// -DEIGEN_DEFAULT_TO_ROW_MAJOR would silently transpose every matrix
+  /// crossing that boundary instead of failing to compile.
   template <class T>
-  using Matrix = Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>;
+  using Matrix = Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic,
+                               Eigen::ColMajor>;
   /// Dense column-vector alias.
   template <class T>
   using Vector = Eigen::Matrix<T, Eigen::Dynamic, 1>;

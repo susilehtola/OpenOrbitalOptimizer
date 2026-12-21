@@ -337,6 +337,31 @@ set_tests_properties(
       NAME openorbopt/armadillo-compat/build
       COMMAND "${CMAKE_COMMAND}" --build ${CMAKE_BINARY_DIR} --target openorbopt-armadillo-compat
     )
+
+    # The shim converts by passing buffers, so it is only correct while
+    # Matrix stays column-major like arma::Mat. A consumer defining
+    # EIGEN_DEFAULT_TO_ROW_MAJOR gets transposed matrices rather than a
+    # compile error, so this one is built with that macro and run.
+    add_executable(
+      openorbopt-armadillo-storage-order
+      armadillo_storage_order.cpp
+    )
+    target_compile_definitions(
+      openorbopt-armadillo-storage-order
+      PRIVATE
+      EIGEN_DEFAULT_TO_ROW_MAJOR
+    )
+    target_link_libraries(
+      openorbopt-armadillo-storage-order
+      PRIVATE
+      ${ooo}::OpenOrbitalOptimizer
+      armadillo
+    )
+    ooo_apply_test_options(openorbopt-armadillo-storage-order)
+    add_test(
+      NAME openorbopt/armadillo-storage-order
+      COMMAND $<TARGET_FILE:openorbopt-armadillo-storage-order>
+    )
   else()
     message(STATUS "Skipping Armadillo compatibility shim test: Armadillo not found")
   endif()
