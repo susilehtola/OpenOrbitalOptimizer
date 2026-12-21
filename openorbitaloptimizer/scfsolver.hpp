@@ -7338,7 +7338,6 @@ namespace OpenOrbitalOptimizer {
       return best_energy;
     }
 
-  public:
     /// Replace the converged iterate's occupations with an Aufbau
     /// filling, relaxing the orbitals at those occupations before
     /// judging whether the swap was worth making.
@@ -7635,6 +7634,8 @@ namespace OpenOrbitalOptimizer {
       return false;
     }
 
+
+  public:
     /// How far the occupations are from carrying the requested number
     /// of particles: the largest ``|sum(n) - N|`` over the particle
     /// types.
@@ -7665,32 +7666,13 @@ namespace OpenOrbitalOptimizer {
       return worst;
     }
 
-    /// How far the occupations are from Aufbau: the largest occupation
-    /// sitting above the Fermi level, or missing from below it,
-    /// measured against the Aufbau filling of the current orbital
-    /// energies.
-    ///
-    /// Orbitals inside the degenerate cluster the Fermi level lands in
-    /// are exempt, since that is where fractional occupation is
-    /// legitimate; the window is the same
-    /// ``optimal_damping_degeneracy_threshold_`` the ODA skeleton walk
-    /// uses. The comparison is against the whole particle type's
-    /// energy ordering rather than each block's, because the Fermi
-    /// level is filled across blocks and its degeneracies routinely
-    /// span them.
-    ///
-    /// Unlike the particle-number error this *is* a convergence
-    /// measure: the iterate is a mixed density whose occupations are
-    /// only Aufbau once the mixing has collapsed onto the minimiser,
-    /// so this falls as the SCF converges. Returns 0 when the
-    /// occupations are not the solver's to choose.
+  private:
     /// Set while a routine is moving the iterate to trial points and
     /// back rather than starting a fresh calculation. Consulted by
     /// initialize_with_orbitals, which otherwise resets the
     /// Fock-evaluation counter.
     bool relocating_iterate_ = false;
 
-  private:
     // Implementation helpers. These carry the trailing-underscore
     // name the solver uses for its internals, and nothing outside
     // the class calls them.
@@ -8465,6 +8447,25 @@ namespace OpenOrbitalOptimizer {
       return worst;
     }
 
+    /// How far the occupations are from Aufbau: the largest occupation
+    /// sitting above the Fermi level, or missing from below it,
+    /// measured against the Aufbau filling of the current orbital
+    /// energies.
+    ///
+    /// Orbitals inside the degenerate cluster the Fermi level lands in
+    /// are exempt, since that is where fractional occupation is
+    /// legitimate; the window is the same
+    /// ``optimal_damping_degeneracy_threshold_`` the ODA skeleton walk
+    /// uses. The comparison is against the whole particle type's
+    /// energy ordering rather than each block's, because the Fermi
+    /// level is filled across blocks and its degeneracies routinely
+    /// span them.
+    ///
+    /// Unlike the particle-number error this *is* a convergence
+    /// measure: the iterate is a mixed density whose occupations are
+    /// only Aufbau once the mixing has collapsed onto the minimiser,
+    /// so this falls as the SCF converges. Returns 0 when the
+    /// occupations are not the solver's to choose.
     Tbase aufbau_error() const {
       if(orbital_history_.empty() || frozen_occupations_) return 0;
 
