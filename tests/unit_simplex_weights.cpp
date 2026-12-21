@@ -89,6 +89,35 @@ void check_interior(const char * label) {
               (double) r.weights(2), (int) r.exit);
   REQUIRE(r.exit == AEDIISExit::converged);
   for (Eigen::Index i = 0; i < n; ++i) REQUIRE(r.weights(i) > T(0));
+  // Stationarity, not just positivity. With no bound active the
+  // gradient A w + b has to be constant across the coordinates -- that
+  // constant is the multiplier on the sum -- so its spread about its own
+  // mean is what measures convergence. Checking positivity alone would
+  // accept the (1/3, 1/3, 1/3) starting guess.
+  const Vector<T> grad = A * r.weights + b;
+  const T spread = (grad.array() - grad.mean()).matrix().norm();
+  std::printf("  %-16s interior: gradient spread = %.3e\n", label,
+              (double) spread);
+  // The routine stops on a change in the objective below 1e-8, and near
+  // a minimum that change goes as the square of the step, so a gradient
+  // spread of order 1e-4 is what convergence buys -- in float as in
+  // double, the criterion being absolute rather than precision-scaled.
+  // The starting guess of equal weights has a spread of 0.3 here, so
+  // this still tells the two apart by a factor of a few hundred.
+  REQUIRE(spread <= T(1e-3) * (T(1) + grad.cwiseAbs().maxCoeff()));
+}
+
+/// No entries at all. The restart branch reads x(0), so an empty input
+/// has to be turned away before it gets there.
+template <class T>
+void check_empty(const char * label) {
+  Vector<T> b(0);
+  Matrix<T> A(0, 0);
+  const auto r = aediis_weights<T>(b, A);
+  std::printf("  %-16s empty:    size = %d, exit = %d\n", label,
+              (int) r.weights.size(), (int) r.exit);
+  REQUIRE(r.weights.size() == 0);
+  REQUIRE(r.exit == AEDIISExit::trivial);
 }
 
 /// A form that drives the solution hard into one corner. This is the
@@ -146,6 +175,7 @@ void check_zero_first_weight(const char * label) {
 template <class T>
 void run_all(const char * label) {
   check_trivial<T>(label);
+  check_empty<T>(label);
   check_interior<T>(label);
   check_corner<T>(label);
   check_singular<T>(label);

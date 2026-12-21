@@ -12,6 +12,7 @@
 #include "types.hpp"
 #include "eigen_compat.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <functional>
@@ -44,8 +45,13 @@ namespace OpenOrbitalOptimizer {
   template <class Tbase>
   AEDIISResult<Tbase> aediis_weights(const Vector<Tbase> & b,
                                      const Matrix<Tbase> & A) {
-    if(b.size()==1) {
-      // Nothing to optimize
+    if(b.size()<=1) {
+      // Nothing to optimize. Zero entries reaches this too: the restart
+      // branch at the end reads x(0) unconditionally, which on an empty
+      // vector is a read past the end that only an assertions build
+      // reports. Unreachable while the solver is the only caller, since
+      // it passes one term per history entry, but the routine no longer
+      // gets to assume that.
       return {Vector<Tbase>::Ones(b.size()), 0,
               AEDIISExit::trivial, Tbase(0)};
     }

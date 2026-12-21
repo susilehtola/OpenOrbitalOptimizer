@@ -11,6 +11,7 @@
 
 #include "types.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <limits>
 #include <utility>
