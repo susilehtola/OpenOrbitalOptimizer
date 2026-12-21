@@ -248,11 +248,15 @@ namespace OpenOrbitalOptimizer {
   /// column of K left furthest outside the span built so far. It stops
   /// only once the columns -- which span the range of K -- have nothing
   /// left outside that span, at which point every singular value has
-  /// been seen.
+  /// been seen. Each restart opens a new block of the tridiagonal
+  /// matrix, and both the residual bound and the tolerance it is judged
+  /// against are scoped to the block currently being built, so a block
+  /// that is already exhausted cannot certify the one that is not.
   ///
   /// If the
   /// iteration cap is reached without converging to 100 * eps (for example, on
-  /// tightly clustered spectra), falls back to the exact Hermitian
+  /// tightly clustered spectra), or columns remain outside the span with no
+  /// restart left to build from them, falls back to the exact Hermitian
   /// eigendecomposition of -i K rather than approximating with ||K||_F.
   template <class T>
   RealOf<T> spectral_norm_antihermitian(const Matrix<T> & K) {
@@ -341,6 +345,16 @@ namespace OpenOrbitalOptimizer {
     const Vector<R> col_sq = Ks.colwise().squaredNorm().transpose();
     R lam_ref = col_sq.maxCoeff();
 
+    // The restart below leaves the tridiagonal matrix block diagonal, and
+    // the residual bound only describes the block the iteration is
+    // currently in: these track where that block starts and the largest
+    // eigenvalue the finished blocks gave up. A finished block is an
+    // exhausted Krylov space, so its Ritz values are eigenvalues of
+    // Ks^dagger Ks itself rather than estimates, and carrying their
+    // maximum forward loses nothing.
+    Index block_start = 0;
+    R lam_done = R(0);
+
     for (Index m = 0; m < max_steps; ++m) {
       Vector<T> z = Ks * V.col(m);
       Vector<T> w = Ks.adjoint() * z;
@@ -374,17 +388,27 @@ namespace OpenOrbitalOptimizer {
       const bool invariant = (b <= breakdown_tol);
       const bool last = (m + 1 == max_steps);
       if (invariant || last || (m >= 3 && (m % 2 == 1))) {
-        const Index dim = m + 1;
+        // Only the active block. Diagonalising the whole block-diagonal
+        // matrix instead reports the residual of whichever Ritz value
+        // happens to be largest across every block, and a Ritz vector
+        // supported on a finished block has a zero last component: its
+        // residual bound is zero, correctly, because that block is
+        // converged exactly. Read as a statement about K that zero is a
+        // claim the iteration has not earned -- the active block is still
+        // moving, and its own eigenvalues can be the larger ones. The
+        // bound has to come from the block the next step would refine.
+        const Index dim = m + 1 - block_start;
         Matrix<R> T_mat = Matrix<R>::Zero(dim, dim);
         for (Index i = 0; i < dim; ++i) {
-          T_mat(i, i) = alpha[static_cast<size_t>(i)];
+          const size_t idx = static_cast<size_t>(block_start + i);
+          T_mat(i, i) = alpha[idx];
           if (i + 1 < dim) {
-            T_mat(i, i + 1) = beta[static_cast<size_t>(i)];
-            T_mat(i + 1, i) = beta[static_cast<size_t>(i)];
+            T_mat(i, i + 1) = beta[idx];
+            T_mat(i + 1, i) = beta[idx];
           }
         }
         Eigen::SelfAdjointEigenSolver<Matrix<R>> es(T_mat);
-        const R lam_max = std::max(R(0), es.eigenvalues()(dim - 1));
+        const R lam_block = std::max(R(0), es.eigenvalues()(dim - 1));
         const R res_bound = b * std::abs(es.eigenvectors()(dim - 1, dim - 1));
         if (invariant) {
           // A closed Krylov space means this subspace is exhausted, not
@@ -402,49 +426,63 @@ namespace OpenOrbitalOptimizer {
           // span. The columns span the range of Ks, so once none of them
           // has anything left outside it, every singular value has been
           // seen and the subspace maximum is the matrix maximum. Zeroing
-          // beta uncouples the restart in the tridiagonal matrix, so the
-          // new block's eigenvalues are returned alongside those already
-          // found with no bookkeeping of its own, and a Ritz vector
-          // supported only on an exhausted block has a zero last
-          // component and so a zero residual bound -- which is right,
-          // that block is converged exactly.
-          bool restarted = false;
-          if (!last) {
-            const auto Vm = V.leftCols(dim);
-            const Matrix<T> H = Vm.adjoint() * Ks;
-            Index best_col = -1;
-            R best_res = rel_tol * lam_ref;
-            for (Index c = 0; c < n; ++c) {
-              // Orthonormal Vm, so Pythagoras gives the residual without
-              // forming it. The cancellation here is immaterial: this
-              // only ranks the candidates, and the winner's residual is
-              // formed and measured before it is used.
-              const R res_sq = col_sq(c) - H.col(c).squaredNorm();
-              if (res_sq > best_res) {
-                best_res = res_sq;
-                best_col = c;
-              }
-            }
-            if (best_col >= 0) {
-              Vector<T> r = Ks.col(best_col);
-              for (int pass = 0; pass < 2; ++pass) {
-                Vector<T> h = Vm.adjoint() * r;
-                r -= Vm * h;
-              }
-              const R rn = r.norm();
-              if (rn > R(0)) {
-                beta[static_cast<size_t>(m)] = R(0);
-                V.col(m + 1) = r / rn;
-                restarted = true;
-              }
+          // beta uncouples the restart in the tridiagonal matrix, which
+          // keeps the recurrence from reaching back across the join; the
+          // eigenvalues the closed block reached are kept in lam_done
+          // instead, since the convergence test below is scoped to the
+          // block the iteration is working in.
+          lam_done = std::max(lam_done, lam_block);
+
+          // Restart against the whole accumulated basis, not just the
+          // block that closed: the new direction has to be new to every
+          // block, or the iteration walks back into one it has finished.
+          const auto Vm = V.leftCols(m + 1);
+          const Matrix<T> H = Vm.adjoint() * Ks;
+          Index best_col = -1;
+          R best_res = rel_tol * lam_ref;
+          for (Index c = 0; c < n; ++c) {
+            // Orthonormal Vm, so Pythagoras gives the residual without
+            // forming it. The cancellation here is immaterial: this
+            // only ranks the candidates, and the winner's residual is
+            // formed and measured before it is used.
+            const R res_sq = col_sq(c) - H.col(c).squaredNorm();
+            if (res_sq > best_res) {
+              best_res = res_sq;
+              best_col = c;
             }
           }
-          if (!restarted)
-            return scale * std::sqrt(lam_max);
-          continue;
+          if (best_col < 0)
+            // The columns span the range of Ks, so with none of them left
+            // outside the basis every singular value has been seen and the
+            // largest the finished blocks gave is the largest there is.
+            return scale * std::sqrt(lam_done);
+          if (!last) {
+            Vector<T> r = Ks.col(best_col);
+            for (int pass = 0; pass < 2; ++pass) {
+              Vector<T> h = Vm.adjoint() * r;
+              r -= Vm * h;
+            }
+            const R rn = r.norm();
+            if (rn > R(0)) {
+              beta[static_cast<size_t>(m)] = R(0);
+              V.col(m + 1) = r / rn;
+              block_start = m + 1;
+              continue;
+            }
+          }
+          // Columns are left over but no restart can be built from them,
+          // either because this was the last step or because the winner
+          // collapsed into the basis under reorthogonalisation. Anything
+          // returned here would be the norm of a part of Ks, so take the
+          // exact eigenvalues instead.
+          break;
         }
-        if (lam_max > R(0) && res_bound <= rel_tol * lam_max)
-          return scale * std::sqrt(lam_max + res_bound);
+        // Judge the residual against the active block's own Ritz value.
+        // Measuring it against the maximum over the finished blocks too
+        // would restore exactly the masking this scoping removes, in the
+        // milder form of a threshold loosened by another block's spectrum.
+        if (lam_block > R(0) && res_bound <= rel_tol * lam_block)
+          return scale * std::sqrt(std::max(lam_done, lam_block + res_bound));
         if (last)
           break;
       }

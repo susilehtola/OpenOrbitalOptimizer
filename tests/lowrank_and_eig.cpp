@@ -334,6 +334,80 @@ void test_spectral_norm_breakdown_scale() {
   REQUIRE(std::abs(est - 1.05f) <= 1e-3f);
 }
 
+// A second block whose largest singular value is above the first
+// block's, reached only after the first block has closed.
+//
+// The restart leaves the tridiagonal matrix block diagonal. A Ritz
+// vector supported on a block that has already closed has a zero last
+// component, so a residual bound taken across the whole matrix reads as
+// zero the moment that block holds the largest Ritz value -- which it
+// does, until the still-growing block overtakes it. Judged over the
+// whole matrix the iteration therefore stops on the closed block's
+// eigenvalue and never reaches the larger one in the open block.
+void test_spectral_norm_restart_not_truncated() {
+  const Index n1 = 10, n2 = 15, N = n1 + n2;
+
+  // The seed the solver builds, so the second block can be made to
+  // annihilate its own part of it and force the restart.
+  Vector<double> u = spectral_norm_seed<double>(N);
+
+  // Block two: 100 once, then 50s, with the seed direction projected out
+  // so the Krylov space cannot find it from the seed alone.
+  Matrix<double> A(n2, n2);
+  A.col(0) = u.segment(n1, n2).normalized();
+  for (Index c = 1; c < n2; ++c)
+    for (Index r = 0; r < n2; ++r)
+      A(r, c) = std::sin(double((r + 1) * (c + 2)) * 1.13 + double(c));
+  Eigen::HouseholderQR<Matrix<double>> qr(A);
+  const Matrix<double> Q =
+      qr.householderQ() * Matrix<double>::Identity(n2, n2);
+  Matrix<double> B = Matrix<double>::Zero(n2, n2);
+  B(1, 2) = 100.0;
+  B(2, 1) = -100.0;
+  for (Index i = 3; i + 1 < n2; i += 2) {
+    B(i, i + 1) = 50.0;
+    B(i + 1, i) = -50.0;
+  }
+  Matrix<double> K2 = Q * B * Q.transpose();
+  const Vector<double> q0 = u.segment(n1, n2).normalized();
+  const Matrix<double> P =
+      Matrix<double>::Identity(n2, n2) - q0 * q0.transpose();
+  K2 = P * K2 * P;
+  K2 = 0.5 * (K2 - K2.transpose());
+
+  // Block one: five distinct singular values, all below 100, so it
+  // closes after five steps holding the largest Ritz value so far.
+  Matrix<double> K = Matrix<double>::Zero(N, N);
+  const double sigma[5] = {95.0, 80.0, 65.0, 50.0, 35.0};
+  for (int i = 0; i < 5; ++i) {
+    K(2 * i, 2 * i + 1) = sigma[i];
+    K(2 * i + 1, 2 * i) = -sigma[i];
+  }
+  K.block(n1, n1, n2, n2) = K2;
+
+  // The premise: the seed really is blind to the second block, so the
+  // first block is what the iteration starts in.
+  const Vector<double> v0 = K * u;
+  REQUIRE(v0.segment(n1, n2).norm() <= 1e-10 * v0.norm());
+
+  const double est = spectral_norm_antihermitian(K);
+  // Against the dense eigenvalues rather than the constant 100, so the
+  // reference cannot drift from the matrix actually built.
+  Matrix<std::complex<double>> KI =
+      K.cast<std::complex<double>>() * std::complex<double>(0.0, -1.0);
+  KI = 0.5 * (KI + KI.adjoint().eval());
+  Vector<double> ev;
+  Matrix<std::complex<double>> vecs;
+  sym_eig(KI, ev, vecs, false);
+  const double exact = ev.cwiseAbs().maxCoeff();
+  std::printf("  restart not truncated: est = %.6f, exact = %.6f\n", est,
+              exact);
+  REQUIRE(std::abs(est - exact) <= 1e-10 * exact);
+  // The defect returns the first block's 95 exactly, so pin that it is
+  // not any of the first block's singular values being reported.
+  REQUIRE(est > sigma[0] + 1.0);
+}
+
 template <class T>
 void test_lowrank_expm_type(const char * label) {
   using R = RealOf<T>;
@@ -556,6 +630,7 @@ int main() {
   test_spectral_norm_edge_cases<std::complex<float>>("complex<float>");
   test_spectral_norm_edge_cases<std::complex<double>>("complex<double>");
   test_spectral_norm_breakdown_scale();
+  test_spectral_norm_restart_not_truncated();
 
   test_lowrank_expm_type<float>("float");
   test_lowrank_expm_type<double>("double");
