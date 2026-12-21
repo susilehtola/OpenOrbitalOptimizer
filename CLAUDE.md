@@ -14,6 +14,7 @@ The library is templated on two types: `SCFSolver<Torb, Tbase>` where `Torb` is 
 - `openorbitaloptimizer/types.hpp` — library typedefs (`Matrix<T>`, `Vector<T>`, `IndexVector`, `FockBuilder`, and the per-block container shorthands) over Eigen.
 - `openorbitaloptimizer/eigen_compat.hpp` — small inline helpers filling gaps in Eigen's API (`vectorise_real_imag`, `find_indices_where`, `sort_index_ascending`, `has_nan`/`has_inf`, `expm_antihermitian`, `sym_eig`, `spectral_norm_antihermitian`, `apply_expm_antihermitian_lowrank`).
 - `openorbitaloptimizer/polytope_qp.hpp` — the product-of-simplices QP (`HelperRoutines::solve_polytope_qp`) used by the ODA step and the relaxed occupation search. Depends on nothing but `types.hpp`, so it can be included and tested on its own.
+- `openorbitaloptimizer/simplex_weights.hpp` — the A/EDIIS weight minimisation (`HelperRoutines::aediis_weights`) over the probability simplex. Returns how it finished rather than logging it, so the solver prints the diagnostics and the routine stays free of the log sink.
 - `openorbitaloptimizer/quad_support.hpp` — opt-in `_Float128` glue: `numeric_limits`, math overloads and `Eigen::NumTraits`. Only include it if you want quad precision.
 - `openorbitaloptimizer/armadillo_compat.hpp` — opt-in compatibility shim exposing the pre-Eigen Armadillo-typed API, kept so downstream Armadillo-only codes (e.g. ERKALE) need not migrate. The core library does not depend on Armadillo.
 - `tests/atomtest.cpp` — the main functional test: an atomic SCF/DFT driver using a radial grid (IntegratorXX), Libxc functionals, and BSE-format JSON or ADF-format STO basis sets. Has restricted, unrestricted, and nuclear-electronic-orbital (NEO) drivers. CLI parsed via `tests/cmdline.h`.
@@ -24,6 +25,7 @@ The library is templated on two types: `SCFSolver<Torb, Tbase>` where `Torb` is 
 - `tests/fixed_block_counts.cpp` — verifies that `fixed_number_of_particles_per_block()` pins per-block electron counts across DIIS, ODA, orbital rotations, and post-convergence checks while preserving within-block Aufbau and degeneracy handling.
 - `tests/lowrank_and_eig.cpp` — unit tests for `sym_eig`, `spectral_norm_antihermitian` (including the exact eigensolve fallback on clustered spectra), `apply_expm_antihermitian_lowrank`, zero-GEMM `diis_error_norm` (including verbosity 20/30 diagnostics), and large degenerate-frontier ODA.
 - `tests/unit_polytope_qp.cpp` — unit tests for `solve_polytope_qp` that include only `polytope_qp.hpp`: feasibility and model value on every case, the exact interior minimum, binding and independent sum caps, indefinite curvature, and the zero-axis polytope.
+- `tests/unit_simplex_weights.cpp` — unit tests for `aediis_weights`: the simplex property on the returned weights, the trivial one-entry exit, an interior minimum, a corner-seeking form, a singular quadratic form whose step divides by zero, and the zero-norm trailing matrix.
 - `tests/armadillo_storage_order.cpp` — built with `-DEIGEN_DEFAULT_TO_ROW_MAJOR` and run, checking each one-way Armadillo conversion. The shim passes buffers, so it is correct only while `Matrix` stays column-major, and a round trip transposes twice and hides the error.
 - `tests/occupation_probe_bounds.cpp` — checks from inside the Fock builder that every occupation vector the solver hands a caller is inside `[0, max_occ]` and conserves particle number up to `kkt_occupation_probe`, and that the reported Fock-evaluation count never exceeds the builds actually requested.
 - `tests/parallel_determinism.cpp` — verifies that `#ifdef _OPENMP` block-level parallel loops produce bit-identical results against a single-threaded run across real and complex coupled multi-block SCF models.
@@ -52,7 +54,7 @@ CTest targets defined in `tests/CMakeLists.txt`:
 - `openorbopt/atomtest/run2` — open-shell oxygen (M=3) with PBE/cc-pVDZ.
 - `openorbopt/atomtest/iron-unrestricted`, `openorbopt/atomtest/iron-restricted` — transition-metal fractional-occupation tests with `ODA + ARH`.
 - `openorbopt/settings/roundtrip`, `openorbopt/degenerate-occupations`, `openorbopt/occupation-probe-bounds`, `openorbopt/polytope-and-weight-bounds`, `openorbopt/arh-hessian`, `openorbopt/fixed-block-counts`, `openorbopt/lowrank-eig`, `openorbopt/parallel-determinism` — standalone solver unit and determinism tests.
-- `openorbopt/unit/polytope-qp` — kernel unit test, compiled against a single stateless header.
+- `openorbopt/unit/polytope-qp`, `openorbopt/unit/simplex-weights` — kernel unit tests, each compiled against a single stateless header.
 - `openorbopt/armadillo-storage-order` — the shim's storage-order contract, compiled with `EIGEN_DEFAULT_TO_ROW_MAJOR`.
 - `openorbopt/{float-real,float-complex,double-complex,quad-real,quad-complex}/build` and `openorbopt/armadillo-compat/build` — compile-only checks for alternate template instantiations and the Armadillo shim (these targets are `EXCLUDE_FROM_ALL`).
 
