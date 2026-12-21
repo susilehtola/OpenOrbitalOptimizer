@@ -10,9 +10,11 @@ The library is templated on two types: `SCFSolver<Torb, Tbase>` where `Torb` is 
 
 ## Layout
 
-- `openorbitaloptimizer/scfsolver.hpp` — the entire SCF solver as one header (~4800 lines). All public API lives in `class SCFSolver`; the `public:` section starts around line 3440. Includes DIIS/EDIIS/ADIIS history mixing, the optimal-damping (ODA) polytope step, preconditioned CG / L-BFGS orbital rotations, and Aufbau occupation logic across arbitrary numbers of particle types and symmetry blocks.
+- `openorbitaloptimizer/scfsolver.hpp` — the SCF solver, almost all of it in one header (roughly nine and a half thousand lines). All public API lives in `class SCFSolver`, which starts its public section about two thirds of the way down; everything above that, and the implementation helpers fenced off in `private:` sections between the public ones, is internal. Grep for `^  public:` rather than trusting a line number here. Stateless numerical kernels live in sibling headers (see `polytope_qp.hpp`) rather than as private methods. Includes DIIS/EDIIS/ADIIS history mixing, the optimal-damping (ODA) polytope step, preconditioned CG / L-BFGS orbital rotations, and Aufbau occupation logic across arbitrary numbers of particle types and symmetry blocks.
 - `openorbitaloptimizer/types.hpp` — library typedefs (`Matrix<T>`, `Vector<T>`, `IndexVector`, `FockBuilder`, and the per-block container shorthands) over Eigen.
 - `openorbitaloptimizer/eigen_compat.hpp` — small inline helpers filling gaps in Eigen's API (`vectorise_real_imag`, `find_indices_where`, `sort_index_ascending`, `has_nan`/`has_inf`, `expm_antihermitian`, `sym_eig`, `spectral_norm_antihermitian`, `apply_expm_antihermitian_lowrank`).
+- `openorbitaloptimizer/polytope_qp.hpp` — the product-of-simplices QP (`HelperRoutines::solve_polytope_qp`) used by the ODA step and the relaxed occupation search. Depends on nothing but `types.hpp`, so it can be included and tested on its own.
+- `openorbitaloptimizer/simplex_weights.hpp` — the A/EDIIS weight minimisation (`HelperRoutines::aediis_weights`) over the probability simplex. Returns how it finished rather than logging it, so the solver prints the diagnostics and the routine stays free of the log sink.
 - `openorbitaloptimizer/quad_support.hpp` — opt-in `_Float128` glue: `numeric_limits`, math overloads and `Eigen::NumTraits`. Only include it if you want quad precision.
 - `openorbitaloptimizer/armadillo_compat.hpp` — opt-in compatibility shim exposing the pre-Eigen Armadillo-typed API, kept so downstream Armadillo-only codes (e.g. ERKALE) need not migrate. The core library does not depend on Armadillo.
 - `tests/atomtest.cpp` — the main functional test: an atomic SCF/DFT driver using a radial grid (IntegratorXX), Libxc functionals, and BSE-format JSON or ADF-format STO basis sets. Has restricted, unrestricted, and nuclear-electronic-orbital (NEO) drivers. CLI parsed via `tests/cmdline.h`.
@@ -22,10 +24,15 @@ The library is templated on two types: `SCFSolver<Torb, Tbase>` where `Torb` is 
 - `tests/arh_hessian.cpp` — validates ARH curvature-pair conventions against numerically differentiated gradients on a coupled two-particle-type model.
 - `tests/fixed_block_counts.cpp` — verifies that `fixed_number_of_particles_per_block()` pins per-block electron counts across DIIS, ODA, orbital rotations, and post-convergence checks while preserving within-block Aufbau and degeneracy handling.
 - `tests/lowrank_and_eig.cpp` — unit tests for `sym_eig`, `spectral_norm_antihermitian` (including the exact eigensolve fallback on clustered spectra), `apply_expm_antihermitian_lowrank`, zero-GEMM `diis_error_norm` (including verbosity 20/30 diagnostics), and large degenerate-frontier ODA.
+- `tests/configuration_search_and_filling.cpp` — the Aufbau filling order against an energy-sorted control, and the three exits from `brute_force_search_for_lowest_configuration` (single block, reference-configuration exit keeping its per-block pinning, and no guess at all).
+- `tests/unit_polytope_qp.cpp` — unit tests for `solve_polytope_qp` that include only `polytope_qp.hpp`: feasibility and model value on every case, the exact interior minimum, binding and independent sum caps, indefinite curvature, and the zero-axis polytope.
+- `tests/unit_simplex_weights.cpp` — unit tests for `aediis_weights`: the simplex property on the returned weights, the trivial one-entry exit, an interior minimum, a corner-seeking form, a singular quadratic form whose step divides by zero, and the zero-norm trailing matrix.
+- `tests/armadillo_storage_order.cpp` — built with `-DEIGEN_DEFAULT_TO_ROW_MAJOR` and run, checking each one-way Armadillo conversion. The shim passes buffers, so it is correct only while `Matrix` stays column-major, and a round trip transposes twice and hides the error.
 - `tests/occupation_probe_bounds.cpp` — checks from inside the Fock builder that every occupation vector the solver hands a caller is inside `[0, max_occ]` and conserves particle number up to `kkt_occupation_probe`, and that the reported Fock-evaluation count never exceeds the builds actually requested.
 - `tests/parallel_determinism.cpp` — verifies that `#ifdef _OPENMP` block-level parallel loops produce bit-identical results against a single-threaded run across real and complex coupled multi-block SCF models.
 - `tests/polytope_and_weight_bounds.cpp` — checks that the solver's search directions and mixing weights stay inside the regions they are defined on: the optimal-damping polytope under negative curvature, the KKT occupation refinement across two particle types and against a pseudo-canonically rotated basis, the A/EDIIS probability simplex (read back through the verbosity-10 log), and the scale the LCIIS rank test compares against, in both `double` and `float`.
 - `tests/{float_real,float_complex,double_complex,quad_real,quad_complex}.cpp` — compile-only template instantiation tests for the non-default `(Torb,Tbase)` pairs.
+- `tests/test_common.hpp` — the shared `REQUIRE` macro and failure counter (`ooo_test::failures`) used by the standalone tests. They count failures and return non-zero at the end rather than aborting, so a run reports every broken check.
 - `tests/settings_api_check.hpp` — included by every instantiation test; forces instantiation of the settings-façade member templates, which explicit class instantiation does not cover.
 - `cmake/` — `OpenOrbitalOptimizerConfig.cmake.in` and an Armadillo-target healing helper for Conda Windows builds.
 
@@ -41,14 +48,24 @@ ctest --output-on-failure --test-dir objdir
 
 A pre-existing `objdir/` is checked into the working tree and is the conventional build directory.
 
-Test dependencies (only required when `OpenOrbitalOptimizer_BUILD_TESTING=ON`, which is the default for top-level builds): Armadillo (always required), Libxc, IntegratorXX, nlohmann_json. CI installs these via conda-forge.
+Test dependencies (only when `OpenOrbitalOptimizer_BUILD_TESTING=ON`, the default for top-level builds): Armadillo for the compatibility shim, and Libxc, IntegratorXX and nlohmann_json for the atomic driver only. The last three are found quietly: without them the driver and its four runs are skipped and the remaining 18 tests still configure, build and pass. CI installs them via conda-forge.
+
+Tests are labelled by tier, so a subset can be run on its own:
+```bash
+ctest --test-dir objdir -L unit           # kernel tests, 0.01 s
+ctest --test-dir objdir -L integration    # solver-level behaviour
+ctest --test-dir objdir -L atomtest       # the atomic driver
+ctest --test-dir objdir -L instantiation  # compile-only checks
+```
 
 CTest targets defined in `tests/CMakeLists.txt`:
 - `openorbopt/atomtest/build` — builds `openorbopt-atomtest`.
 - `openorbopt/atomtest/run1` — closed-shell oxygen with PBE/cc-pVDZ.
 - `openorbopt/atomtest/run2` — open-shell oxygen (M=3) with PBE/cc-pVDZ.
 - `openorbopt/atomtest/iron-unrestricted`, `openorbopt/atomtest/iron-restricted` — transition-metal fractional-occupation tests with `ODA + ARH`.
-- `openorbopt/settings/roundtrip`, `openorbopt/degenerate-occupations`, `openorbopt/occupation-probe-bounds`, `openorbopt/polytope-and-weight-bounds`, `openorbopt/arh-hessian`, `openorbopt/fixed-block-counts`, `openorbopt/lowrank-eig`, `openorbopt/parallel-determinism` — standalone solver unit and determinism tests.
+- `openorbopt/settings/roundtrip`, `openorbopt/degenerate-occupations`, `openorbopt/occupation-probe-bounds`, `openorbopt/polytope-and-weight-bounds`, `openorbopt/configuration-search-and-filling`, `openorbopt/arh-hessian`, `openorbopt/fixed-block-counts`, `openorbopt/lowrank-eig`, `openorbopt/parallel-determinism` — standalone solver unit and determinism tests.
+- `openorbopt/unit/polytope-qp`, `openorbopt/unit/simplex-weights` — kernel unit tests, each compiled against a single stateless header.
+- `openorbopt/armadillo-storage-order` — the shim's storage-order contract, compiled with `EIGEN_DEFAULT_TO_ROW_MAJOR`.
 - `openorbopt/{float-real,float-complex,double-complex,quad-real,quad-complex}/build` and `openorbopt/armadillo-compat/build` — compile-only checks for alternate template instantiations and the Armadillo shim (these targets are `EXCLUDE_FROM_ALL`).
 
 Run a single test by name, e.g.:
@@ -67,7 +84,7 @@ Other notable flags: `--Q` (charge), `--restricted` (-1=auto), `--Ngrid`, `--sto
 ## Conventions
 
 - Mozilla Public License 2.0; preserve the MPL header on existing files and add it to new ones.
-- The solver is a single header. Keep the public API on `SCFSolver` and put helper utilities in the existing namespaces (`OpenOrbitalOptimizer`, `OpenOrbitalOptimizer::HelperRoutines`).
+- Keep the public API on `SCFSolver` and put helper utilities in the existing namespaces (`OpenOrbitalOptimizer`, `OpenOrbitalOptimizer::HelperRoutines`). A routine that reads no solver state belongs in a sibling header in `HelperRoutines` rather than as a private method, so it can be unit-tested without building the solver; everything that touches the history, the settings or the Fock builder stays in `scfsolver.hpp`.
 - Solver options are configured through the string-keyed façade — `set(key, value)`, `get_real`/`get_int`/`get_string(key)`, and the static `options()` catalog. There are no per-option typed accessors. Each option is one `Setting<T>` member holding its own value, key, doc and (optionally) a validator; `options()`, `set_*` and `get_*` all read off the settings themselves, so there is no catalog entry or dispatch branch to keep in step. Adding a knob is **one declaration** — each `Setting` registers itself with the `SettingRegistry settings_` member passed to its constructor, so there is no list to append to. Declare new settings after `settings_` (members initialise in declaration order). The registry stores offsets rather than addresses so that the façade survives a copy or a move of the solver. `Setting<T>` converts implicitly to `const T &`, so the member is used like a plain value elsewhere in the solver. Pass `writable = false` for a read-only diagnostic, a `Hook` (`T (SCFSolver::*)(const T &) const`) when the setter must validate or canonicalise, and a `Source` (`T (SCFSolver::*)() const`) when the getter must recompute.
 - The library does not depend on Libxc/IntegratorXX/nlohmann_json — only the tests do. Do not introduce these (or any other) dependencies into `openorbitaloptimizer/`.
 - Use `Tbase(...)` for numeric literals in solver arithmetic; a bare `double` literal silently promotes the computation to double precision in the `float` and `_Float128` instantiations.

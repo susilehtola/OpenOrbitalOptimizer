@@ -29,17 +29,10 @@ using OpenOrbitalOptimizer::Matrix;
 using OpenOrbitalOptimizer::SCFSolver;
 using OpenOrbitalOptimizer::Vector;
 
+#include "test_common.hpp"
+
 namespace {
 
-int failures = 0;
-
-#define REQUIRE(cond)                                                   \
-  do {                                                                  \
-    if (!(cond)) {                                                      \
-      std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond);       \
-      ++failures;                                                       \
-    }                                                                   \
-  } while (0)
 
 // Multi-block model mirroring an excited non-Aufbau atomic configuration:
 //   alpha blocks: m=0 (2 electrons), m=+1 (0), m=-1 (0), m=+2 (1)
@@ -363,8 +356,8 @@ int main() {
   check_intrablock_degeneracy_with_fixed_counts("DIIS + ODA + ARH", 1);
   check_intrablock_inversion_detected();
 
-  if (failures) {
-    std::printf("%d failure(s)\n", failures);
+  if (ooo_test::failures) {
+    std::printf("%d failure(s)\n", ooo_test::failures);
     return 1;
   }
   std::printf("All fixed_block_counts checks passed\n");

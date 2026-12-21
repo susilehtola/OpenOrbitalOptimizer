@@ -36,17 +36,10 @@ using OpenOrbitalOptimizer::FockBuilderReturn;
 using OpenOrbitalOptimizer::DensityMatrix;
 using OpenOrbitalOptimizer::FockMatrix;
 
+#include "test_common.hpp"
+
 namespace {
 
-int failures = 0;
-
-#define REQUIRE(cond)                                                   \
-  do {                                                                  \
-    if (!(cond)) {                                                      \
-      std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond);       \
-      ++failures;                                                       \
-    }                                                                   \
-  } while (0)
 
 // A model whose Fermi level is degenerate across three orbitals, with
 // genuine orbital freedom underneath it.
@@ -195,8 +188,8 @@ int main() {
     REQUIRE(std::abs(total - 2.0) <= 1e-10);
   }
 
-  if (failures) {
-    std::printf("%d failure(s)\n", failures);
+  if (ooo_test::failures) {
+    std::printf("%d failure(s)\n", ooo_test::failures);
     return 1;
   }
   std::printf("All degenerate-occupation checks passed\n");

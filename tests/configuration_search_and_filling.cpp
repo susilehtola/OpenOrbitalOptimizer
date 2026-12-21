@@ -37,17 +37,10 @@ using OpenOrbitalOptimizer::OrbitalOccupations;
 using OpenOrbitalOptimizer::SCFSolver;
 using OpenOrbitalOptimizer::Vector;
 
+#include "test_common.hpp"
+
 namespace {
 
-int failures = 0;
-
-#define REQUIRE(cond)                                                   \
-  do {                                                                  \
-    if (!(cond)) {                                                      \
-      std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond);       \
-      ++failures;                                                       \
-    }                                                                   \
-  } while (0)
 
 // A two-block particle type holding one particle, with the lowest
 // orbital energy stored second rather than first.
@@ -255,8 +248,8 @@ int main() {
   check_reference_exit_keeps_pinning();
   check_search_without_guess_throws();
 
-  if (failures) {
-    std::printf("%d failure(s)\n", failures);
+  if (ooo_test::failures) {
+    std::printf("%d failure(s)\n", ooo_test::failures);
     return 1;
   }
   std::printf("All configuration_search_and_filling checks passed\n");

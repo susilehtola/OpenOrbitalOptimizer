@@ -41,17 +41,10 @@ using OpenOrbitalOptimizer::Orbitals;
 using OpenOrbitalOptimizer::SCFSolver;
 using OpenOrbitalOptimizer::Vector;
 
+#include "test_common.hpp"
+
 namespace {
 
-int failures = 0;
-
-#define REQUIRE(cond)                                                   \
-  do {                                                                  \
-    if (!(cond)) {                                                      \
-      std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond);       \
-      ++failures;                                                       \
-    }                                                                   \
-  } while (0)
 
 // Literal bit-exact comparison (intentionally distinguishes -0.0 from +0.0
 // and distinct NaN payloads) to pin strict bit-reproducibility across threads.
@@ -233,8 +226,8 @@ int main() {
   check_bit_identical<std::complex<double>>("complex", parallel_threads, "DIIS + ODA + LBFGS", "rms");
   check_bit_identical<std::complex<double>>("complex", parallel_threads, "ODA + LBFGS", "rms");
 
-  if (failures) {
-    std::printf("%d failure(s)\n", failures);
+  if (ooo_test::failures) {
+    std::printf("%d failure(s)\n", ooo_test::failures);
     return 1;
   }
   std::printf("All OpenMP parallel determinism checks passed\n");
