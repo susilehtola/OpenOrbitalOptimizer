@@ -10,6 +10,7 @@
 
 
 
+* `#include <complex>`
 * `#include <limits>`
 * `#include <ostream>`
 * `#include <Eigen/Core>`
@@ -65,6 +66,7 @@
 | Type | Name |
 | ---: | :--- |
 |  std::ostream & | [**operator&lt;&lt;**](#function-operator) (std::ostream & os, \_Float128 x) <br> |
+|  std::basic\_ostream&lt; CharT, Traits &gt; & | [**operator&lt;&lt;**](#function-operator_1) (std::basic\_ostream&lt; CharT, Traits &gt; & os, const std::complex&lt; \_Float128 &gt; & z) <br> |
 
 
 
@@ -120,6 +122,33 @@ Requirements for consumers of this header:
 
 
 On targets where long double already is binary128 (aarch64, PowerPC IEEE long double, ...) the existing operator&lt;&lt;(long double) is an exact match for \_Float128 too, and adding our overload would itself create an ambiguity. Skip it there. 
+
+
+        
+
+<hr>
+
+
+
+### function operator&lt;&lt; 
+
+```C++
+template<class CharT, class Traits>
+std::basic_ostream< CharT, Traits > & operator<< (
+    std::basic_ostream< CharT, Traits > & os,
+    const std::complex< _Float128 > & z
+) 
+```
+
+
+
+The same insertion for a complex quad, which does not follow from the one above.
+
+
+libstdc++ streams a std::complex by inserting its two components from inside namespace std. Ordinary unqualified lookup there stops at the first scope holding any declaration of the name, and std is full of operator&lt;&lt; declarations, so it never reaches the one above in the global namespace. Argument-dependent lookup does not recover it either: \_Float128 is a built-in type and so contributes no associated namespace, while the stream contributes only std. What remains are the member overloads for float, double and long double, each needing a conversion and all ranking equally  so streaming a std::complex&lt;\_Float128&gt; is not merely imprecise but ambiguous, and the quad instantiation fails to compile the moment a caller prints one.
+
+
+Inserting the complex itself is what callers actually write, and this overload is found by the ordinary lookup that runs from their scope. It beats the std template on partial ordering, holding std::complex&lt;\_Float128&gt; fixed where that one takes any std::complex&lt;T&gt;, so the components are inserted here  in the global namespace, where the operator above is visible  rather than inside std, where it is not. The layout matches libstdc++'s own. 
 
 
         

@@ -796,11 +796,15 @@
         </briefdescription>
         <detaileddescription>
 <para>Spectral norm ||K||_2 = sigma_max(K) = max |lambda(-i K)| of an anti-Hermitian matrix K = -K^\dagger.</para>
-<para>Runs up to min(N, 32) steps of reorthogonalised Lanczos on the Hermitian positive-semidefinite operator K^\dagger K (staying in real arithmetic for real K) until either an invariant subspace is reached or the Ritz residual bound satisfies res_bound &lt;= 100 * eps * lam_max (scaling with <ref refid="namespaceOpenOrbitalOptimizer_1ab6d3889d9982a2c18039ede09d74a583" kindref="member">RealOf&lt;T&gt;</ref> so float, double, and _Float128 each keep full working precision). When converged via the residual criterion, returns sqrt(lam_max + res_bound) so the norm is accurate to O(eps) and never under-estimated. If the iteration cap is reached without converging to 100 * eps (for example, on tightly clustered spectra), falls back to the exact Hermitian eigendecomposition of -i K rather than approximating with ||K||_F. </para>
+<para>A K holding a non-finite entry has no spectral norm and is reported as NaN, which zero cannot do: zero is also the norm of K = 0.</para>
+<para>Otherwise K is scaled to unit largest magnitude and the factor is restored on the way out. The iteration runs on K^\dagger K, which squares the singular values, so unscaled it could only measure a K whose norm is within the square root of the type&apos;s range <ndash/> outside that the spectrum underflows to zero or overflows to infinity.</para>
+<para>Runs up to min(N, 32) steps of reorthogonalised Lanczos on the Hermitian positive-semidefinite operator K^\dagger K (staying in real arithmetic for real K) until the Ritz residual bound satisfies res_bound &lt;= 100 * eps * lam_max (scaling with <ref refid="namespaceOpenOrbitalOptimizer_1ab6d3889d9982a2c18039ede09d74a583" kindref="member">RealOf&lt;T&gt;</ref> so float, double, and _Float128 each keep full working precision). When converged via the residual criterion, returns sqrt(lam_max + res_bound) so the norm is accurate to O(eps) and never under-estimated.</para>
+<para>Reaching an invariant subspace does not end it. A reducible K has subspaces no Krylov iteration can cross, and the subspace maximum is then not the matrix maximum, so the iteration restarts from the column of K left furthest outside the span built so far. It stops only once the columns <ndash/> which span the range of K <ndash/> have nothing left outside that span, at which point every singular value has been seen. Each restart opens a new block of the tridiagonal matrix, and both the residual bound and the tolerance it is judged against are scoped to the block currently being built, so a block that is already exhausted cannot certify the one that is not.</para>
+<para>If the iteration cap is reached without converging to 100 * eps (for example, on tightly clustered spectra), or columns remain outside the span with no restart left to build from them, falls back to the exact Hermitian eigendecomposition of -i K rather than approximating with ||K||_F. </para>
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/eigen_compat.hpp" line="239" column="10" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="239" bodyend="348"/>
+        <location file="openorbitaloptimizer/eigen_compat.hpp" line="262" column="10" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="262" bodyend="502"/>
       </memberdef>
       <memberdef kind="function" id="namespaceOpenOrbitalOptimizer_1a375d462da1d1b56223e0ce6216f61e43" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
@@ -836,7 +840,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/eigen_compat.hpp" line="358" column="10" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="358" bodyend="477"/>
+        <location file="openorbitaloptimizer/eigen_compat.hpp" line="512" column="10" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="512" bodyend="635"/>
       </memberdef>
     </sectiondef>
     <briefdescription>

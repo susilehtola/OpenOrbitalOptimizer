@@ -1817,17 +1817,21 @@ namespace OpenOrbitalOptimizer {
       return mat;
     }
 
-    void clear_diis_caches_() const {
-      diis_commutator_cache_.clear();
-      trace_DF_cache_.clear();
-      diis_matrix_cache_.clear();
-      density_diff_cache_.clear();
+    void invalidate_pseudo_canon_cache_() const {
       pseudo_canon_cache_.valid = false;
       pseudo_canon_cache_.has_vectors = false;
       pseudo_canon_cache_.has_F_pseudo = false;
       pseudo_canon_cache_.C_pseudo.clear();
       pseudo_canon_cache_.eps.clear();
       pseudo_canon_cache_.F_pseudo.clear();
+    }
+
+    void clear_diis_caches_() const {
+      diis_commutator_cache_.clear();
+      trace_DF_cache_.clear();
+      diis_matrix_cache_.clear();
+      density_diff_cache_.clear();
+      invalidate_pseudo_canon_cache_();
     }
 
     void prune_diis_caches_() const {
@@ -1850,14 +1854,8 @@ namespace OpenOrbitalOptimizer {
       prune_pair_keyed(diis_matrix_cache_);
       prune_pair_keyed(density_diff_cache_);
       if(pseudo_canon_cache_.valid &amp;&amp;
-         (orbital_history_.empty() || get_index(0) != pseudo_canon_cache_.history_index)) {
-        pseudo_canon_cache_.valid = false;
-        pseudo_canon_cache_.has_vectors = false;
-        pseudo_canon_cache_.has_F_pseudo = false;
-        pseudo_canon_cache_.C_pseudo.clear();
-        pseudo_canon_cache_.eps.clear();
-        pseudo_canon_cache_.F_pseudo.clear();
-      }
+         (orbital_history_.empty() || get_index(0) != pseudo_canon_cache_.history_index))
+        invalidate_pseudo_canon_cache_();
     }
 
     static std::pair&lt;size_t, size_t&gt; sorted_pair_(size_t a, size_t b) {
@@ -6420,6 +6418,33 @@ namespace OpenOrbitalOptimizer {
       return out;
     }
 
+    void validate_occupations_(const OrbitalOccupations&lt;Tbase&gt; &amp; occupations) const {
+      for(size_t iblock = 0; iblock &lt; occupations.size(); iblock++) {
+        const Tbase max_occ = maximum_occupation_((Index) iblock);
+        const Tbase tol = Tbase(1000) * max_occ * std::numeric_limits&lt;Tbase&gt;::epsilon();
+        for(Index i = 0; i &lt; occupations[iblock].size(); i++) {
+          const Tbase n = occupations[iblock](i);
+          // Asking whether n is in range rather than whether it is out of
+          // range: a NaN answers no to both bounds, and the out-of-range
+          // spelling reads that as a pass, handing the Fock builder the
+          // one value most likely to come back as a NaN energy.
+          if(!(n &gt;= -tol &amp;&amp; n &lt;= max_occ + tol)) {
+            // Printed in exponential form: the values that get here are
+            // often a round-off excess over a bound, and a fixed-point
+            // format shows those as the bound itself.
+            char message[256];
+            std::snprintf(message, sizeof(message),
+                          &quot;Unphysical occupation number %.17g in block %llu, &quot;
+                          &quot;orbital %lld: outside [0, %.17g] by %.3e\n&quot;,
+                          (double) n, (unsigned long long) iblock,
+                          (long long) i, (double) max_occ,
+                          (double) (n &lt; Tbase(0) ? -n : n - max_occ));
+            throw std::logic_error(message);
+          }
+        }
+      }
+    }
+
   public:
 
     template&lt;typename T,
@@ -6586,6 +6611,10 @@ namespace OpenOrbitalOptimizer {
     }
 
     bool add_entry(const DensityMatrix&lt;Torb, Tbase&gt; &amp; density) {
+      // Check before the builder runs, so a bad occupation is reported
+      // as itself rather than as whatever the builder makes of it.
+      validate_occupations_(density.second);
+
       // Compute the Fock matrix
       auto fock = fock_builder_(density);
       number_of_fock_evaluations_++;
@@ -6598,6 +6627,11 @@ namespace OpenOrbitalOptimizer {
     }
 
     bool add_entry(const DensityMatrix&lt;Torb, Tbase&gt; &amp; density, const FockBuilderReturn&lt;Torb, Tbase&gt; &amp; fock) {
+      // Every entry reaches the history through here, including those
+      // whose Fock matrix was built elsewhere, so this is the one place
+      // that sees all of them.
+      validate_occupations_(density.second);
+
       // Make a pair
       orbital_history_.push_back(make_history_entry(density, fock));
 
@@ -6762,8 +6796,30 @@ namespace OpenOrbitalOptimizer {
           continue;
         occupations[iblock] = Vector&lt;Tbase&gt;::Zero(orbital_energies[iblock].size());
 
+        // Fill the block in ascending energy order, which is not always
+        // the order the energies are stored in. Pseudo-canonicalisation
+        // sorts only within sub-blocks of equal occupation, so a block
+        // holding orbitals at differing occupations comes back in
+        // whatever order the caller stored its columns. Filling along
+        // the stored order there puts the particles on whichever
+        // orbitals happen to come first, and everything measured
+        // against this filling is then read off the wrong orbitals: the
+        // Aufbau error takes its Fermi level from an empty orbital and
+        // reports a full one below it as an error, so an exact ground
+        // state comes back unconverged. Where the energies do arrive
+        // sorted -- every filling built straight from a diagonalisation
+        // -- this is the stored order and nothing changes.
+        const Index n_orb = orbital_energies[iblock].size();
+        std::vector&lt;Index&gt; order(n_orb);
+        std::iota(order.begin(), order.end(), Index(0));
+        std::stable_sort(order.begin(), order.end(),
+                         [&amp;](Index a, Index b) {
+                           return orbital_energies[iblock](a)
+                                &lt; orbital_energies[iblock](b);
+                         });
+
         Tbase num_left = number_of_particles(iblock);
-        for(Index iorb=0; iorb &lt; occupations[iblock].size(); iorb++) {
+        for(Index iorb : order) {
           auto fill = std::min(maximum_occupation_(iblock), num_left);
           occupations[iblock](iorb) = fill;
           num_left -= fill;
@@ -7446,7 +7502,14 @@ namespace OpenOrbitalOptimizer {
 
     void restore_history_(const HistorySnapshot &amp; snapshot) {
       orbital_history_ = snapshot.history;
+      // Rewinding the index counter puts indices back into circulation,
+      // so the cache keyed on them cannot survive the rollback. The
+      // snapshot does not carry it: it is derived from entry zero and
+      // costs one pseudo-canonicalisation to rebuild, which is cheaper
+      // than carrying a copy through every speculative step that is then
+      // thrown away.
       next_history_index_ = snapshot.next_index;
+      invalidate_pseudo_canon_cache_();
       diis_commutator_cache_ = snapshot.commutators;
       trace_DF_cache_ = snapshot.trace_DF;
       diis_matrix_cache_ = snapshot.diis_matrix;
@@ -7700,11 +7763,31 @@ namespace OpenOrbitalOptimizer {
             H.resize(m_active, m_active);
             bool curvature_ok = true;
             for(Index l = 0; l &lt; m_active &amp;&amp; curvature_ok; l++) {
+              const size_t probe_block = active[l].first;
+              const Index probe_orbital = active[l].second;
+              const Tbase n_l = occupations[probe_block](probe_orbital);
+              // Difference away from whichever bound the orbital is
+              // against. The active set admits orbitals sitting exactly
+              // at full occupancy -- a pinned orbital whose energy puts
+              // it on the wrong side of the chemical potential is
+              // precisely the case this refinement exists to move -- and
+              // a forward difference from there asks the Fock builder
+              // for more particles in an orbital than it can hold. A
+              // density functional answers that with a NaN.
+              Tbase step = h;
+              if(n_l + h &gt; maximum_occupation_(probe_block))
+                step = -h;
+              if(n_l + step &lt; Tbase(0)) {
+                // Narrower than the probe in both directions, so there is
+                // no displacement that stays physical.
+                curvature_ok = false;
+                break;
+              }
               auto probe = occupations;
-              probe[active[l].first](active[l].second) += h;
+              probe[probe_block](probe_orbital) += step;
               Vector&lt;Tbase&gt; eps_probe;
               epsilon_at(probe, eps_probe);
-              H.col(l) = (eps_probe - eps_reference) / h;
+              H.col(l) = (eps_probe - eps_reference) / step;
               if(!H.col(l).allFinite()) curvature_ok = false;
             }
             initialize_with_orbitals(state_before.first, state_before.second);
@@ -8861,14 +8944,17 @@ namespace OpenOrbitalOptimizer {
 
 
     void brute_force_search_for_lowest_configuration() {
-      // Make sure we have a solution
-      if(orbital_history_.size() == 0)
+      // There has to be something to search from. run() cannot make a
+      // solution out of nothing: it reads the current iterate out of
+      // entry zero, starting with the Fock matrix its noise floor is
+      // measured from, so calling it on an empty history reads past the
+      // end rather than filling it.
+      if(orbital_history_.empty())
+        throw std::logic_error(&quot;Trying to search for the lowest configuration without an initial guess!\n&quot;);
+
+      // Make sure the solution we have is converged.
+      if(diis_error_norm() &gt;= diis_threshold_)
         run();
-      else {
-        Tbase diis_error = diis_error_norm();
-        if(diis_error &gt;= diis_threshold_)
-          run();
-      }
 
       // Get the reference orbitals and orbital occupations
       auto reference_solution = orbital_history_[0];
@@ -9058,7 +9144,13 @@ namespace OpenOrbitalOptimizer {
           log_stream_(0) &lt;&lt; list_of_energies[iconf].first.transpose() &lt;&lt; std::endl;
         }
 
-        if(list_of_energies[0].second &lt; reference_energy) {
+        // An empty list is not a failure: a particle type with a single
+        // symmetry block has nowhere to move a particle to, so the
+        // search has nothing to enumerate and the reference is the
+        // answer by default. Indexing the list anyway reads past its
+        // end on exactly the configurations that are already settled.
+        if(!list_of_energies.empty() &amp;&amp;
+           list_of_energies[0].second &lt; reference_energy) {
           log_(0, &quot;Energy changed by %e by improved reference\n&quot;, (double) (list_of_energies[0].second - reference_energy));
 
           // Update the reference
@@ -9073,7 +9165,15 @@ namespace OpenOrbitalOptimizer {
           reference_energy = get_energy();
           reference_fock = get_fock_matrix();
         } else {
-          // Restore the reference calculation
+          // Restore the reference calculation, pinned to the block
+          // counts it won with. Every trial above cleared the pinning
+          // to enumerate freely, so leaving it cleared here hands back
+          // a solution whose counts are not fixed to anything -- and
+          // the configuration this search exists to find is in general
+          // not the Aufbau one, so the counts are then promptly
+          // measured as an Aufbau error of a whole particle and
+          // reported as unconverged occupations.
+          fixed_number_of_particles_per_block_ = number_of_particles_per_block;
           initialize_with_orbitals(reference_orbitals, reference_occupations);
           run();
           log_(0, &quot;Search converged!\n&quot;);

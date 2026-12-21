@@ -265,6 +265,7 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a296e22d5e981e9fc6dd426a99b875512" kind="function"><name>vectorise</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a70a59d94d512947ce11e63d3d5b3b4cd" kind="function"><name>matricise</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a4fa89d8c1c293b3965f4a306986296b3" kind="function"><name>matricise</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1acd4f9f8c468813298582bbd187518b63" kind="function"><name>invalidate_pseudo_canon_cache_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aa5916f6c3366025fbd8b8f2e3d26ad2a" kind="function"><name>clear_diis_caches_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1af8df9043225431a208e0f1888161e6ed" kind="function"><name>prune_diis_caches_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ae9dc70a811924dbb43c7b160b36456ea" kind="function"><name>commutator_block_</name></member>
@@ -361,6 +362,7 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ad44277be8ea456e949aa92dbf74fdff0" kind="function"><name>converged_as_int_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a75ad4008ccc6d5c098f381dc166b3165" kind="function"><name>canonicalise_methods_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a84fc1813b653e272c71a05c052eb5fbe" kind="function"><name>build_catalog_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1abcbdcead58a4032864cfa9a673a5d69c" kind="function"><name>validate_occupations_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a2ef27e3a7f2f0ebcfe463f73d49d40f7" kind="friend"><name>operator++</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a01461dfcbcad5cd3333256aa8082f0f6" kind="function"><name>parse_method_string</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a4f823c519535f05664fcdb0a5007ab8b" kind="function"><name>to_upper_copy</name></member>
@@ -546,6 +548,7 @@
   </compound>
   <compound refid="quad__support_8hpp" kind="file"><name>quad_support.hpp</name>
     <member refid="quad__support_8hpp_1a2ee5739f807c9439361d49837e7c9adb" kind="function"><name>operator&lt;&lt;</name></member>
+    <member refid="quad__support_8hpp_1af9734530a0d774df22e15e7a1e13708b" kind="function"><name>operator&lt;&lt;</name></member>
   </compound>
   <compound refid="scfsolver_8hpp" kind="file"><name>scfsolver.hpp</name>
   </compound>

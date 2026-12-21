@@ -1018,6 +1018,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#function-operator_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        function operator&lt;&lt;
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1044,6 +1055,7 @@
 <p><a href="../files/"><strong>FileList</strong></a> <strong>&gt;</strong> <a href="../dir_3072c93c56dfbbd2cb4eee0809487533/"><strong>openorbitaloptimizer</strong></a> <strong>&gt;</strong> <a href="./"><strong>quad_support.hpp</strong></a></p>
 <p><a href="../quad__support_8hpp_source/">Go to the source code of this file</a></p>
 <ul>
+<li><code>#include &lt;complex&gt;</code></li>
 <li><code>#include &lt;limits&gt;</code></li>
 <li><code>#include &lt;ostream&gt;</code></li>
 <li><code>#include &lt;Eigen/Core&gt;</code></li>
@@ -1091,6 +1103,10 @@
 <td style="text-align: right;">std::ostream &amp;</td>
 <td style="text-align: left;"><a href="#function-operator"><strong>operator&lt;&lt;</strong></a> (std::ostream &amp; os, _Float128 x) <br></td>
 </tr>
+<tr>
+<td style="text-align: right;">std::basic_ostream&lt; CharT, Traits &gt; &amp;</td>
+<td style="text-align: left;"><a href="#function-operator_1"><strong>operator&lt;&lt;</strong></a> (std::basic_ostream&lt; CharT, Traits &gt; &amp; os, const std::complex&lt; _Float128 &gt; &amp; z) <br></td>
+</tr>
 </tbody>
 </table>
 <h2 id="public-functions-documentation">Public Functions Documentation</h2>
@@ -1105,6 +1121,18 @@
 * compile with -std=c++23 (or newer)
 * link against libquadmath (system library for some helpers; Eigen itself only needs the language type) Include this header BEFORE the first Eigen header — the operator&lt;&lt;(ostream, _Float128) declaration needs to be visible during Eigen's two-phase template lookup, and that means it must precede Eigen's IO.h definition. libstdc++ does not provide a stream output operator for _Float128. Without one, any ostream insertion on x86-64 is ambiguous because the implicit conversions to float / double / long double all rank equally. Provide an explicit overload routed through long double — precision past ~19 digits is lost in print, but this is a development-time diagnostic path, not a serialisation format.</p>
 <p>On targets where long double already is binary128 (aarch64, PowerPC IEEE long double, ...) the existing operator&lt;&lt;(long double) is an exact match for _Float128 too, and adding our overload would itself create an ambiguity. Skip it there. </p>
+<hr>
+
+<h3 id="function-operator_1">function operator&lt;&lt;</h3>
+<pre><code class="language-C++">template&lt;class CharT, class Traits&gt;
+std::basic_ostream&lt; CharT, Traits &gt; &amp; operator&lt;&lt; (
+    std::basic_ostream&lt; CharT, Traits &gt; &amp; os,
+    const std::complex&lt; _Float128 &gt; &amp; z
+) 
+</code></pre>
+<p>The same insertion for a complex quad, which does not follow from the one above.</p>
+<p>libstdc++ streams a std::complex by inserting its two components from inside namespace std. Ordinary unqualified lookup there stops at the first scope holding any declaration of the name, and std is full of operator&lt;&lt; declarations, so it never reaches the one above in the global namespace. Argument-dependent lookup does not recover it either: _Float128 is a built-in type and so contributes no associated namespace, while the stream contributes only std. What remains are the member overloads for float, double and long double, each needing a conversion and all ranking equally  so streaming a std::complex&lt;_Float128&gt; is not merely imprecise but ambiguous, and the quad instantiation fails to compile the moment a caller prints one.</p>
+<p>Inserting the complex itself is what callers actually write, and this overload is found by the ordinary lookup that runs from their scope. It beats the std template on partial ordering, holding std::complex&lt;_Float128&gt; fixed where that one takes any std::complex&lt;T&gt;, so the components are inserted here  in the global namespace, where the operator above is visible  rather than inside std, where it is not. The layout matches libstdc++'s own. </p>
 <hr>
 
 <hr />

@@ -22,12 +22,20 @@
 #ifndef OPENORBITALOPTIMIZER_QUAD_SUPPORT_HPP
 #define OPENORBITALOPTIMIZER_QUAD_SUPPORT_HPP
 
+#include <complex>
 #include <limits>
 #include <ostream>
 
 #if !defined(__FLT128_MANT_DIG__) || __LDBL_MANT_DIG__ != __FLT128_MANT_DIG__
 inline std::ostream & operator<<(std::ostream & os, _Float128 x) {
   return os << static_cast<long double>(x);
+}
+
+template <class CharT, class Traits>
+std::basic_ostream<CharT, Traits> &
+operator<<(std::basic_ostream<CharT, Traits> & os,
+           const std::complex<_Float128> & z) {
+  return os << CharT('(') << z.real() << CharT(',') << z.imag() << CharT(')');
 }
 #endif
 
