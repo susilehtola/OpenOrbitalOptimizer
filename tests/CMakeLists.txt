@@ -428,6 +428,14 @@ endif()
   unset(CMAKE_REQUIRED_FLAGS)
 
   if (OPENORBOPT_HAS_FLOAT128)
+    # libquadmath is GCC's runtime for __float128/_Float128 math intrinsics.
+    # libstdc++'s std::sqrt/exp/log/... for _Float128 emit calls into it on
+    # some toolchains and link directly into the program on others. Link it
+    # when available; harmless if all the math has been inlined. Looked up
+    # out here because the quad instantiation targets below need it whether
+    # or not the atom driver is being built.
+    find_library(QUADMATH_LIBRARY NAMES quadmath)
+
     if (OPENORBOPT_ATOMTEST_DEPS)
       # Give the atom driver a quad-precision path too. The solver runs in
       # _Float128 while the Fock build stays double, which brackets where a
@@ -436,12 +444,6 @@ endif()
       # on where those exist.
       target_compile_features(openorbopt-atomtest PRIVATE cxx_std_23)
       target_compile_definitions(openorbopt-atomtest PRIVATE OPENORBOPT_QUAD)
-
-      # libquadmath is GCC's runtime for __float128/_Float128 math intrinsics.
-      # libstdc++'s std::sqrt/exp/log/... for _Float128 emit calls into it on
-      # some toolchains and link directly into the program on others. Link it
-      # when available; harmless if all the math has been inlined.
-      find_library(QUADMATH_LIBRARY NAMES quadmath)
       if (QUADMATH_LIBRARY)
         target_link_libraries(openorbopt-atomtest PRIVATE ${QUADMATH_LIBRARY})
       endif()
@@ -504,54 +506,6 @@ endif()
 # brings some fifty tests of its own and a good many targets, and none
 # of that belongs in this project's suite; this way only the driver
 # binary crosses the boundary.
-# Test tiers, so the cheap checks can be run on their own:
-#
-#   ctest -L unit           kernel tests, one stateless header each
-#   ctest -L integration    solver-level behaviour
-#   ctest -L atomtest       the atomic driver, needs Libxc and IntegratorXX
-#   ctest -L instantiation  compile-only template and shim checks
-#
-# Guarded on existence because several of these are conditional on a
-# dependency or a compiler feature being present.
-function(ooo_label_tests label)
-  foreach(name IN LISTS ARGN)
-    if (TEST ${name})
-      set_tests_properties(${name} PROPERTIES LABELS ${label})
-    endif()
-  endforeach()
-endfunction()
-
-ooo_label_tests(unit
-  openorbopt/unit/polytope-qp
-  openorbopt/unit/simplex-weights
-)
-ooo_label_tests(integration
-  openorbopt/settings/roundtrip
-  openorbopt/degenerate-occupations
-  openorbopt/occupation-probe-bounds
-  openorbopt/polytope-and-weight-bounds
-  openorbopt/configuration-search-and-filling
-  openorbopt/arh-hessian
-  openorbopt/fixed-block-counts
-  openorbopt/lowrank-eig
-  openorbopt/parallel-determinism
-  openorbopt/armadillo-storage-order
-)
-ooo_label_tests(atomtest
-  openorbopt/atomtest/build
-  openorbopt/atomtest/run1
-  openorbopt/atomtest/run2
-  openorbopt/atomtest/iron-unrestricted
-  openorbopt/atomtest/iron-restricted
-)
-ooo_label_tests(instantiation
-  openorbopt/float-real/build
-  openorbopt/float-complex/build
-  openorbopt/double-complex/build
-  openorbopt/quad-real/build
-  openorbopt/quad-complex/build
-  openorbopt/armadillo-compat/build
-)
 
 
 if(${ooo}_BUILD_HELFEM_TESTS)
@@ -622,3 +576,58 @@ if(${ooo}_BUILD_HELFEM_TESTS)
       PASS_REGULAR_EXPRESSION "Converged to energy -1263\\.3357152"
   )
 endif()
+
+
+# Test tiers, so the cheap checks can be run on their own:
+#
+#   ctest -L unit           kernel tests, one stateless header each
+#   ctest -L integration    solver-level behaviour
+#   ctest -L atomtest       the atomic driver, needs Libxc and IntegratorXX
+#   ctest -L instantiation  compile-only template and shim checks
+#
+# Guarded on existence because several of these are conditional on a
+# dependency or a compiler feature being present.
+function(ooo_label_tests label)
+  foreach(name IN LISTS ARGN)
+    if (TEST ${name})
+      set_tests_properties(${name} PROPERTIES LABELS ${label})
+    endif()
+  endforeach()
+endfunction()
+
+ooo_label_tests(unit
+  openorbopt/unit/polytope-qp
+  openorbopt/unit/simplex-weights
+)
+ooo_label_tests(integration
+  openorbopt/settings/roundtrip
+  openorbopt/degenerate-occupations
+  openorbopt/occupation-probe-bounds
+  openorbopt/polytope-and-weight-bounds
+  openorbopt/configuration-search-and-filling
+  openorbopt/arh-hessian
+  openorbopt/fixed-block-counts
+  openorbopt/lowrank-eig
+  openorbopt/parallel-determinism
+  openorbopt/armadillo-storage-order
+)
+ooo_label_tests(atomtest
+  openorbopt/atomtest/build
+  openorbopt/atomtest/run1
+  openorbopt/atomtest/run2
+  openorbopt/atomtest/iron-unrestricted
+  openorbopt/atomtest/iron-restricted
+)
+ooo_label_tests(instantiation
+  openorbopt/float-real/build
+  openorbopt/float-complex/build
+  openorbopt/double-complex/build
+  openorbopt/quad-real/build
+  openorbopt/quad-complex/build
+  openorbopt/armadillo-compat/build
+)
+
+ooo_label_tests(helfem
+  openorbopt/helfem/build
+  openorbopt/helfem/iron-restricted
+)
