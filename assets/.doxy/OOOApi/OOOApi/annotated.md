@@ -10,11 +10,12 @@ Here are the classes, structs, unions and interfaces with brief descriptions:
     * **namespace** [**Armadillo**](namespaceOpenOrbitalOptimizer_1_1Armadillo.md)     
         * **class** [**SCFSolver**](classOpenOrbitalOptimizer_1_1Armadillo_1_1SCFSolver.md)     
     * **namespace** [**HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md)     
+        * **struct** [**AEDIISResult**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult.md) _Minimised weights plus how the minimisation ended._     
     * **class** [**SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md)     
-        * **struct** [**HistorySnapshot**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot.md)     
         * **struct** [**OptionInfo**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1OptionInfo.md) _Descriptor for a single option in the catalog._     
 * **struct** [**ARHModel**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel.md)     
 * **struct** [**AllowedMethods**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1AllowedMethods.md)     
+* **struct** [**HistorySnapshot**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot.md)     
 * **struct** [**LBFGSState**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1LBFGSState.md)     
 * **class** [**LogStream**](classOpenOrbitalOptimizer_1_1SCFSolver_1_1LogStream.md)     
 * **struct** [**PseudoCanonCache**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache.md)     

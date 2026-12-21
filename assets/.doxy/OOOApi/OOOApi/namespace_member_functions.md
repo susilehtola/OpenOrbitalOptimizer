@@ -5,6 +5,7 @@
 
 ## a
 
+* **aediis\_weights** ([**OpenOrbitalOptimizer::HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md))
 * **apply\_expm\_antihermitian\_lowrank** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))
 
 
@@ -44,6 +45,7 @@
 
 ## s
 
+* **solve\_polytope\_qp** ([**OpenOrbitalOptimizer::HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md))
 * **sort\_index\_ascending** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))
 * **spectral\_norm\_antihermitian** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))
 * **sym\_eig** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))

@@ -1566,8 +1566,8 @@
 <td style="text-align: left;"><a href="#typedef-indexvector"><strong>IndexVector</strong></a>  <br><a href="./#typedef-index"><em><strong>Index</strong></em></a> <em>column vector (replacement for arma::uvec).</em></td>
 </tr>
 <tr>
-<td style="text-align: right;">typedef Eigen::Matrix&lt; T, Eigen::Dynamic, Eigen::Dynamic &gt;</td>
-<td style="text-align: left;"><a href="#typedef-matrix"><strong>Matrix</strong></a>  <br><em>Dense matrix alias.</em></td>
+<td style="text-align: right;">typedef Eigen::Matrix&lt; T, Eigen::Dynamic, Eigen::Dynamic, Eigen::ColMajor &gt;</td>
+<td style="text-align: left;"><a href="#typedef-matrix"><strong>Matrix</strong></a>  <br></td>
 </tr>
 <tr>
 <td style="text-align: right;">typedef <a href="./#typedef-matrix"><strong>Matrix</strong></a>&lt; T &gt;</td>
@@ -1753,9 +1753,10 @@
 <hr>
 
 <h3 id="typedef-matrix">typedef Matrix</h3>
-<p><em>Dense matrix alias.</em> </p>
-<pre><code class="language-C++">using OpenOrbitalOptimizer::Matrix = Eigen::Matrix&lt;T, Eigen::Dynamic, Eigen::Dynamic&gt;;
+<pre><code class="language-C++">using OpenOrbitalOptimizer::Matrix = Eigen::Matrix&lt;T, Eigen::Dynamic, Eigen::Dynamic,
+                              Eigen::ColMajor&gt;;
 </code></pre>
+<p>Dense matrix alias. The storage order is pinned rather than left to Eigen's default, because it is part of the library's contract with its callers: the Armadillo shim maps an arma::Mat buffer straight into a <a href="./#typedef-matrix"><strong>Matrix</strong></a> and hands a <a href="./#typedef-matrix"><strong>Matrix</strong></a>'s buffer straight back, and Armadillo is column-major. A consumer translation unit built with -DEIGEN_DEFAULT_TO_ROW_MAJOR would silently transpose every matrix crossing that boundary instead of failing to compile. </p>
 <hr>
 
 <h3 id="typedef-orbitalblock">typedef OrbitalBlock</h3>

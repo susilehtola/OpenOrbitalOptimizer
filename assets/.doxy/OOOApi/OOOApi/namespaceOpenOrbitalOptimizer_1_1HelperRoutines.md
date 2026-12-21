@@ -25,8 +25,18 @@
 
 
 
+## Classes
+
+| Type | Name |
+| ---: | :--- |
+| struct | [**AEDIISResult**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult.md) &lt;class Tbase&gt;<br>_Minimised weights plus how the minimisation ended._  |
 
 
+## Public Types
+
+| Type | Name |
+| ---: | :--- |
+| enum  | [**AEDIISExit**](#enum-aediisexit)  <br> |
 
 
 
@@ -51,10 +61,12 @@
 
 | Type | Name |
 | ---: | :--- |
+|  [**AEDIISResult**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult.md)&lt; Tbase &gt; | [**aediis\_weights**](#function-aediis_weights) (const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & b, const [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; Tbase &gt; & A) <br>_Calculate ADIIS weights by minimizing quadratic form._  |
 |  std::pair&lt; T, T &gt; | [**cubic\_polynomial\_zeros**](#function-cubic_polynomial_zeros) (T a0, T a1, T a2, T a3) <br> |
 |  T | [**evaluate\_polynomial**](#function-evaluate_polynomial) (const std::array&lt; T, N &gt; & coeffs, T x) <br> |
 |  std::tuple&lt; T, T, T, T &gt; | [**fit\_cubic\_polynomial\_with\_derivatives**](#function-fit_cubic_polynomial_with_derivatives) (T E0, T dE0, T x1, T E1, T dE1) <br> |
 |  void | [**project\_onto\_unit\_simplex**](#function-project_onto_unit_simplex) ([**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; T &gt; & v) <br> |
+|  std::pair&lt; [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt;, Tbase &gt; | [**solve\_polytope\_qp**](#function-solve_polytope_qp) (const [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; Tbase &gt; & H, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & g, Tbase E\_orig, const std::vector&lt; size\_t &gt; & particle\_off, const std::vector&lt; size\_t &gt; & particle\_len) <br> |
 
 
 
@@ -83,8 +95,49 @@
 
 
 
+## Public Types Documentation
+
+
+
+
+### enum AEDIISExit 
+
+```C++
+enum OpenOrbitalOptimizer::HelperRoutines::AEDIISExit {
+    trivial,
+    converged,
+    iteration_cap
+};
+```
+
+
+
+How the A/EDIIS weight minimisation finished. The caller logs this; the routine itself takes no log sink, which is what lets it live outside the solver. 
+
+
+        
+
+<hr>
 ## Public Functions Documentation
 
+
+
+
+### function aediis\_weights 
+
+_Calculate ADIIS weights by minimizing quadratic form._ 
+```C++
+template<class Tbase>
+AEDIISResult < Tbase > OpenOrbitalOptimizer::HelperRoutines::aediis_weights (
+    const Vector < Tbase > & b,
+    const Matrix < Tbase > & A
+) 
+```
+
+
+
+
+<hr>
 
 
 
@@ -180,6 +233,30 @@ Used on the ODA polytope parameters, where the QP solver enforces the simplex on
 
 <hr>
 
+
+
+### function solve\_polytope\_qp 
+
+```C++
+template<class Tbase>
+std::pair< Vector < Tbase >, Tbase > OpenOrbitalOptimizer::HelperRoutines::solve_polytope_qp (
+    const Matrix < Tbase > & H,
+    const Vector < Tbase > & g,
+    Tbase E_orig,
+    const std::vector< size_t > & particle_off,
+    const std::vector< size_t > & particle_len
+) 
+```
+
+
+
+Minimise ½ lam^T H lam + g^T lam on the product-of-simplices polytope { lam : lam\_i &gt;= 0, sum\_{i in particle p} lam\_i &lt;= 1 } via a primal active-set QP. Working set is the indices of axes pinned at zero plus the particles whose sum-cap is binding; each iteration solves an equality-constrained KKT system for the step from the current iterate, walks the longest feasible step in that direction, and either drops the most-negative Lagrange multiplier or adds the blocking constraint to the working set. The cost is polynomial in the polytope dimension, which matters because enumerating faces instead would cost 2^(n\_p+1)-1 per particle  intractable for the npars in the tens that show up when several differently-occupied orbitals straddle the Aufbau Fermi level in a large degenerate group. H is symmetric but not necessarily positive-definite; the algorithm still terminates because of the iteration cap and falls back to lam = 0 if the KKT system is singular. 
+
+
+        
+
+<hr>
+
 ------------------------------
-The documentation for this class was generated from the following file `openorbitaloptimizer/scfsolver.hpp`
+The documentation for this class was generated from the following file `openorbitaloptimizer/polytope_qp.hpp`
 

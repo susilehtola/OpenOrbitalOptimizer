@@ -963,6 +963,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#classes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Classes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#public-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Public Types
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#public-functions" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -970,6 +992,34 @@
       
     </span>
   </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#public-types-documentation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Public Types Documentation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Public Types Documentation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#enum-aediisexit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        enum AEDIISExit
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -984,6 +1034,17 @@
   
     <nav class="md-nav" aria-label="Public Functions Documentation">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#function-aediis_weights" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        function aediis_weights
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#function-cubic_polynomial_zeros" class="md-nav__link">
@@ -1029,6 +1090,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#function-solve_polytope_qp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        function solve_polytope_qp
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1053,6 +1125,36 @@
 
 <h1 id="namespace-openorbitaloptimizerhelperroutines">Namespace OpenOrbitalOptimizer::HelperRoutines</h1>
 <p><a href="../namespaces/"><strong>Namespace List</strong></a> <strong>&gt;</strong> <a href="../namespaceOpenOrbitalOptimizer/"><strong>OpenOrbitalOptimizer</strong></a> <strong>&gt;</strong> <a href="./"><strong>HelperRoutines</strong></a></p>
+<h2 id="classes">Classes</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">Type</th>
+<th style="text-align: left;">Name</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">struct</td>
+<td style="text-align: left;"><a href="../structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult/"><strong>AEDIISResult</strong></a> &lt;class Tbase&gt;<br><em>Minimised weights plus how the minimisation ended.</em></td>
+</tr>
+</tbody>
+</table>
+<h2 id="public-types">Public Types</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">Type</th>
+<th style="text-align: left;">Name</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">enum</td>
+<td style="text-align: left;"><a href="#enum-aediisexit"><strong>AEDIISExit</strong></a>  <br></td>
+</tr>
+</tbody>
+</table>
 <h2 id="public-functions">Public Functions</h2>
 <table>
 <thead>
@@ -1062,6 +1164,10 @@
 </tr>
 </thead>
 <tbody>
+<tr>
+<td style="text-align: right;"><a href="../structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult/"><strong>AEDIISResult</strong></a>&lt; Tbase &gt;</td>
+<td style="text-align: left;"><a href="#function-aediis_weights"><strong>aediis_weights</strong></a> (const <a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt; &amp; b, const <a href="../namespaceOpenOrbitalOptimizer/#typedef-matrix"><strong>Matrix</strong></a>&lt; Tbase &gt; &amp; A) <br><em>Calculate ADIIS weights by minimizing quadratic form.</em></td>
+</tr>
 <tr>
 <td style="text-align: right;">std::pair&lt; T, T &gt;</td>
 <td style="text-align: left;"><a href="#function-cubic_polynomial_zeros"><strong>cubic_polynomial_zeros</strong></a> (T a0, T a1, T a2, T a3) <br></td>
@@ -1078,9 +1184,33 @@
 <td style="text-align: right;">void</td>
 <td style="text-align: left;"><a href="#function-project_onto_unit_simplex"><strong>project_onto_unit_simplex</strong></a> (<a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; T &gt; &amp; v) <br></td>
 </tr>
+<tr>
+<td style="text-align: right;">std::pair&lt; <a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt;, Tbase &gt;</td>
+<td style="text-align: left;"><a href="#function-solve_polytope_qp"><strong>solve_polytope_qp</strong></a> (const <a href="../namespaceOpenOrbitalOptimizer/#typedef-matrix"><strong>Matrix</strong></a>&lt; Tbase &gt; &amp; H, const <a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt; &amp; g, Tbase E_orig, const std::vector&lt; size_t &gt; &amp; particle_off, const std::vector&lt; size_t &gt; &amp; particle_len) <br></td>
+</tr>
 </tbody>
 </table>
+<h2 id="public-types-documentation">Public Types Documentation</h2>
+<h3 id="enum-aediisexit">enum AEDIISExit</h3>
+<pre><code class="language-C++">enum OpenOrbitalOptimizer::HelperRoutines::AEDIISExit {
+    trivial,
+    converged,
+    iteration_cap
+};
+</code></pre>
+<p>How the A/EDIIS weight minimisation finished. The caller logs this; the routine itself takes no log sink, which is what lets it live outside the solver. </p>
+<hr>
 <h2 id="public-functions-documentation">Public Functions Documentation</h2>
+<h3 id="function-aediis_weights">function aediis_weights</h3>
+<p><em>Calculate ADIIS weights by minimizing quadratic form.</em> </p>
+<pre><code class="language-C++">template&lt;class Tbase&gt;
+AEDIISResult &lt; Tbase &gt; OpenOrbitalOptimizer::HelperRoutines::aediis_weights (
+    const Vector &lt; Tbase &gt; &amp; b,
+    const Matrix &lt; Tbase &gt; &amp; A
+) 
+</code></pre>
+<hr>
+
 <h3 id="function-cubic_polynomial_zeros">function cubic_polynomial_zeros</h3>
 <pre><code class="language-C++">template&lt;typename T&gt;
 std::pair&lt; T, T &gt; OpenOrbitalOptimizer::HelperRoutines::cubic_polynomial_zeros (
@@ -1127,8 +1257,21 @@ void OpenOrbitalOptimizer::HelperRoutines::project_onto_unit_simplex (
 <p>Used on the ODA polytope parameters, where the QP solver enforces the simplex only to the accuracy of its constrained linear solve. An ill-conditioned reduced Hessian  what a density projected between two different basis sets produces  can leave the sum above one by of order cond * eps, which hands the reference density a negative weight and yields a non-positive-semidefinite mixed density. </p>
 <hr>
 
+<h3 id="function-solve_polytope_qp">function solve_polytope_qp</h3>
+<pre><code class="language-C++">template&lt;class Tbase&gt;
+std::pair&lt; Vector &lt; Tbase &gt;, Tbase &gt; OpenOrbitalOptimizer::HelperRoutines::solve_polytope_qp (
+    const Matrix &lt; Tbase &gt; &amp; H,
+    const Vector &lt; Tbase &gt; &amp; g,
+    Tbase E_orig,
+    const std::vector&lt; size_t &gt; &amp; particle_off,
+    const std::vector&lt; size_t &gt; &amp; particle_len
+) 
+</code></pre>
+<p>Minimise ½ lam^T H lam + g^T lam on the product-of-simplices polytope { lam : lam_i &gt;= 0, sum_{i in particle p} lam_i &lt;= 1 } via a primal active-set QP. Working set is the indices of axes pinned at zero plus the particles whose sum-cap is binding; each iteration solves an equality-constrained KKT system for the step from the current iterate, walks the longest feasible step in that direction, and either drops the most-negative Lagrange multiplier or adds the blocking constraint to the working set. The cost is polynomial in the polytope dimension, which matters because enumerating faces instead would cost 2^(n_p+1)-1 per particle  intractable for the npars in the tens that show up when several differently-occupied orbitals straddle the Aufbau Fermi level in a large degenerate group. H is symmetric but not necessarily positive-definite; the algorithm still terminates because of the iteration cap and falls back to lam = 0 if the KKT system is singular. </p>
+<hr>
+
 <hr />
-<p>The documentation for this class was generated from the following file <code>openorbitaloptimizer/scfsolver.hpp</code></p>
+<p>The documentation for this class was generated from the following file <code>openorbitaloptimizer/polytope_qp.hpp</code></p>
 
 
 

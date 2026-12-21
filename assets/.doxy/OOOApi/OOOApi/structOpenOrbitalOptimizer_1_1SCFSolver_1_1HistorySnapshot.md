@@ -4,13 +4,12 @@
 
 
 
-[**ClassList**](annotated.md) **>** [**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md) **>** [**SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md) **>** [**HistorySnapshot**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot.md)
+[**ClassList**](annotated.md) **>** [**HistorySnapshot**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot.md)
 
 
 
 [More...](#detailed-description)
 
-* `#include <scfsolver.hpp>`
 
 
 

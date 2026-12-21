@@ -12,6 +12,8 @@
 
 * `#include "types.hpp"`
 * `#include "eigen_compat.hpp"`
+* `#include "polytope_qp.hpp"`
+* `#include "simplex_weights.hpp"`
 * `#include <algorithm>`
 * `#include <array>`
 * `#include <any>`
@@ -62,7 +64,6 @@
 | Type | Name |
 | ---: | :--- |
 | class | [**SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md) &lt;typename Torb, typename Tbase&gt;<br> |
-| struct | [**HistorySnapshot**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot.md) <br> |
 | struct | [**OptionInfo**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1OptionInfo.md) <br>_Descriptor for a single option in the catalog._  |
 
 

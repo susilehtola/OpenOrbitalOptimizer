@@ -2,6 +2,11 @@
 # Namespace Member Enums
 
 
-Nothing related to **Namespace Member Enums** found.
+
+## a
+
+* **AEDIISExit** ([**OpenOrbitalOptimizer::HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md))
+
+
 
 

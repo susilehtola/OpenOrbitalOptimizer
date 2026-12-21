@@ -33,7 +33,8 @@
 namespace OpenOrbitalOptimizer {
 
   template <class T>
-  using Matrix = Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>;
+  using Matrix = Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic,
+                               Eigen::ColMajor>;
   template <class T>
   using Vector = Eigen::Matrix<T, Eigen::Dynamic, 1>;
   using Index = Eigen::Index;

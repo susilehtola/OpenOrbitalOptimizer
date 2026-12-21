@@ -53,7 +53,7 @@
 | typedef [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; T &gt; | [**FockMatrixBlock**](#typedef-fockmatrixblock)  <br>_Fock matrix in one symmetry block._  |
 | typedef Eigen::Index | [**Index**](#typedef-index)  <br>[_**Index**_](namespaceOpenOrbitalOptimizer.md#typedef-index) _type._ |
 | typedef Eigen::Matrix&lt; [**Index**](namespaceOpenOrbitalOptimizer.md#typedef-index), Eigen::Dynamic, 1 &gt; | [**IndexVector**](#typedef-indexvector)  <br>[_**Index**_](namespaceOpenOrbitalOptimizer.md#typedef-index) _column vector (replacement for arma::uvec)._ |
-| typedef Eigen::Matrix&lt; T, Eigen::Dynamic, Eigen::Dynamic &gt; | [**Matrix**](#typedef-matrix)  <br>_Dense matrix alias._  |
+| typedef Eigen::Matrix&lt; T, Eigen::Dynamic, Eigen::Dynamic, Eigen::ColMajor &gt; | [**Matrix**](#typedef-matrix)  <br> |
 | typedef [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; T &gt; | [**OrbitalBlock**](#typedef-orbitalblock)  <br>_Orbital coefficients in one symmetry block (rows = basis, cols = orbitals)._  |
 | typedef [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; T &gt; | [**OrbitalBlockOccupations**](#typedef-orbitalblockoccupations)  <br>_Real-valued occupations in one symmetry block._  |
 | typedef std::vector&lt; [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; T &gt; &gt; | [**OrbitalEnergies**](#typedef-orbitalenergies)  <br>_Real-valued orbital energies in one symmetry block._  |
@@ -309,13 +309,17 @@ using OpenOrbitalOptimizer::IndexVector = Eigen::Matrix<Index, Eigen::Dynamic, 1
 
 ### typedef Matrix 
 
-_Dense matrix alias._ 
 ```C++
-using OpenOrbitalOptimizer::Matrix = Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>;
+using OpenOrbitalOptimizer::Matrix = Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic,
+                              Eigen::ColMajor>;
 ```
 
 
 
+Dense matrix alias. The storage order is pinned rather than left to Eigen's default, because it is part of the library's contract with its callers: the Armadillo shim maps an arma::Mat buffer straight into a [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix) and hands a [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)'s buffer straight back, and Armadillo is column-major. A consumer translation unit built with -DEIGEN\_DEFAULT\_TO\_ROW\_MAJOR would silently transpose every matrix crossing that boundary instead of failing to compile. 
+
+
+        
 
 <hr>
 

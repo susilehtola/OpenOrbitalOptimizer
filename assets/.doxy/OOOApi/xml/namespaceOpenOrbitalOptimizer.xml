@@ -26,25 +26,26 @@
         </inbodydescription>
         <location file="openorbitaloptimizer/eigen_compat.hpp" line="35" column="3" bodyfile="openorbitaloptimizer/eigen_compat.hpp" bodystart="35" bodyend="-1"/>
       </memberdef>
-      <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" prot="public" static="no">
+      <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" prot="public" static="no">
         <templateparamlist>
           <param>
             <type>class T</type>
           </param>
         </templateparamlist>
-        <type>Eigen::Matrix&lt; T, Eigen::Dynamic, Eigen::Dynamic &gt;</type>
-        <definition>using OpenOrbitalOptimizer::Matrix = Eigen::Matrix&lt;T, Eigen::Dynamic, Eigen::Dynamic&gt;</definition>
+        <type>Eigen::Matrix&lt; T, Eigen::Dynamic, Eigen::Dynamic, Eigen::ColMajor &gt;</type>
+        <definition>using OpenOrbitalOptimizer::Matrix = Eigen::Matrix&lt;T, Eigen::Dynamic, Eigen::Dynamic,
+                              Eigen::ColMajor&gt;</definition>
         <argsstring></argsstring>
         <name>Matrix</name>
         <qualifiedname>OpenOrbitalOptimizer::Matrix</qualifiedname>
         <briefdescription>
-<para>Dense matrix alias. </para>
         </briefdescription>
         <detaileddescription>
+<para>Dense matrix alias. The storage order is pinned rather than left to Eigen&apos;s default, because it is part of the library&apos;s contract with its callers: the Armadillo shim maps an arma::Mat buffer straight into a <ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix</ref> and hands a <ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix</ref>&apos;s buffer straight back, and Armadillo is column-major. A consumer translation unit built with -DEIGEN_DEFAULT_TO_ROW_MAJOR would silently transpose every matrix crossing that boundary instead of failing to compile. </para>
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/types.hpp" line="27" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="27" bodyend="-1"/>
+        <location file="openorbitaloptimizer/types.hpp" line="33" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="33" bodyend="-1"/>
       </memberdef>
       <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" prot="public" static="no">
         <templateparamlist>
@@ -64,7 +65,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/types.hpp" line="30" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="30" bodyend="-1"/>
+        <location file="openorbitaloptimizer/types.hpp" line="37" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="37" bodyend="-1"/>
       </memberdef>
       <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" prot="public" static="no">
         <type>Eigen::Index</type>
@@ -79,7 +80,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/types.hpp" line="32" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="32" bodyend="-1"/>
+        <location file="openorbitaloptimizer/types.hpp" line="39" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="39" bodyend="-1"/>
       </memberdef>
       <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1a654aeaf2c63cbcfb783b2f3c7ea53d49" prot="public" static="no">
         <type>Eigen::Matrix&lt; <ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref>, Eigen::Dynamic, 1 &gt;</type>
@@ -94,7 +95,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/types.hpp" line="34" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="34" bodyend="-1"/>
+        <location file="openorbitaloptimizer/types.hpp" line="41" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="41" bodyend="-1"/>
       </memberdef>
       <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1ab5c0bbb2fa9d032fa087494925fe0b08" prot="public" static="no">
         <templateparamlist>
@@ -119,7 +120,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/types.hpp" line="39" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="39" bodyend="-1"/>
+        <location file="openorbitaloptimizer/types.hpp" line="46" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="46" bodyend="-1"/>
       </memberdef>
       <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1ae82d42a70db69fcd99ee90251beb472b" prot="public" static="no">
         <templateparamlist>
@@ -127,7 +128,7 @@
             <type>class T</type>
           </param>
         </templateparamlist>
-        <type><ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; T &gt;</type>
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix</ref>&lt; T &gt;</type>
         <definition>using OpenOrbitalOptimizer::OrbitalBlock = Matrix&lt;T&gt;</definition>
         <argsstring></argsstring>
         <name>OrbitalBlock</name>
@@ -139,7 +140,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/types.hpp" line="42" column="15" bodyfile="openorbitaloptimizer/types.hpp" bodystart="42" bodyend="-1"/>
+        <location file="openorbitaloptimizer/types.hpp" line="49" column="15" bodyfile="openorbitaloptimizer/types.hpp" bodystart="49" bodyend="-1"/>
       </memberdef>
       <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1ad8356304bd9645dc06f25e08486b3209" prot="public" static="no">
         <templateparamlist>
@@ -159,7 +160,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/types.hpp" line="44" column="15" bodyfile="openorbitaloptimizer/types.hpp" bodystart="44" bodyend="-1"/>
+        <location file="openorbitaloptimizer/types.hpp" line="51" column="15" bodyfile="openorbitaloptimizer/types.hpp" bodystart="51" bodyend="-1"/>
       </memberdef>
       <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1ac921c8812a4b7464681f2b6ccd7e8ad2" prot="public" static="no">
         <templateparamlist>
@@ -167,7 +168,7 @@
             <type>class T</type>
           </param>
         </templateparamlist>
-        <type><ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; T &gt;</type>
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix</ref>&lt; T &gt;</type>
         <definition>using OpenOrbitalOptimizer::OrbitalGradientBlock = Matrix&lt;T&gt;</definition>
         <argsstring></argsstring>
         <name>OrbitalGradientBlock</name>
@@ -179,7 +180,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/types.hpp" line="47" column="15" bodyfile="openorbitaloptimizer/types.hpp" bodystart="47" bodyend="-1"/>
+        <location file="openorbitaloptimizer/types.hpp" line="54" column="15" bodyfile="openorbitaloptimizer/types.hpp" bodystart="54" bodyend="-1"/>
       </memberdef>
       <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1a227427533a51b30945d013540984285d" prot="public" static="no">
         <templateparamlist>
@@ -198,7 +199,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/types.hpp" line="48" column="15" bodyfile="openorbitaloptimizer/types.hpp" bodystart="48" bodyend="-1"/>
+        <location file="openorbitaloptimizer/types.hpp" line="55" column="15" bodyfile="openorbitaloptimizer/types.hpp" bodystart="55" bodyend="-1"/>
       </memberdef>
       <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1a96432d5f3a8ede2daba0354c83ab29b1" prot="public" static="no">
         <templateparamlist>
@@ -206,7 +207,7 @@
             <type>class T</type>
           </param>
         </templateparamlist>
-        <type><ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; T &gt;</type>
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix</ref>&lt; T &gt;</type>
         <definition>using OpenOrbitalOptimizer::DiagonalOrbitalHessianBlock = Matrix&lt;T&gt;</definition>
         <argsstring></argsstring>
         <name>DiagonalOrbitalHessianBlock</name>
@@ -218,7 +219,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/types.hpp" line="51" column="15" bodyfile="openorbitaloptimizer/types.hpp" bodystart="51" bodyend="-1"/>
+        <location file="openorbitaloptimizer/types.hpp" line="58" column="15" bodyfile="openorbitaloptimizer/types.hpp" bodystart="58" bodyend="-1"/>
       </memberdef>
       <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1aa9d44dd6675fe7fffd6664a9897d6a7a" prot="public" static="no">
         <templateparamlist>
@@ -237,7 +238,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/types.hpp" line="52" column="15" bodyfile="openorbitaloptimizer/types.hpp" bodystart="52" bodyend="-1"/>
+        <location file="openorbitaloptimizer/types.hpp" line="59" column="15" bodyfile="openorbitaloptimizer/types.hpp" bodystart="59" bodyend="-1"/>
       </memberdef>
       <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1ab1ee38c8a07681a4ccc9dcbf6685eb95" prot="public" static="no">
         <templateparamlist>
@@ -257,7 +258,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/types.hpp" line="55" column="15" bodyfile="openorbitaloptimizer/types.hpp" bodystart="55" bodyend="-1"/>
+        <location file="openorbitaloptimizer/types.hpp" line="62" column="15" bodyfile="openorbitaloptimizer/types.hpp" bodystart="62" bodyend="-1"/>
       </memberdef>
       <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1a212991319ba2606d94c5a9625f5dab75" prot="public" static="no">
         <templateparamlist>
@@ -276,7 +277,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/types.hpp" line="56" column="15" bodyfile="openorbitaloptimizer/types.hpp" bodystart="56" bodyend="-1"/>
+        <location file="openorbitaloptimizer/types.hpp" line="63" column="15" bodyfile="openorbitaloptimizer/types.hpp" bodystart="63" bodyend="-1"/>
       </memberdef>
       <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1af8ece4fcb196c317d23632712f94e07d" prot="public" static="no">
         <templateparamlist>
@@ -299,7 +300,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/types.hpp" line="60" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="60" bodyend="-1"/>
+        <location file="openorbitaloptimizer/types.hpp" line="67" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="67" bodyend="-1"/>
       </memberdef>
       <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1a3be1e7605fcf4cff97e0c1e4ffe5a488" prot="public" static="no">
         <templateparamlist>
@@ -319,7 +320,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/types.hpp" line="63" column="15" bodyfile="openorbitaloptimizer/types.hpp" bodystart="63" bodyend="-1"/>
+        <location file="openorbitaloptimizer/types.hpp" line="70" column="15" bodyfile="openorbitaloptimizer/types.hpp" bodystart="70" bodyend="-1"/>
       </memberdef>
       <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1aff4cab780e011cda23daeba0f6947fb4" prot="public" static="no">
         <templateparamlist>
@@ -327,7 +328,7 @@
             <type>class T</type>
           </param>
         </templateparamlist>
-        <type><ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; T &gt;</type>
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix</ref>&lt; T &gt;</type>
         <definition>using OpenOrbitalOptimizer::FockMatrixBlock = Matrix&lt;T&gt;</definition>
         <argsstring></argsstring>
         <name>FockMatrixBlock</name>
@@ -339,7 +340,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/types.hpp" line="66" column="15" bodyfile="openorbitaloptimizer/types.hpp" bodystart="66" bodyend="-1"/>
+        <location file="openorbitaloptimizer/types.hpp" line="73" column="15" bodyfile="openorbitaloptimizer/types.hpp" bodystart="73" bodyend="-1"/>
       </memberdef>
       <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1af3b246cbddd338d3ca5e675d8906169e" prot="public" static="no">
         <templateparamlist>
@@ -358,7 +359,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/types.hpp" line="67" column="15" bodyfile="openorbitaloptimizer/types.hpp" bodystart="67" bodyend="-1"/>
+        <location file="openorbitaloptimizer/types.hpp" line="74" column="15" bodyfile="openorbitaloptimizer/types.hpp" bodystart="74" bodyend="-1"/>
       </memberdef>
       <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1a94441b13ffeb32bc80f40744d0e47dd5" prot="public" static="no">
         <templateparamlist>
@@ -381,7 +382,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/types.hpp" line="71" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="71" bodyend="-1"/>
+        <location file="openorbitaloptimizer/types.hpp" line="78" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="78" bodyend="-1"/>
       </memberdef>
       <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1aa53c0be96b15a930c3b932ff060b3b63" prot="public" static="no">
         <templateparamlist>
@@ -404,7 +405,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/types.hpp" line="75" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="75" bodyend="-1"/>
+        <location file="openorbitaloptimizer/types.hpp" line="82" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="82" bodyend="-1"/>
       </memberdef>
       <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1a773efc6f1b83c1b693f3c84021a8540d" prot="public" static="no">
         <templateparamlist>
@@ -427,7 +428,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/types.hpp" line="79" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="79" bodyend="-1"/>
+        <location file="openorbitaloptimizer/types.hpp" line="86" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="86" bodyend="-1"/>
       </memberdef>
       <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1a30df61fd620eb5cfc310816a4f8945c0" prot="public" static="no">
         <templateparamlist>
@@ -450,7 +451,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/types.hpp" line="85" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="85" bodyend="-1"/>
+        <location file="openorbitaloptimizer/types.hpp" line="92" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="92" bodyend="-1"/>
       </memberdef>
       <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1a2c84d2590c434f7efe17cf8e9742bc4f" prot="public" static="no">
         <templateparamlist>
@@ -473,7 +474,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/types.hpp" line="89" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="89" bodyend="-1"/>
+        <location file="openorbitaloptimizer/types.hpp" line="96" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="96" bodyend="-1"/>
       </memberdef>
       <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1aa838241af37ab93d2036264726ec3e1d" prot="public" static="no">
         <templateparamlist>
@@ -495,7 +496,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/types.hpp" line="91" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="91" bodyend="-1"/>
+        <location file="openorbitaloptimizer/types.hpp" line="98" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="98" bodyend="-1"/>
       </memberdef>
       <memberdef kind="typedef" id="namespaceOpenOrbitalOptimizer_1a1c526d91037dc0333914ab09df6b10f9" prot="public" static="no">
         <type>std::tuple&lt; size_t, <ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref>, <ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref> &gt;</type>
@@ -510,7 +511,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/types.hpp" line="94" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="94" bodyend="-1"/>
+        <location file="openorbitaloptimizer/types.hpp" line="101" column="3" bodyfile="openorbitaloptimizer/types.hpp" bodystart="101" bodyend="-1"/>
       </memberdef>
     </sectiondef>
     <sectiondef kind="func">
@@ -550,7 +551,7 @@
         <name>vectorise_real_imag</name>
         <qualifiedname>OpenOrbitalOptimizer::vectorise_real_imag</qualifiedname>
         <param>
-          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; T &gt; &amp;</type>
+          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix</ref>&lt; T &gt; &amp;</type>
           <declname>M</declname>
         </param>
         <briefdescription>
@@ -574,7 +575,7 @@
         <name>vectorise_real_imag</name>
         <qualifiedname>OpenOrbitalOptimizer::vectorise_real_imag</qualifiedname>
         <param>
-          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; T &gt; &amp;</type>
+          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix</ref>&lt; T &gt; &amp;</type>
           <declname>M</declname>
         </param>
         <briefdescription>
@@ -695,13 +696,13 @@
             <type>class T</type>
           </param>
         </templateparamlist>
-        <type><ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; T &gt;</type>
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix</ref>&lt; T &gt;</type>
         <definition>Matrix&lt; T &gt; OpenOrbitalOptimizer::expm_antihermitian_by_eigendecomposition</definition>
         <argsstring>(const Matrix&lt; T &gt; &amp;K)</argsstring>
         <name>expm_antihermitian_by_eigendecomposition</name>
         <qualifiedname>OpenOrbitalOptimizer::expm_antihermitian_by_eigendecomposition</qualifiedname>
         <param>
-          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; T &gt; &amp;</type>
+          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix</ref>&lt; T &gt; &amp;</type>
           <declname>K</declname>
         </param>
         <briefdescription>
@@ -720,13 +721,13 @@
             <type>class T</type>
           </param>
         </templateparamlist>
-        <type><ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; T &gt;</type>
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix</ref>&lt; T &gt;</type>
         <definition>Matrix&lt; T &gt; OpenOrbitalOptimizer::expm_antihermitian</definition>
         <argsstring>(const Matrix&lt; T &gt; &amp;K)</argsstring>
         <name>expm_antihermitian</name>
         <qualifiedname>OpenOrbitalOptimizer::expm_antihermitian</qualifiedname>
         <param>
-          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; T &gt; &amp;</type>
+          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix</ref>&lt; T &gt; &amp;</type>
           <declname>K</declname>
         </param>
         <briefdescription>
@@ -752,7 +753,7 @@
         <name>sym_eig</name>
         <qualifiedname>OpenOrbitalOptimizer::sym_eig</qualifiedname>
         <param>
-          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; T &gt; &amp;</type>
+          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix</ref>&lt; T &gt; &amp;</type>
           <declname>A</declname>
         </param>
         <param>
@@ -760,7 +761,7 @@
           <declname>evals</declname>
         </param>
         <param>
-          <type><ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; T &gt; &amp;</type>
+          <type><ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix</ref>&lt; T &gt; &amp;</type>
           <declname>evecs</declname>
         </param>
         <param>
@@ -789,7 +790,7 @@
         <name>spectral_norm_antihermitian</name>
         <qualifiedname>OpenOrbitalOptimizer::spectral_norm_antihermitian</qualifiedname>
         <param>
-          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; T &gt; &amp;</type>
+          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix</ref>&lt; T &gt; &amp;</type>
           <declname>K</declname>
         </param>
         <briefdescription>
@@ -812,17 +813,17 @@
             <type>class T</type>
           </param>
         </templateparamlist>
-        <type><ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; T &gt;</type>
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix</ref>&lt; T &gt;</type>
         <definition>Matrix&lt; T &gt; OpenOrbitalOptimizer::apply_expm_antihermitian_lowrank</definition>
         <argsstring>(const Matrix&lt; T &gt; &amp;C, const Matrix&lt; T &gt; &amp;tK, const std::vector&lt; Index &gt; &amp;active_idx, const std::vector&lt; Index &gt; &amp;passive_idx)</argsstring>
         <name>apply_expm_antihermitian_lowrank</name>
         <qualifiedname>OpenOrbitalOptimizer::apply_expm_antihermitian_lowrank</qualifiedname>
         <param>
-          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; T &gt; &amp;</type>
+          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix</ref>&lt; T &gt; &amp;</type>
           <declname>C</declname>
         </param>
         <param>
-          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">Matrix</ref>&lt; T &gt; &amp;</type>
+          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix</ref>&lt; T &gt; &amp;</type>
           <declname>tK</declname>
         </param>
         <param>

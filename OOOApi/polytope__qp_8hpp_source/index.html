@@ -1,0 +1,1308 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>File polytope_qp.hpp - OpenOrbitalOptimizer Docs</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#file-polytope_qphpp" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="OpenOrbitalOptimizer Docs" class="md-header__button md-logo" aria-label="OpenOrbitalOptimizer Docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            OpenOrbitalOptimizer Docs
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              File polytope_qp.hpp
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="OpenOrbitalOptimizer Docs" class="md-nav__button md-logo" aria-label="OpenOrbitalOptimizer Docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    OpenOrbitalOptimizer Docs
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenOrbitalOptimizer Docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenOrbitalOptimizer API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    OpenOrbitalOptimizer API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API documentation for OpenOrbitalOptimizer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../links/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Links
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Classes
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Classes
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../annotated/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Class List
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../classes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Class Index
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hierarchy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Class Hierarchy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../class_members/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Class Members
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../class_member_functions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Class Member Functions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../class_member_variables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Class Member Variables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../class_member_typedefs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Class Member Typedefs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../class_member_enums/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Class Member Enumerations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Namespaces
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Namespaces
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../namespaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Namespace List
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../namespace_members/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Namespace Members
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../namespace_member_functions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Namespace Member Functions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../namespace_member_variables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Namespace Member Variables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../namespace_member_typedefs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Namespace Member Typedefs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../namespace_member_enums/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Namespace Member Enumerations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../functions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Functions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../variables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Variables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../macros/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Macros
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../files/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Files
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="file-polytope_qphpp">File polytope_qp.hpp</h1>
+<p><a href="../files/"><strong>File List</strong></a> <strong>&gt;</strong> <a href="../dir_3072c93c56dfbbd2cb4eee0809487533/"><strong>openorbitaloptimizer</strong></a> <strong>&gt;</strong> <a href="../polytope__qp_8hpp/"><strong>polytope_qp.hpp</strong></a></p>
+<p><a href="../polytope__qp_8hpp/">Go to the documentation of this file</a></p>
+<pre><code class="language-C++">/*
+ Copyright (C) 2023- Susi Lehtola
+
+ This Source Code Form is subject to the terms of the Mozilla Public
+ License, v. 2.0. If a copy of the MPL was not distributed with this
+ file, You can obtain one at http://mozilla.org/MPL/2.0/.
+*/
+
+#ifndef OPENORBITALOPTIMIZER_POLYTOPE_QP_HPP
+#define OPENORBITALOPTIMIZER_POLYTOPE_QP_HPP
+
+#include &quot;types.hpp&quot;
+
+#include &lt;algorithm&gt;
+#include &lt;cstddef&gt;
+#include &lt;limits&gt;
+#include &lt;utility&gt;
+#include &lt;vector&gt;
+
+namespace OpenOrbitalOptimizer {
+  namespace HelperRoutines {
+
+  template &lt;class Tbase&gt;
+  std::pair&lt;Vector&lt;Tbase&gt;, Tbase&gt; solve_polytope_qp(
+      const Matrix&lt;Tbase&gt; &amp; H,
+      const Vector&lt;Tbase&gt; &amp; g,
+      Tbase E_orig,
+      const std::vector&lt;size_t&gt; &amp; particle_off,
+      const std::vector&lt;size_t&gt; &amp; particle_len) {
+    const size_t npars = g.size();
+    const size_t nparts = particle_off.size();
+    const Tbase eps = std::numeric_limits&lt;Tbase&gt;::epsilon();
+    const Tbase tol = 100 * eps;
+
+    auto model_value = [&amp;](const Vector&lt;Tbase&gt; &amp; lam) {
+      return E_orig + g.dot(lam)
+                    + Tbase(1)/Tbase(2) * (lam.transpose() * H * lam).value();
+    };
+
+    // Per-axis -&gt; particle map.
+    std::vector&lt;size_t&gt; particle_of(npars, nparts);
+    for(size_t p = 0; p &lt; nparts; p++)
+      for(size_t i = particle_off[p]; i &lt; particle_off[p] + particle_len[p]; i++)
+        particle_of[i] = p;
+
+    // Initial state: lam = 0, all non-neg constraints active, no
+    // sum-caps active. Iteratively drop / add constraints until KKT.
+    Vector&lt;Tbase&gt; lam = Vector&lt;Tbase&gt;::Zero(npars);
+    std::vector&lt;bool&gt; at_zero(npars, true);
+    std::vector&lt;bool&gt; sum_active(nparts, false);
+    Vector&lt;Tbase&gt; nu = Vector&lt;Tbase&gt;::Zero(nparts);  // sum-cap multipliers
+
+    const int max_iter = 8 * int(npars + nparts) + 16;
+    for(int iter = 0; iter &lt; max_iter; iter++) {
+      std::vector&lt;size_t&gt; free_axes;
+      for(size_t i = 0; i &lt; npars; i++)
+        if(!at_zero[i]) free_axes.push_back(i);
+      const size_t n_free = free_axes.size();
+      std::vector&lt;size_t&gt; active_sum_p;
+      for(size_t p = 0; p &lt; nparts; p++)
+        if(sum_active[p]) active_sum_p.push_back(p);
+      const size_t n_eq = active_sum_p.size();
+
+      Vector&lt;Tbase&gt; p_step = Vector&lt;Tbase&gt;::Zero(npars);
+      nu.setZero();
+      bool solved = true;
+      // Slope and curvature of the model along the step that is about
+      // to be taken, and whether that step is steepest descent rather
+      // than the Newton step. Positive curvature means the model has a
+      // one-dimensional minimum along the step; non-positive means it
+      // falls all the way to the polytope boundary. Zero curvature
+      // here is the no-free-axis case, where no step is taken at all.
+      Tbase step_slope = 0;
+      Tbase step_curvature = 0;
+      bool steepest_descent = false;
+
+      if(n_free &gt; 0) {
+        Matrix&lt;Tbase&gt; H_red(n_free, n_free);
+        for(size_t r = 0; r &lt; n_free; r++)
+          for(size_t c = 0; c &lt; n_free; c++)
+            H_red(r, c) = H(free_axes[r], free_axes[c]);
+        Vector&lt;Tbase&gt; g_red(n_free);
+        Vector&lt;Tbase&gt; lam_red(n_free);
+        for(size_t k = 0; k &lt; n_free; k++) {
+          g_red(k) = g(free_axes[k]);
+          lam_red(k) = lam(free_axes[k]);
+        }
+        // Gradient of objective at lam, restricted to free axes
+        // (at-zero axes contribute nothing since lam_i = 0 there).
+        Vector&lt;Tbase&gt; grad_free = H_red * lam_red + g_red;
+
+        Vector&lt;Tbase&gt; step_free;
+        if(n_eq == 0) {
+          try {
+            step_free = H_red.colPivHouseholderQr().solve(-grad_free);
+          } catch(...) { solved = false; }
+          if(solved &amp;&amp; !step_free.allFinite()) solved = false;
+        } else {
+          // Map each particle p with active sum-cap to its free-axis
+          // local positions (rows of the constraint matrix).
+          std::vector&lt;std::vector&lt;size_t&gt;&gt; particle_free(nparts);
+          for(size_t k = 0; k &lt; n_free; k++)
+            particle_free[particle_of[free_axes[k]]].push_back(k);
+
+          Matrix&lt;Tbase&gt; KKT = Matrix&lt;Tbase&gt;::Zero(n_free + n_eq, n_free + n_eq);
+          Vector&lt;Tbase&gt; rhs = Vector&lt;Tbase&gt;::Zero(n_free + n_eq);
+          KKT.block(0, 0, n_free, n_free) = H_red;
+          rhs.segment(0, n_free) = -grad_free;
+          for(size_t c = 0; c &lt; n_eq; c++) {
+            for(size_t local : particle_free[active_sum_p[c]]) {
+              KKT(n_free + c, local) = 1;
+              KKT(local, n_free + c) = 1;
+            }
+            // Step must preserve the active sum-cap equality, so
+            // RHS for this constraint is 0 (not 1).
+          }
+          Vector&lt;Tbase&gt; sol;
+          try {
+            sol = KKT.colPivHouseholderQr().solve(rhs);
+          } catch(...) { solved = false; }
+          if(solved &amp;&amp; !sol.allFinite()) solved = false;
+          if(solved) {
+            step_free = sol.segment(0, n_free);
+            for(size_t c = 0; c &lt; n_eq; c++)
+              nu(active_sum_p[c]) = sol(n_free + c);
+          }
+        }
+        // The Newton step descends only where the free block is
+        // positive definite. On negative or indefinite curvature it
+        // points uphill, and since every free axis was just dropped
+        // from its lower bound, lam is still zero along it: the
+        // feasibility walk below then reads alpha = -lam_i/p_i = 0,
+        // moves nowhere, and re-adds the axis it just dropped. The
+        // working set returns to what it was an iteration earlier, so
+        // the search two-cycles until max_iter and reports lam = 0 --
+        // no step at all on precisely the curvature where a step
+        // helps most.
+        //
+        // Steepest descent is always a descent direction, and on the
+        // active sum-caps it stays feasible once its component along
+        // each of them is removed.
+        steepest_descent = (solved &amp;&amp; grad_free.dot(step_free) &gt;= Tbase(0));
+        if(steepest_descent) {
+          step_free = -grad_free;
+          for(size_t c = 0; c &lt; n_eq; c++) {
+            const size_t p = active_sum_p[c];
+            Tbase sum = 0;
+            size_t count = 0;
+            for(size_t k = 0; k &lt; n_free; k++)
+              if(particle_of[free_axes[k]] == p) {
+                sum += step_free(k);
+                count++;
+              }
+            if(count &gt; 0) {
+              const Tbase mean = sum / Tbase(count);
+              for(size_t k = 0; k &lt; n_free; k++)
+                if(particle_of[free_axes[k]] == p) step_free(k) -= mean;
+            }
+          }
+        }
+        if(solved) {
+          step_slope = grad_free.dot(step_free);
+          step_curvature = (step_free.transpose() * H_red * step_free).value();
+          for(size_t k = 0; k &lt; n_free; k++)
+            p_step(free_axes[k]) = step_free(k);
+        }
+      }
+
+      if(!solved) break;  // singular KKT; keep best lam so far
+
+      if(p_step.template lpNorm&lt;Eigen::Infinity&gt;() &lt; tol) {
+        // Step is zero -&gt; we're at the QP optimum on the current
+        // working set. Check Lagrange multipliers; drop the most-
+        // negative active inequality, or stop if all multipliers are
+        // non-negative.
+        Vector&lt;Tbase&gt; grad_at_lam = g + H * lam;
+        int    worst_kind = 0;   // 0 none, 1 non-neg axis, 2 sum-cap
+        size_t worst_axis = npars;
+        size_t worst_p    = nparts;
+        Tbase  worst_val  = -tol;
+        for(size_t i = 0; i &lt; npars; i++) {
+          if(!at_zero[i]) continue;
+          Tbase mu = grad_at_lam(i)
+                   + (sum_active[particle_of[i]]
+                        ? nu(particle_of[i]) : Tbase(0));
+          if(mu &lt; worst_val) { worst_val = mu; worst_axis = i; worst_kind = 1; }
+        }
+        for(size_t p = 0; p &lt; nparts; p++) {
+          if(!sum_active[p]) continue;
+          if(nu(p) &lt; worst_val) { worst_val = nu(p); worst_p = p; worst_kind = 2; }
+        }
+        if(worst_kind == 0) break;  // KKT satisfied
+        if(worst_kind == 1) at_zero[worst_axis] = false;
+        else                sum_active[worst_p] = false;
+        continue;
+      }
+
+      // Take the longest step alpha in [0, 1] that keeps lam feasible.
+      Tbase alpha_max = std::numeric_limits&lt;Tbase&gt;::infinity();
+      int    block_kind = 0;
+      size_t block_axis = npars;
+      size_t block_p    = nparts;
+      for(size_t i = 0; i &lt; npars; i++) {
+        if(at_zero[i]) continue;
+        if(p_step(i) &lt; -tol) {
+          Tbase a = -lam(i) / p_step(i);
+          if(a &lt; alpha_max) {
+            alpha_max = a; block_axis = i; block_kind = 1;
+          }
+        }
+      }
+      for(size_t p = 0; p &lt; nparts; p++) {
+        if(sum_active[p]) continue;
+        Tbase sum_lam = 0, sum_step = 0;
+        for(size_t i = particle_off[p]; i &lt; particle_off[p] + particle_len[p]; i++) {
+          sum_lam += lam(i);
+          sum_step += p_step(i);
+        }
+        if(sum_step &gt; tol) {
+          Tbase a = (Tbase(1) - sum_lam) / sum_step;
+          if(a &lt; alpha_max) {
+            alpha_max = a; block_p = p; block_kind = 2;
+          }
+        }
+      }
+
+      // How far along the step the model stops falling. The Newton
+      // step carries its own scale: on the free block it solves
+      // H_red p = -grad_free while preserving every active sum-cap,
+      // so p'H_red p = -grad_free'p identically and the
+      // one-dimensional minimum -slope/curvature sits at unit length.
+      // Steepest descent is in gradient units and carries no such
+      // scale, so unit length means nothing along it and its minimum
+      // has to be computed: on a stiff indefinite block the Rayleigh
+      // quotient curvature/-slope runs well above two, and a unit
+      // step then overshoots the minimum far enough to come out above
+      // where it started -- an ODA step that raises the very model it
+      // is minimising. Where the curvature is not positive the model
+      // falls monotonically and its least value over the polytope is
+      // on the boundary, so the step runs to the first constraint
+      // rather than stopping at a length that means nothing here;
+      // capping it at one reduces this search to steepest descent
+      // with an arbitrary scale, which crawls, costing hundreds of
+      // iterations on a concave model to cover what one boundary step
+      // covers.
+      Tbase alpha_1d = 1;
+      if(step_curvature &lt;= Tbase(0)) alpha_1d = alpha_max;
+      else if(steepest_descent) alpha_1d = -step_slope / step_curvature;
+      Tbase alpha = std::min(alpha_max, alpha_1d);
+      // A descent ray that no constraint stops would leave the
+      // polytope. It cannot arise here -- every axis is bounded below
+      // and every particle's sum above -- but an unbounded alpha must
+      // never reach lam.
+      if(alpha &gt;= std::numeric_limits&lt;Tbase&gt;::infinity()) alpha = 0;
+      if(alpha &lt; 0) alpha = 0;
+      lam += alpha * p_step;
+      for(size_t i = 0; i &lt; npars; i++)
+        if(lam(i) &lt; 0 &amp;&amp; lam(i) &gt; -tol) lam(i) = 0;
+      // Whatever stopped the step joins the working set. The test is
+      // on the step having been cut short by a constraint rather than
+      // on its length: a boundary step is exactly alpha_max and can
+      // exceed one, and leaving its blocking constraint inactive would
+      // let the next iteration propose the same direction again.
+      if(block_kind != 0 &amp;&amp; alpha_max &lt;= alpha + tol) {
+        if(block_kind == 1) at_zero[block_axis] = true;
+        else                sum_active[block_p] = true;
+      }
+    }
+    return std::make_pair(lam, model_value(lam));
+  }
+  } // namespace HelperRoutines
+} // namespace OpenOrbitalOptimizer
+
+#endif // OPENORBITALOPTIMIZER_POLYTOPE_QP_HPP
+</code></pre>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": [], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

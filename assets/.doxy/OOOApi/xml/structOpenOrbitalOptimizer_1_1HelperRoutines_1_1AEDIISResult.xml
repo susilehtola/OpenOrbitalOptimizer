@@ -1,0 +1,82 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.18.0" xml:lang="en-US">
+  <compounddef id="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult" kind="struct" language="C++" prot="public">
+    <compoundname>OpenOrbitalOptimizer::HelperRoutines::AEDIISResult</compoundname>
+    <includes refid="simplex__weights_8hpp" local="no">simplex_weights.hpp</includes>
+    <templateparamlist>
+      <param>
+        <type>class Tbase</type>
+      </param>
+    </templateparamlist>
+    <sectiondef kind="public-attrib">
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult_1adc488d26ef2bab1b77eebb050df3b62b" prot="public" static="no" mutable="no">
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt;</type>
+        <definition>Vector&lt;Tbase&gt; OpenOrbitalOptimizer::HelperRoutines::AEDIISResult&lt; Tbase &gt;::weights</definition>
+        <argsstring></argsstring>
+        <name>weights</name>
+        <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::AEDIISResult::weights</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/simplex_weights.hpp" line="38" column="12" bodyfile="openorbitaloptimizer/simplex_weights.hpp" bodystart="38" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult_1a1654897623559b2c0336954ca43cf223" prot="public" static="no" mutable="no">
+        <type>size_t</type>
+        <definition>size_t OpenOrbitalOptimizer::HelperRoutines::AEDIISResult&lt; Tbase &gt;::macroiterations</definition>
+        <argsstring></argsstring>
+        <name>macroiterations</name>
+        <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::AEDIISResult::macroiterations</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/simplex_weights.hpp" line="39" column="12" bodyfile="openorbitaloptimizer/simplex_weights.hpp" bodystart="39" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult_1a0751db0ef7dcd2ce6791ce19842e74d0" prot="public" static="no" mutable="no">
+        <type>AEDIISExit</type>
+        <definition>AEDIISExit OpenOrbitalOptimizer::HelperRoutines::AEDIISResult&lt; Tbase &gt;::exit</definition>
+        <argsstring></argsstring>
+        <name>exit</name>
+        <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::AEDIISResult::exit</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/simplex_weights.hpp" line="40" column="16" bodyfile="openorbitaloptimizer/simplex_weights.hpp" bodystart="40" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult_1ae0d958b95d28c184d35af20d36dd2125" prot="public" static="no" mutable="no">
+        <type>Tbase</type>
+        <definition>Tbase OpenOrbitalOptimizer::HelperRoutines::AEDIISResult&lt; Tbase &gt;::final_change</definition>
+        <argsstring></argsstring>
+        <name>final_change</name>
+        <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::AEDIISResult::final_change</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/simplex_weights.hpp" line="41" column="11" bodyfile="openorbitaloptimizer/simplex_weights.hpp" bodystart="41" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+<para>Minimised weights plus how the minimisation ended. </para>
+    </briefdescription>
+    <detaileddescription>
+    </detaileddescription>
+    <location file="openorbitaloptimizer/simplex_weights.hpp" line="37" column="3" bodyfile="openorbitaloptimizer/simplex_weights.hpp" bodystart="37" bodyend="42"/>
+    <listofallmembers>
+      <member refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult_1a0751db0ef7dcd2ce6791ce19842e74d0" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::HelperRoutines::AEDIISResult</scope><name>exit</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult_1ae0d958b95d28c184d35af20d36dd2125" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::HelperRoutines::AEDIISResult</scope><name>final_change</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult_1a1654897623559b2c0336954ca43cf223" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::HelperRoutines::AEDIISResult</scope><name>macroiterations</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult_1adc488d26ef2bab1b77eebb050df3b62b" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::HelperRoutines::AEDIISResult</scope><name>weights</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

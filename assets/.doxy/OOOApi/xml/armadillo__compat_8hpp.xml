@@ -16,13 +16,13 @@
         <link refid="armadillo__compat_8hpp"/>
         <childnode refid="2" relation="include">
         </childnode>
-        <childnode refid="36" relation="include">
+        <childnode refid="39" relation="include">
         </childnode>
         <childnode refid="7" relation="include">
         </childnode>
         <childnode refid="8" relation="include">
         </childnode>
-        <childnode refid="33" relation="include">
+        <childnode refid="36" relation="include">
         </childnode>
         <childnode refid="10" relation="include">
         </childnode>
@@ -65,6 +65,22 @@
         <childnode refid="12" relation="include">
         </childnode>
       </node>
+      <node id="25">
+        <label>polytope_qp.hpp</label>
+        <link refid="polytope__qp_8hpp_source"/>
+        <childnode refid="3" relation="include">
+        </childnode>
+        <childnode refid="15" relation="include">
+        </childnode>
+        <childnode refid="26" relation="include">
+        </childnode>
+        <childnode refid="20" relation="include">
+        </childnode>
+        <childnode refid="11" relation="include">
+        </childnode>
+        <childnode refid="12" relation="include">
+        </childnode>
+      </node>
       <node id="2">
         <label>scfsolver.hpp</label>
         <link refid="scfsolver_8hpp_source"/>
@@ -72,39 +88,43 @@
         </childnode>
         <childnode refid="13" relation="include">
         </childnode>
-        <childnode refid="15" relation="include">
-        </childnode>
         <childnode refid="25" relation="include">
-        </childnode>
-        <childnode refid="26" relation="include">
         </childnode>
         <childnode refid="27" relation="include">
         </childnode>
-        <childnode refid="16" relation="include">
+        <childnode refid="15" relation="include">
         </childnode>
         <childnode refid="28" relation="include">
-        </childnode>
-        <childnode refid="17" relation="include">
         </childnode>
         <childnode refid="29" relation="include">
         </childnode>
         <childnode refid="30" relation="include">
         </childnode>
-        <childnode refid="8" relation="include">
-        </childnode>
-        <childnode refid="19" relation="include">
+        <childnode refid="16" relation="include">
         </childnode>
         <childnode refid="31" relation="include">
         </childnode>
-        <childnode refid="20" relation="include">
+        <childnode refid="17" relation="include">
         </childnode>
         <childnode refid="32" relation="include">
         </childnode>
         <childnode refid="33" relation="include">
         </childnode>
-        <childnode refid="21" relation="include">
+        <childnode refid="8" relation="include">
+        </childnode>
+        <childnode refid="19" relation="include">
         </childnode>
         <childnode refid="34" relation="include">
+        </childnode>
+        <childnode refid="20" relation="include">
+        </childnode>
+        <childnode refid="35" relation="include">
+        </childnode>
+        <childnode refid="36" relation="include">
+        </childnode>
+        <childnode refid="21" relation="include">
+        </childnode>
+        <childnode refid="37" relation="include">
         </childnode>
         <childnode refid="23" relation="include">
         </childnode>
@@ -114,9 +134,29 @@
         </childnode>
         <childnode refid="10" relation="include">
         </childnode>
-        <childnode refid="35" relation="include">
+        <childnode refid="38" relation="include">
         </childnode>
         <childnode refid="11" relation="include">
+        </childnode>
+        <childnode refid="12" relation="include">
+        </childnode>
+      </node>
+      <node id="27">
+        <label>simplex_weights.hpp</label>
+        <link refid="simplex__weights_8hpp_source"/>
+        <childnode refid="3" relation="include">
+        </childnode>
+        <childnode refid="13" relation="include">
+        </childnode>
+        <childnode refid="15" relation="include">
+        </childnode>
+        <childnode refid="16" relation="include">
+        </childnode>
+        <childnode refid="26" relation="include">
+        </childnode>
+        <childnode refid="8" relation="include">
+        </childnode>
+        <childnode refid="20" relation="include">
         </childnode>
         <childnode refid="12" relation="include">
         </childnode>
@@ -155,16 +195,16 @@
       <node id="15">
         <label>algorithm</label>
       </node>
-      <node id="26">
+      <node id="29">
         <label>any</label>
       </node>
-      <node id="36">
+      <node id="39">
         <label>armadillo</label>
       </node>
-      <node id="25">
+      <node id="28">
         <label>array</label>
       </node>
-      <node id="27">
+      <node id="30">
         <label>cctype</label>
       </node>
       <node id="16">
@@ -173,16 +213,19 @@
       <node id="7">
         <label>complex</label>
       </node>
-      <node id="28">
+      <node id="31">
         <label>cstdarg</label>
+      </node>
+      <node id="26">
+        <label>cstddef</label>
       </node>
       <node id="17">
         <label>cstdint</label>
       </node>
-      <node id="29">
+      <node id="32">
         <label>cstdio</label>
       </node>
-      <node id="30">
+      <node id="33">
         <label>deque</label>
       </node>
       <node id="18">
@@ -194,16 +237,16 @@
       <node id="19">
         <label>iomanip</label>
       </node>
-      <node id="31">
+      <node id="34">
         <label>iostream</label>
       </node>
       <node id="20">
         <label>limits</label>
       </node>
-      <node id="32">
+      <node id="35">
         <label>map</label>
       </node>
-      <node id="33">
+      <node id="36">
         <label>memory</label>
       </node>
       <node id="21">
@@ -212,7 +255,7 @@
       <node id="22">
         <label>random</label>
       </node>
-      <node id="34">
+      <node id="37">
         <label>sstream</label>
       </node>
       <node id="23">
@@ -227,7 +270,7 @@
       <node id="10">
         <label>type_traits</label>
       </node>
-      <node id="35">
+      <node id="38">
         <label>unordered_set</label>
       </node>
       <node id="14">
@@ -279,7 +322,7 @@
 <codeline lineno="45"><highlight class="normal"><sp/><sp/></highlight><highlight class="comment">//<sp/>----<sp/>Armadillo<sp/>&lt;-&gt;<sp/>Eigen<sp/>conversion<sp/>helpers<sp/>------------------------</highlight><highlight class="normal"></highlight></codeline>
 <codeline lineno="46"><highlight class="normal"></highlight></codeline>
 <codeline lineno="47"><highlight class="normal"><sp/><sp/></highlight><highlight class="keyword">template</highlight><highlight class="normal"><sp/>&lt;</highlight><highlight class="keyword">class</highlight><highlight class="normal"><sp/>T&gt;</highlight></codeline>
-<codeline lineno="48"><highlight class="normal"><sp/><sp/></highlight><highlight class="keyword">inline</highlight><highlight class="normal"><sp/><ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">OpenOrbitalOptimizer::Matrix&lt;T&gt;</ref><sp/>to_eigen(</highlight><highlight class="keyword">const</highlight><highlight class="normal"><sp/>arma::Mat&lt;T&gt;<sp/>&amp;<sp/>A)<sp/>{</highlight></codeline>
+<codeline lineno="48"><highlight class="normal"><sp/><sp/></highlight><highlight class="keyword">inline</highlight><highlight class="normal"><sp/><ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">OpenOrbitalOptimizer::Matrix&lt;T&gt;</ref><sp/>to_eigen(</highlight><highlight class="keyword">const</highlight><highlight class="normal"><sp/>arma::Mat&lt;T&gt;<sp/>&amp;<sp/>A)<sp/>{</highlight></codeline>
 <codeline lineno="49"><highlight class="normal"><sp/><sp/><sp/><sp/></highlight><highlight class="keywordflow">return</highlight><highlight class="normal"><sp/>Eigen::Map&lt;const<sp/>OpenOrbitalOptimizer::Matrix&lt;T&gt;&gt;(</highlight></codeline>
 <codeline lineno="50"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/>A.memptr(),<sp/>A.n_rows,<sp/>A.n_cols);</highlight></codeline>
 <codeline lineno="51"><highlight class="normal"><sp/><sp/>}</highlight></codeline>
@@ -299,7 +342,7 @@
 <codeline lineno="65"><highlight class="normal"><sp/><sp/>}</highlight></codeline>
 <codeline lineno="66"><highlight class="normal"></highlight></codeline>
 <codeline lineno="67"><highlight class="normal"><sp/><sp/></highlight><highlight class="keyword">template</highlight><highlight class="normal"><sp/>&lt;</highlight><highlight class="keyword">class</highlight><highlight class="normal"><sp/>T&gt;</highlight></codeline>
-<codeline lineno="68"><highlight class="normal"><sp/><sp/></highlight><highlight class="keyword">inline</highlight><highlight class="normal"><sp/>arma::Mat&lt;T&gt;<sp/>to_arma(</highlight><highlight class="keyword">const</highlight><highlight class="normal"><sp/><ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">OpenOrbitalOptimizer::Matrix&lt;T&gt;</ref><sp/>&amp;<sp/>E)<sp/>{</highlight></codeline>
+<codeline lineno="68"><highlight class="normal"><sp/><sp/></highlight><highlight class="keyword">inline</highlight><highlight class="normal"><sp/>arma::Mat&lt;T&gt;<sp/>to_arma(</highlight><highlight class="keyword">const</highlight><highlight class="normal"><sp/><ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">OpenOrbitalOptimizer::Matrix&lt;T&gt;</ref><sp/>&amp;<sp/>E)<sp/>{</highlight></codeline>
 <codeline lineno="69"><highlight class="normal"><sp/><sp/><sp/><sp/></highlight><highlight class="keywordflow">return</highlight><highlight class="normal"><sp/>arma::Mat&lt;T&gt;(E.data(),<sp/>E.rows(),<sp/>E.cols());</highlight></codeline>
 <codeline lineno="70"><highlight class="normal"><sp/><sp/>}</highlight></codeline>
 <codeline lineno="71"><highlight class="normal"></highlight></codeline>
@@ -328,7 +371,7 @@
 <codeline lineno="94"><highlight class="normal"></highlight></codeline>
 <codeline lineno="95"><highlight class="normal"><sp/><sp/></highlight><highlight class="keyword">template</highlight><highlight class="normal"><sp/>&lt;</highlight><highlight class="keyword">class</highlight><highlight class="normal"><sp/>T&gt;</highlight></codeline>
 <codeline lineno="96"><highlight class="normal"><sp/><sp/></highlight><highlight class="keyword">inline</highlight><highlight class="normal"><sp/>std::vector&lt;arma::Mat&lt;T&gt;&gt;</highlight></codeline>
-<codeline lineno="97"><highlight class="normal"><sp/><sp/>to_arma(</highlight><highlight class="keyword">const</highlight><highlight class="normal"><sp/>std::vector&lt;<ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">OpenOrbitalOptimizer::Matrix&lt;T&gt;</ref>&gt;<sp/>&amp;<sp/>v)<sp/>{</highlight></codeline>
+<codeline lineno="97"><highlight class="normal"><sp/><sp/>to_arma(</highlight><highlight class="keyword">const</highlight><highlight class="normal"><sp/>std::vector&lt;<ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">OpenOrbitalOptimizer::Matrix&lt;T&gt;</ref>&gt;<sp/>&amp;<sp/>v)<sp/>{</highlight></codeline>
 <codeline lineno="98"><highlight class="normal"><sp/><sp/><sp/><sp/>std::vector&lt;arma::Mat&lt;T&gt;&gt;<sp/>out;</highlight></codeline>
 <codeline lineno="99"><highlight class="normal"><sp/><sp/><sp/><sp/>out.reserve(v.size());</highlight></codeline>
 <codeline lineno="100"><highlight class="normal"><sp/><sp/><sp/><sp/></highlight><highlight class="keywordflow">for</highlight><highlight class="normal"><sp/>(</highlight><highlight class="keyword">const</highlight><highlight class="normal"><sp/></highlight><highlight class="keyword">auto</highlight><highlight class="normal"><sp/>&amp;<sp/>e<sp/>:<sp/>v)<sp/>out.push_back(to_arma(e));</highlight></codeline>

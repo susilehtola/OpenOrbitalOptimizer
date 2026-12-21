@@ -999,7 +999,8 @@
 namespace OpenOrbitalOptimizer {
 
   template &lt;class T&gt;
-  using Matrix = Eigen::Matrix&lt;T, Eigen::Dynamic, Eigen::Dynamic&gt;;
+  using Matrix = Eigen::Matrix&lt;T, Eigen::Dynamic, Eigen::Dynamic,
+                               Eigen::ColMajor&gt;;
   template &lt;class T&gt;
   using Vector = Eigen::Matrix&lt;T, Eigen::Dynamic, 1&gt;;
   using Index = Eigen::Index;

@@ -323,7 +323,7 @@
             <type>class T</type>
           </param>
         </templateparamlist>
-        <type><ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">OpenOrbitalOptimizer::Matrix</ref>&lt; T &gt;</type>
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">OpenOrbitalOptimizer::Matrix</ref>&lt; T &gt;</type>
         <definition>OpenOrbitalOptimizer::Matrix&lt; T &gt; OpenOrbitalOptimizer::Armadillo::to_eigen</definition>
         <argsstring>(const arma::Mat&lt; T &gt; &amp;A)</argsstring>
         <name>to_eigen</name>
@@ -393,7 +393,7 @@
         <name>to_arma</name>
         <qualifiedname>OpenOrbitalOptimizer::Armadillo::to_arma</qualifiedname>
         <param>
-          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">OpenOrbitalOptimizer::Matrix</ref>&lt; T &gt; &amp;</type>
+          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">OpenOrbitalOptimizer::Matrix</ref>&lt; T &gt; &amp;</type>
           <declname>E</declname>
         </param>
         <briefdescription>
@@ -433,7 +433,7 @@
             <type>class T</type>
           </param>
         </templateparamlist>
-        <type>std::vector&lt; <ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">OpenOrbitalOptimizer::Matrix</ref>&lt; T &gt; &gt;</type>
+        <type>std::vector&lt; <ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">OpenOrbitalOptimizer::Matrix</ref>&lt; T &gt; &gt;</type>
         <definition>std::vector&lt; OpenOrbitalOptimizer::Matrix&lt; T &gt; &gt; OpenOrbitalOptimizer::Armadillo::to_eigen</definition>
         <argsstring>(const std::vector&lt; arma::Mat&lt; T &gt; &gt; &amp;v)</argsstring>
         <name>to_eigen</name>
@@ -485,7 +485,7 @@
         <name>to_arma</name>
         <qualifiedname>OpenOrbitalOptimizer::Armadillo::to_arma</qualifiedname>
         <param>
-          <type>const std::vector&lt; <ref refid="namespaceOpenOrbitalOptimizer_1a3f0484d3fc919ef5f4fef9ed1271cea0" kindref="member">OpenOrbitalOptimizer::Matrix</ref>&lt; T &gt; &gt; &amp;</type>
+          <type>const std::vector&lt; <ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">OpenOrbitalOptimizer::Matrix</ref>&lt; T &gt; &gt; &amp;</type>
           <declname>v</declname>
         </param>
         <briefdescription>
