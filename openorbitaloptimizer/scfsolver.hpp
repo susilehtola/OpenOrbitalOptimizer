@@ -7150,6 +7150,10 @@ namespace OpenOrbitalOptimizer {
       return (iparticle>0) ? number_of_blocks_per_particle_type_.head(iparticle).sum() : 0;
     }
 
+  private:
+    // Implementation helpers. These carry the trailing-underscore
+    // name the solver uses for its internals, and nothing outside
+    // the class calls them.
     /// Find the end of the near-degenerate orbital cluster starting
     /// at index ``start`` in an energy-ascending list of ``n``
     /// orbitals. The cluster is anchored on its first member: it
@@ -7180,6 +7184,7 @@ namespace OpenOrbitalOptimizer {
       return end;
     }
 
+  public:
     /// Collect orbital energies for a given particle type, sorted in
     /// increasing energy. Each tuple holds (energy, iblock, iorb).
     std::vector<std::tuple<Tbase, size_t, size_t>> order_orbitals_by_energy(const OrbitalEnergies<Tbase> & orbital_energies, size_t iparticle) const {
@@ -7272,6 +7277,10 @@ namespace OpenOrbitalOptimizer {
       return occupations;
     }
 
+  private:
+    // Implementation helpers. These carry the trailing-underscore
+    // name the solver uses for its internals, and nothing outside
+    // the class calls them.
     /// Replace the converged iterate's occupations with the Aufbau
     /// filling of the converged Fock matrix.
     ///
@@ -7717,6 +7726,7 @@ namespace OpenOrbitalOptimizer {
       return best_energy;
     }
 
+  public:
     /// Replace the converged iterate's occupations with an Aufbau
     /// filling, relaxing the orbitals at those occupations before
     /// judging whether the swap was worth making.
@@ -8068,6 +8078,10 @@ namespace OpenOrbitalOptimizer {
     /// Fock-evaluation counter.
     bool relocating_iterate_ = false;
 
+  private:
+    // Implementation helpers. These carry the trailing-underscore
+    // name the solver uses for its internals, and nothing outside
+    // the class calls them.
     /// Everything the history-based methods carry between steps.
     ///
     /// initialize_with_orbitals clears the orbital history and the
@@ -8730,6 +8744,7 @@ namespace OpenOrbitalOptimizer {
       }
     }
 
+  public:
     /// Residual of the conditions the occupations have to satisfy at a
     /// minimum, in energy units.
     ///
