@@ -6784,7 +6784,11 @@ namespace OpenOrbitalOptimizer {
         const Tbase tol = Tbase(1000) * max_occ * std::numeric_limits<Tbase>::epsilon();
         for(Index i = 0; i < occupations[iblock].size(); i++) {
           const Tbase n = occupations[iblock](i);
-          if(n < -tol || n > max_occ + tol) {
+          // Asking whether n is in range rather than whether it is out of
+          // range: a NaN answers no to both bounds, and the out-of-range
+          // spelling reads that as a pass, handing the Fock builder the
+          // one value most likely to come back as a NaN energy.
+          if(!(n >= -tol && n <= max_occ + tol)) {
             // Printed in exponential form: the values that get here are
             // often a round-off excess over a bound, and a fixed-point
             // format shows those as the bound itself.

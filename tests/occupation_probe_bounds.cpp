@@ -239,8 +239,13 @@ void check_add_entry_rejects_unphysical_occupations() {
 
   // Below zero and above capacity are both refused, and refused before
   // the builder is invoked -- the point of checking is to report the
-  // occupation rather than its consequences.
-  for (double bad : {-0.25, 2.5}) {
+  // occupation rather than its consequences. A NaN is refused for the
+  // same reason and is the case a range test has to be written for
+  // deliberately: it compares false against both bounds, so asking
+  // whether it is outside them answers no.
+  for (double bad : {-0.25, 2.5, std::numeric_limits<double>::quiet_NaN(),
+                     std::numeric_limits<double>::infinity(),
+                     -std::numeric_limits<double>::infinity()}) {
     occ[0] << bad, 0.0;
     const int builds_at_entry = builds;
     bool threw = false;
