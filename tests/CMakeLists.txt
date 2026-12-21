@@ -170,6 +170,21 @@ set_tests_properties(
     COMMAND $<TARGET_FILE:openorbopt-unit-polytope-qp>
   )
 
+  add_executable(
+    openorbopt-unit-simplex-weights
+    unit_simplex_weights.cpp
+  )
+  target_link_libraries(
+    openorbopt-unit-simplex-weights
+    PRIVATE
+    ${ooo}::OpenOrbitalOptimizer
+  )
+  ooo_apply_test_options(openorbopt-unit-simplex-weights)
+  add_test(
+    NAME openorbopt/unit/simplex-weights
+    COMMAND $<TARGET_FILE:openorbopt-unit-simplex-weights>
+  )
+
   # Contracts the solver can only break through the caller: the
   # occupation vectors it hands the Fock builder, and the Fock count it
   # reports against the builds it asked for.

@@ -10,6 +10,7 @@
 #include "types.hpp"
 #include "eigen_compat.hpp"
 #include "polytope_qp.hpp"
+#include "simplex_weights.hpp"
 
 #include <algorithm>
 #include <array>
@@ -1962,147 +1963,22 @@ namespace OpenOrbitalOptimizer {
       return weights;
     }
 
-    /// Calculate ADIIS weights by minimizing quadratic form
+    /// Calculate ADIIS weights by minimizing quadratic form. The
+    /// minimisation itself is in HelperRoutines; this reports how it
+    /// finished, which is the only part of it that needs the solver.
     Vector<Tbase> aediis_weights(const Vector<Tbase> & b, const Matrix<Tbase> & A) const {
-      if(b.size()==1) {
-        // Nothing to optimize
-        return Vector<Tbase>::Ones(b.size());
+      const auto result = HelperRoutines::aediis_weights(b, A);
+      switch(result.exit) {
+      case HelperRoutines::AEDIISExit::converged:
+        log_(10, "A/EDIIS weights converged in %i macroiterations\n",(int) result.macroiterations);
+        break;
+      case HelperRoutines::AEDIISExit::iteration_cap:
+        log_(10, "A/EDIIS weights did not converge in %i macroiterations, dE=%e\n", (int) result.macroiterations, (double) (result.final_change));
+        break;
+      case HelperRoutines::AEDIISExit::trivial:
+        break;
       }
-
-      // Parameters
-      const size_t max_iter = 1000000;
-      const Tbase df_tol = Tbase(1e-8);
-
-      std::function<Tbase(const Vector<Tbase> & x)> fx = [b, A](const Vector<Tbase> & x) {
-        return Tbase(1)/Tbase(2)*(x.transpose()*A*x).value() + b.dot(x);
-      };
-
-      std::function<Tbase(const Vector<Tbase> &, const Vector<Tbase> &)> optimal_step = [b, A](const Vector<Tbase> & current_direction, const Vector<Tbase> & x) {
-        return -((current_direction.transpose()*A*x).value() + b.dot(current_direction))
-               / (current_direction.transpose()*A*current_direction).value();
-      };
-
-      /// Make initial guesses for parameters
-      std::vector<Vector<Tbase>> xguess;
-      // Center point
-      xguess.push_back(Vector<Tbase>::Constant(b.size(), Tbase(1)/b.size()));
-      // "Gauss" points
-      for(Index i=0;i<b.size();i++) {
-        Vector<Tbase> xtr = Vector<Tbase>::Constant(b.size(), Tbase(1)/(b.size()+2));
-        xtr(i) *= 3;
-        xguess.push_back(xtr);
-      }
-      // End points
-      for(Index i=0;i<b.size();i++) {
-        Vector<Tbase> xtr = Vector<Tbase>::Zero(b.size());
-        xtr(i) = Tbase(1);
-        xguess.push_back(xtr);
-      }
-
-      // Find minimum
-      Vector<Tbase> yguess(xguess.size());
-      for(size_t i=0;i<xguess.size();i++)
-        yguess[i] = fx(xguess[i]);
-
-      IndexVector idx(sort_index_ascending(yguess));
-      Vector<Tbase> x = xguess[idx[0]];
-
-      /// Matrix of search directions
-      Matrix<Tbase> search_directions = Matrix<Tbase>::Identity(b.size(), b.size());
-
-      /// Evaluate initial point
-      auto current_point = fx(x);
-      auto old_x = x;
-
-      // Powell algorithm
-      for(size_t imacro=0; imacro<max_iter; imacro++) {
-        Tbase curval(current_point);
-
-        for(Index i=0; i<b.size(); i++) {
-          Vector<Tbase> c_i(search_directions.col(i));
-          // x -> (1-step)*x + step*c_i = x + step*(c_i-x)
-          Tbase step = optimal_step(c_i-x, x);
-          if(!std::isnormal(step))
-            continue;
-          //printf("Direction %i: optimal step %e\n",i,step);
-          if(step > Tbase(0) and step <= Tbase(1)) {
-            auto new_point = fx(x+step*(c_i-x));
-            //printf("Direction %i: optimal step changes energy by %e\n",(int) i,new_point.first - current_point.first);
-            if(new_point < current_point) {
-              x += step*(c_i-x);
-              current_point = new_point;
-            }
-          }
-        }
-
-        Tbase dE = current_point - curval;
-        //printf("Macroiteration %i changed energy by %e\n", imacro, dE);
-
-        // Update in x
-        Vector<Tbase> dx = x - old_x;
-
-        // Repeat line search along this direction
-        Tbase step = optimal_step(dx, x);
-        // The direction is a difference of two points of the simplex,
-        // so it preserves their unit sum but not their signs: along it
-        // every coordinate whose component is negative falls, and once
-        // one has reached zero the next step carries it below. These
-        // weights multiply densities, and a negative one asks the
-        // extrapolation for a density no combination of the history can
-        // produce, so the step stops at the first coordinate to reach
-        // zero. ``optimal_step`` is the unconstrained minimiser of the
-        // quadratic along the direction and knows nothing of the
-        // bounds; the caller's own 0 < step <= 1 test bounds the
-        // length, not the feasibility.
-        for(Index i = 0; i < dx.size(); i++)
-          if(dx(i) < Tbase(0))
-            step = std::min(step, -x(i) / dx(i));
-        if(std::isnormal(step) and step > Tbase(0) and step <= Tbase(1)) {
-          auto new_point = fx(x+step*dx);
-          if(new_point < current_point) {
-            x += step*dx;
-            //printf("Line search along dx changes energy by %e\n", new_point-current_point);
-            current_point = new_point;
-            dE = current_point - curval;
-          }
-        }
-        old_x = x;
-
-        if(dE > -df_tol) {
-          log_(10, "A/EDIIS weights converged in %i macroiterations\n",(int) imacro);
-          break;
-        } else if(imacro==max_iter-1) {
-          log_(10, "A/EDIIS weights did not converge in %i macroiterations, dE=%e\n", (int) imacro, (double) (dE));
-        }
-
-      }
-
-      // Handle the edge case where the last matrix has zero norm
-      if(x(0)==Tbase(0)) {
-        x.setZero();
-        x(0)=Tbase(1);
-        // Reset search directions
-        search_directions.setIdentity();
-        for(Index i=0; i<b.size(); i++) {
-          Vector<Tbase> c_i(search_directions.col(i));
-          // x -> (1-step)*x + step*c_i = x + step*(c_i-x)
-          Tbase step = optimal_step(c_i-x, x);
-          if(!std::isnormal(step))
-            continue;
-          if(step > Tbase(0) and step < Tbase(1)) {
-            auto new_point = fx(x+step*(c_i-x));
-            if(new_point < current_point) {
-              x += step*(c_i-x);
-              current_point = new_point;
-            }
-          }
-        }
-      }
-
-      //printf("Current energy %e\n",current_point);
-      //throw std::logic_error("Stop");
-
-      return x;
+      return result.weights;
     }
 
     /// ADIIS linear term: <D_i - D_0 | F_0>
