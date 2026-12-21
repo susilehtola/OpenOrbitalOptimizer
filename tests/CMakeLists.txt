@@ -152,6 +152,24 @@ set_tests_properties(
     COMMAND $<TARGET_FILE:openorbopt-configuration-search-and-filling>
   )
 
+  # Kernel unit tests. These include a single stateless header rather
+  # than the solver, so they are cheap to compile and can check the
+  # routine directly instead of inferring it from a whole SCF run.
+  add_executable(
+    openorbopt-unit-polytope-qp
+    unit_polytope_qp.cpp
+  )
+  target_link_libraries(
+    openorbopt-unit-polytope-qp
+    PRIVATE
+    ${ooo}::OpenOrbitalOptimizer
+  )
+  ooo_apply_test_options(openorbopt-unit-polytope-qp)
+  add_test(
+    NAME openorbopt/unit/polytope-qp
+    COMMAND $<TARGET_FILE:openorbopt-unit-polytope-qp>
+  )
+
   # Contracts the solver can only break through the caller: the
   # occupation vectors it hands the Fock builder, and the Fock count it
   # reports against the builds it asked for.
