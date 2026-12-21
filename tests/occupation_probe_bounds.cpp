@@ -41,17 +41,10 @@ using OpenOrbitalOptimizer::FockBuilderReturn;
 using OpenOrbitalOptimizer::DensityMatrix;
 using OpenOrbitalOptimizer::FockMatrix;
 
+#include "test_common.hpp"
+
 namespace {
 
-int failures = 0;
-
-#define REQUIRE(cond)                                                   \
-  do {                                                                  \
-    if (!(cond)) {                                                      \
-      std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond);       \
-      ++failures;                                                       \
-    }                                                                   \
-  } while (0)
 
 /// What the Fock builder saw, accumulated across a whole run.
 struct BuilderWitness {
@@ -381,8 +374,8 @@ int main() {
     check_run(/*n_orbital=*/5, methods, /*refinements=*/2);
   }
 
-  if (failures) {
-    std::printf("%i checks failed\n", failures);
+  if (ooo_test::failures) {
+    std::printf("%i checks failed\n", ooo_test::failures);
     return 1;
   }
   std::printf("All occupation probe bound checks passed\n");

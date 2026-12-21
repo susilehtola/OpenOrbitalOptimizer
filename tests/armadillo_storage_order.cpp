@@ -25,17 +25,10 @@
 
 #include <cstdio>
 
+#include "test_common.hpp"
+
 namespace {
 
-int failures = 0;
-
-#define REQUIRE(cond)                                                   \
-  do {                                                                  \
-    if (!(cond)) {                                                      \
-      std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond);       \
-      ++failures;                                                       \
-    }                                                                   \
-  } while (0)
 
 template <class T>
 void check_matrix_orientation(const char * label) {
@@ -87,8 +80,8 @@ int main() {
   check_matrix_orientation<double>("double");
   check_matrix_orientation<float>("float");
   check_matrix_orientation<std::complex<double>>("complex<double>");
-  if (failures) {
-    std::printf("%d Armadillo storage-order check(s) failed\n", failures);
+  if (ooo_test::failures) {
+    std::printf("%d Armadillo storage-order check(s) failed\n", ooo_test::failures);
     return 1;
   }
   std::printf("All Armadillo storage-order checks passed\n");

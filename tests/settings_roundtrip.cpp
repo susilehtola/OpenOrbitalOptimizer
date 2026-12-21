@@ -31,17 +31,10 @@ using OpenOrbitalOptimizer::FockBuilderReturn;
 using OpenOrbitalOptimizer::DensityMatrix;
 using OpenOrbitalOptimizer::FockMatrix;
 
+#include "test_common.hpp"
+
 namespace {
 
-int failures = 0;
-
-#define REQUIRE(cond)                                                   \
-  do {                                                                  \
-    if (!(cond)) {                                                      \
-      std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond);       \
-      ++failures;                                                       \
-    }                                                                   \
-  } while (0)
 
 SCFSolver<double, double> make_solver() {
   IndexVector blocks_per_particle(1);
@@ -102,7 +95,7 @@ int main() {
       } else {
         std::printf("FAIL: unknown type '%s' in catalog for '%s'\n",
                     type.c_str(), key.c_str());
-        ++failures;
+        ++ooo_test::failures;
       }
     } else {
       // Read-only: just make sure the getter doesn't throw.
@@ -113,7 +106,7 @@ int main() {
       } catch (const std::exception & e) {
         std::printf("FAIL: read-only get for '%s' threw: %s\n",
                     key.c_str(), e.what());
-        ++failures;
+        ++ooo_test::failures;
       }
     }
   }
@@ -144,7 +137,7 @@ int main() {
     for (const auto & o : catalog) {
       if (dump.find(o.key) == std::string::npos) {
         std::printf("FAIL: print_settings missed key '%s'\n", o.key);
-        ++failures;
+        ++ooo_test::failures;
       }
     }
   }
@@ -192,7 +185,7 @@ int main() {
       if (r.level > 5) {
         std::printf("FAIL: logger got level %d message at verbosity 5: %s\n",
                     r.level, r.msg.c_str());
-        ++failures;
+        ++ooo_test::failures;
       }
     }
     REQUIRE(saw_iteration);
@@ -208,7 +201,7 @@ int main() {
       if (r.level >= 1) {
         std::printf("FAIL: logger got level %d message at verbosity 0: %s\n",
                     r.level, r.msg.c_str());
-        ++failures;
+        ++ooo_test::failures;
       }
     }
 
@@ -357,7 +350,7 @@ int main() {
       catch (const std::logic_error & e) { threw = true; what = e.what(); }
       if (!threw) {
         std::printf("FAIL: '%s' was accepted\n", combo);
-        ++failures;
+        ++ooo_test::failures;
       } else {
         REQUIRE(what.find("DIIS") != std::string::npos);
         REQUIRE(what.find("LCIIS") != std::string::npos);
@@ -376,7 +369,7 @@ int main() {
       catch (const std::logic_error & e) { threw = true; what = e.what(); }
       if (!threw) {
         std::printf("FAIL: '%s' was accepted\n", combo);
-        ++failures;
+        ++ooo_test::failures;
       } else {
         REQUIRE(what.find("CG") != std::string::npos);
         REQUIRE(what.find("LBFGS") != std::string::npos);
@@ -449,7 +442,7 @@ int main() {
       if (type == "real")        (void) moved.get_real(opt.key);
       else if (type == "int")    (void) moved.get_int(opt.key);
       else if (type == "string") (void) moved.get_string(opt.key);
-      else { std::printf("unknown type %s\n", opt.type); ++failures; }
+      else { std::printf("unknown type %s\n", opt.type); ++ooo_test::failures; }
     }
 
     // And it must still solve: the settings the SCF loop reads are the
@@ -461,6 +454,6 @@ int main() {
     REQUIRE(moved.converged());
   }
 
-  std::printf("%s: %d failure(s)\n", __FILE__, failures);
-  return failures ? EXIT_FAILURE : EXIT_SUCCESS;
+  std::printf("%s: %d failure(s)\n", __FILE__, ooo_test::failures);
+  return ooo_test::failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }

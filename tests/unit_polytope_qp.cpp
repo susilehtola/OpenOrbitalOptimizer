@@ -21,17 +21,10 @@
 #include <cstdio>
 #include <vector>
 
+#include "test_common.hpp"
+
 namespace {
 
-int failures = 0;
-
-#define REQUIRE(cond)                                                   \
-  do {                                                                  \
-    if (!(cond)) {                                                      \
-      std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond);       \
-      ++failures;                                                       \
-    }                                                                   \
-  } while (0)
 
 using OpenOrbitalOptimizer::Matrix;
 using OpenOrbitalOptimizer::Vector;
@@ -50,7 +43,7 @@ void check_contract(const char * label, const Matrix<T> & H,
     if (lam(i) < -tol) {
       std::printf("FAIL %s: lam(%d) = %.17g is negative\n", label, (int) i,
                   (double) lam(i));
-      ++failures;
+      ++ooo_test::failures;
     }
   for (size_t p = 0; p < off.size(); ++p) {
     T s = T(0);
@@ -59,7 +52,7 @@ void check_contract(const char * label, const Matrix<T> & H,
     if (s > T(1) + tol) {
       std::printf("FAIL %s: particle %zu sum = %.17g exceeds one\n", label, p,
                   (double) s);
-      ++failures;
+      ++ooo_test::failures;
     }
   }
   const T expect =
@@ -67,7 +60,7 @@ void check_contract(const char * label, const Matrix<T> & H,
   if (std::abs(value - expect) > T(1e3) * tol * (T(1) + std::abs(expect))) {
     std::printf("FAIL %s: value %.17g != model %.17g\n", label, (double) value,
                 (double) expect);
-    ++failures;
+    ++ooo_test::failures;
   }
 }
 
@@ -181,8 +174,8 @@ int main() {
   std::printf("Running product-of-simplices QP unit tests\n");
   run_all<double>("double");
   run_all<float>("float");
-  if (failures) {
-    std::printf("%d QP check(s) failed\n", failures);
+  if (ooo_test::failures) {
+    std::printf("%d QP check(s) failed\n", ooo_test::failures);
     return 1;
   }
   std::printf("All product-of-simplices QP checks passed\n");

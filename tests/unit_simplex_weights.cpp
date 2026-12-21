@@ -22,17 +22,10 @@
 #include <cstdio>
 #include <limits>
 
+#include "test_common.hpp"
+
 namespace {
 
-int failures = 0;
-
-#define REQUIRE(cond)                                                   \
-  do {                                                                  \
-    if (!(cond)) {                                                      \
-      std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond);       \
-      ++failures;                                                       \
-    }                                                                   \
-  } while (0)
 
 using OpenOrbitalOptimizer::Matrix;
 using OpenOrbitalOptimizer::Vector;
@@ -52,11 +45,11 @@ void check_simplex(const char * what, const Vector<T> & w) {
   if (worst < -tol) {
     std::printf("FAIL %s: most negative weight %.17g\n", what,
                 (double) worst);
-    ++failures;
+    ++ooo_test::failures;
   }
   if (std::abs(sum - T(1)) > T(1e4) * tol) {
     std::printf("FAIL %s: weights sum to %.17g\n", what, (double) sum);
-    ++failures;
+    ++ooo_test::failures;
   }
   REQUIRE(w.allFinite());
 }
@@ -165,8 +158,8 @@ int main() {
   std::printf("Running A/EDIIS simplex weight unit tests\n");
   run_all<double>("double");
   run_all<float>("float");
-  if (failures) {
-    std::printf("%d simplex weight check(s) failed\n", failures);
+  if (ooo_test::failures) {
+    std::printf("%d simplex weight check(s) failed\n", ooo_test::failures);
     return 1;
   }
   std::printf("All A/EDIIS simplex weight checks passed\n");

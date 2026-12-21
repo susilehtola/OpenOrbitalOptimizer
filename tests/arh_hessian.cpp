@@ -80,17 +80,10 @@ using OpenOrbitalOptimizer::OrbitalOccupations;
 using OpenOrbitalOptimizer::expm_antihermitian;
 using OpenOrbitalOptimizer::Index;
 
+#include "test_common.hpp"
+
 namespace {
 
-int failures = 0;
-
-#define REQUIRE(cond)                                                   \
-  do {                                                                  \
-    if (!(cond)) {                                                      \
-      std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond);       \
-      ++failures;                                                       \
-    }                                                                   \
-  } while (0)
 
 constexpr int n_orbital = 5;
 constexpr int n_block = 2;   // one block per particle type
@@ -741,8 +734,8 @@ int main() {
     REQUIRE(threw);
   }
 
-  if (failures) {
-    std::printf("%d failure(s)\n", failures);
+  if (ooo_test::failures) {
+    std::printf("%d failure(s)\n", ooo_test::failures);
     return 1;
   }
   std::printf("All ARH curvature checks passed\n");

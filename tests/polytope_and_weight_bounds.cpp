@@ -79,17 +79,10 @@ using OpenOrbitalOptimizer::FockBuilderReturn;
 using OpenOrbitalOptimizer::DensityMatrix;
 using OpenOrbitalOptimizer::FockMatrix;
 
+#include "test_common.hpp"
+
 namespace {
 
-int failures = 0;
-
-#define REQUIRE(cond)                                                   \
-  do {                                                                  \
-    if(!(cond)) {                                                       \
-      std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);       \
-      ++failures;                                                       \
-    }                                                                   \
-  } while(0)
 
 /// Every number on a log line of the form "<tag>: a b c".
 std::vector<double> numbers_after_colon(const std::string & line) {
@@ -709,8 +702,8 @@ int main() {
   std::printf("Derived caches after a history rollback\n");
   check_cache_after_history_rollback();
 
-  if(failures) {
-    std::printf("%d check(s) failed\n", failures);
+  if(ooo_test::failures) {
+    std::printf("%d check(s) failed\n", ooo_test::failures);
     return 1;
   }
   std::printf("All checks passed\n");

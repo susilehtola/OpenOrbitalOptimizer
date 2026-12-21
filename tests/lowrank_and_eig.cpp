@@ -41,17 +41,10 @@ using OpenOrbitalOptimizer::spectral_norm_antihermitian;
 using OpenOrbitalOptimizer::sym_eig;
 using OpenOrbitalOptimizer::vectorise_real_imag;
 
+#include "test_common.hpp"
+
 namespace {
 
-int failures = 0;
-
-#define REQUIRE(cond)                                                   \
-  do {                                                                  \
-    if (!(cond)) {                                                      \
-      std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond);       \
-      ++failures;                                                       \
-    }                                                                   \
-  } while (0)
 
 template <class T>
 Matrix<T> make_random_hermitian(Index n, unsigned seed) {
@@ -642,8 +635,8 @@ int main() {
 
   test_large_degenerate_oda();
 
-  if (failures) {
-    std::printf("%d failure(s)\n", failures);
+  if (ooo_test::failures) {
+    std::printf("%d failure(s)\n", ooo_test::failures);
     return 1;
   }
   std::printf("All lowrank_and_eig checks passed\n");
