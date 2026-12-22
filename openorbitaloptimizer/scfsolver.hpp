@@ -7908,13 +7908,6 @@ namespace OpenOrbitalOptimizer {
                                 E_after - start.energy);
         return true;
       } else {
-        log_(5, "KKT occupation refinement: step rejected"
-                " (residual %e -> %e, energy change %e); trust radius"
-                " %e -> %e.\n",
-             (double) start.residual, (double) residual_after,
-             (double) (E_after - start.energy), (double) refinement.trust,
-             (double) (refinement.trust / Tbase(4)));
-        initialize_with_orbitals(start.state.first, start.state.second);
         // Shrink below the step just rejected, not by a blind
         // factor. The Newton step is usually shorter than the
         // radius, so dividing the radius alone leaves the step
@@ -7932,6 +7925,13 @@ namespace OpenOrbitalOptimizer {
         // nothing. Keeping the radius where it is and not calling
         // this progress lets the sweep end instead.
         const Tbase shrunk = std::min(refinement.trust, step_length) / Tbase(4);
+        log_(5, "KKT occupation refinement: step rejected"
+                " (residual %e -> %e, energy change %e); trust radius"
+                " %e -> %e.\n",
+             (double) start.residual, (double) residual_after,
+             (double) (E_after - start.energy), (double) refinement.trust,
+             (double) (shrunk > 0 ? shrunk : refinement.trust));
+        initialize_with_orbitals(start.state.first, start.state.second);
         if(shrunk > 0) {
           refinement.trust = shrunk;
           return true;   // a shrunk radius is worth another sweep
@@ -8057,9 +8057,6 @@ namespace OpenOrbitalOptimizer {
         if(!any_step) break;
       }
 
-      // Put the history back, then re-enter the improved iterate as a
-      // single new entry. add_entry sorts by energy, so the refined
-      // state takes its place at the head if it earned it.
       if(refinement.improved) {
         // Hand back the accepted iterate and nothing else. The
         // history is ordered by energy and the iterate is its head,
