@@ -1,29 +1,19 @@
 # OpenOrbitalOptimizerConfig.cmake
 # --------------------------------
 #
-# OpenOrbitalOptimizer cmake module.
-# This module sets the following variables in your project::
-#
+# Provides the target OpenOrbitalOptimizer::OpenOrbitalOptimizer.
 
 @PACKAGE_INIT@
 
-set(ooo OpenOrbitalOptimizer)  # NameSpace
-
-if (NOT TARGET Eigen3::Eigen)
-    find_package(Eigen3 REQUIRED NO_MODULE)
+include(CMakeFindDependencyMacro)
+if(NOT TARGET Eigen3::Eigen)
+  find_dependency(Eigen3 NO_MODULE)
 endif()
 
-# Check all required components are available before trying to load any
-check_required_components(${ooo})
-
-#-----------------------------------------------------------------------------
-# Don't include targets if this file is being picked up by another
-# project which has already built this as a subproject
-#-----------------------------------------------------------------------------
-if(NOT TARGET ${ooo}::${ooo})
-    include("${CMAKE_CURRENT_LIST_DIR}/${ooo}Targets.cmake")
-
-    if (CMAKE_VERSION VERSION_GREATER 3.15)
-    endif()
-
+# The target exists already if the consumer also builds this project as a
+# subproject.
+if(NOT TARGET OpenOrbitalOptimizer::OpenOrbitalOptimizer)
+  include("${CMAKE_CURRENT_LIST_DIR}/OpenOrbitalOptimizerTargets.cmake")
 endif()
+
+check_required_components(OpenOrbitalOptimizer)

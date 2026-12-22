@@ -18,14 +18,14 @@ endif()
 # Optional OpenMP support for tests. Defaults OFF so the library stays pure
 # header-only Eigen unless requested, while the dedicated parallel-determinism
 # unit test below still builds and runs automatically whenever OpenMP is found.
-if (${ooo}_USE_OPENMP)
+if (OpenOrbitalOptimizer_USE_OPENMP)
   find_package(OpenMP REQUIRED COMPONENTS CXX)
 else()
   find_package(OpenMP QUIET COMPONENTS CXX)
 endif()
 
-function(ooo_apply_test_options target)
-  if (${ooo}_USE_OPENMP AND OpenMP_CXX_FOUND)
+function(openorbopt_apply_test_options target)
+  if (OpenOrbitalOptimizer_USE_OPENMP AND OpenMP_CXX_FOUND)
     target_link_libraries(${target} PRIVATE OpenMP::OpenMP_CXX)
   endif()
 endfunction()
@@ -39,15 +39,15 @@ if (OPENORBOPT_ATOMTEST_DEPS)
   target_link_libraries(
     openorbopt-atomtest
     PRIVATE
-      ${ooo}::OpenOrbitalOptimizer
+      OpenOrbitalOptimizer::OpenOrbitalOptimizer
       Libxc::xc
       IntegratorXX::IntegratorXX
       nlohmann_json::nlohmann_json
     )
-  ooo_apply_test_options(openorbopt-atomtest)
+  openorbopt_apply_test_options(openorbopt-atomtest)
   add_test(  # Test #1
     NAME openorbopt/atomtest/build
-    COMMAND "${CMAKE_COMMAND}" --build ${CMAKE_BINARY_DIR} --target openorbopt-atomtest
+    COMMAND "${CMAKE_COMMAND}" --build ${CMAKE_BINARY_DIR} --config $<CONFIG> --target openorbopt-atomtest
     )
   set_tests_properties(
     openorbopt/atomtest/build
@@ -122,9 +122,9 @@ endif()
   target_link_libraries(
     openorbopt-settings-roundtrip
     PRIVATE
-    ${ooo}::OpenOrbitalOptimizer
+    OpenOrbitalOptimizer::OpenOrbitalOptimizer
   )
-  ooo_apply_test_options(openorbopt-settings-roundtrip)
+  openorbopt_apply_test_options(openorbopt-settings-roundtrip)
   add_test(
     NAME openorbopt/settings/roundtrip
     COMMAND $<TARGET_FILE:openorbopt-settings-roundtrip>
@@ -140,9 +140,9 @@ endif()
   target_link_libraries(
     openorbopt-degenerate-occupations
     PRIVATE
-    ${ooo}::OpenOrbitalOptimizer
+    OpenOrbitalOptimizer::OpenOrbitalOptimizer
   )
-  ooo_apply_test_options(openorbopt-degenerate-occupations)
+  openorbopt_apply_test_options(openorbopt-degenerate-occupations)
   add_test(
     NAME openorbopt/degenerate-occupations
     COMMAND $<TARGET_FILE:openorbopt-degenerate-occupations>
@@ -159,9 +159,9 @@ endif()
   target_link_libraries(
     openorbopt-configuration-search-and-filling
     PRIVATE
-    ${ooo}::OpenOrbitalOptimizer
+    OpenOrbitalOptimizer::OpenOrbitalOptimizer
   )
-  ooo_apply_test_options(openorbopt-configuration-search-and-filling)
+  openorbopt_apply_test_options(openorbopt-configuration-search-and-filling)
   add_test(
     NAME openorbopt/configuration-search-and-filling
     COMMAND $<TARGET_FILE:openorbopt-configuration-search-and-filling>
@@ -177,9 +177,9 @@ endif()
   target_link_libraries(
     openorbopt-unit-polytope-qp
     PRIVATE
-    ${ooo}::OpenOrbitalOptimizer
+    OpenOrbitalOptimizer::OpenOrbitalOptimizer
   )
-  ooo_apply_test_options(openorbopt-unit-polytope-qp)
+  openorbopt_apply_test_options(openorbopt-unit-polytope-qp)
   add_test(
     NAME openorbopt/unit/polytope-qp
     COMMAND $<TARGET_FILE:openorbopt-unit-polytope-qp>
@@ -192,9 +192,9 @@ endif()
   target_link_libraries(
     openorbopt-unit-simplex-weights
     PRIVATE
-    ${ooo}::OpenOrbitalOptimizer
+    OpenOrbitalOptimizer::OpenOrbitalOptimizer
   )
-  ooo_apply_test_options(openorbopt-unit-simplex-weights)
+  openorbopt_apply_test_options(openorbopt-unit-simplex-weights)
   add_test(
     NAME openorbopt/unit/simplex-weights
     COMMAND $<TARGET_FILE:openorbopt-unit-simplex-weights>
@@ -207,9 +207,9 @@ endif()
   target_link_libraries(
     openorbopt-unit-skeletons
     PRIVATE
-    ${ooo}::OpenOrbitalOptimizer
+    OpenOrbitalOptimizer::OpenOrbitalOptimizer
   )
-  ooo_apply_test_options(openorbopt-unit-skeletons)
+  openorbopt_apply_test_options(openorbopt-unit-skeletons)
   add_test(
     NAME openorbopt/unit/skeletons
     COMMAND $<TARGET_FILE:openorbopt-unit-skeletons>
@@ -222,9 +222,9 @@ endif()
   target_link_libraries(
     openorbopt-unit-occupation-newton
     PRIVATE
-    ${ooo}::OpenOrbitalOptimizer
+    OpenOrbitalOptimizer::OpenOrbitalOptimizer
   )
-  ooo_apply_test_options(openorbopt-unit-occupation-newton)
+  openorbopt_apply_test_options(openorbopt-unit-occupation-newton)
   add_test(
     NAME openorbopt/unit/occupation-newton
     COMMAND $<TARGET_FILE:openorbopt-unit-occupation-newton>
@@ -240,9 +240,9 @@ endif()
   target_link_libraries(
     openorbopt-occupation-probe-bounds
     PRIVATE
-    ${ooo}::OpenOrbitalOptimizer
+    OpenOrbitalOptimizer::OpenOrbitalOptimizer
   )
-  ooo_apply_test_options(openorbopt-occupation-probe-bounds)
+  openorbopt_apply_test_options(openorbopt-occupation-probe-bounds)
   add_test(
     NAME openorbopt/occupation-probe-bounds
     COMMAND $<TARGET_FILE:openorbopt-occupation-probe-bounds>
@@ -260,9 +260,9 @@ endif()
   target_link_libraries(
     openorbopt-polytope-and-weight-bounds
     PRIVATE
-    ${ooo}::OpenOrbitalOptimizer
+    OpenOrbitalOptimizer::OpenOrbitalOptimizer
   )
-  ooo_apply_test_options(openorbopt-polytope-and-weight-bounds)
+  openorbopt_apply_test_options(openorbopt-polytope-and-weight-bounds)
   add_test(
     NAME openorbopt/polytope-and-weight-bounds
     COMMAND $<TARGET_FILE:openorbopt-polytope-and-weight-bounds>
@@ -278,9 +278,9 @@ endif()
   target_link_libraries(
     openorbopt-arh-hessian
     PRIVATE
-    ${ooo}::OpenOrbitalOptimizer
+    OpenOrbitalOptimizer::OpenOrbitalOptimizer
   )
-  ooo_apply_test_options(openorbopt-arh-hessian)
+  openorbopt_apply_test_options(openorbopt-arh-hessian)
   add_test(
     NAME openorbopt/arh-hessian
     COMMAND $<TARGET_FILE:openorbopt-arh-hessian>
@@ -297,9 +297,9 @@ endif()
   target_link_libraries(
     openorbopt-fixed-block-counts
     PRIVATE
-    ${ooo}::OpenOrbitalOptimizer
+    OpenOrbitalOptimizer::OpenOrbitalOptimizer
   )
-  ooo_apply_test_options(openorbopt-fixed-block-counts)
+  openorbopt_apply_test_options(openorbopt-fixed-block-counts)
   add_test(
     NAME openorbopt/fixed-block-counts
     COMMAND $<TARGET_FILE:openorbopt-fixed-block-counts>
@@ -316,9 +316,9 @@ endif()
   target_link_libraries(
     openorbopt-lowrank-eig
     PRIVATE
-    ${ooo}::OpenOrbitalOptimizer
+    OpenOrbitalOptimizer::OpenOrbitalOptimizer
   )
-  ooo_apply_test_options(openorbopt-lowrank-eig)
+  openorbopt_apply_test_options(openorbopt-lowrank-eig)
   add_test(
     NAME openorbopt/lowrank-eig
     COMMAND $<TARGET_FILE:openorbopt-lowrank-eig>
@@ -336,7 +336,7 @@ endif()
     target_link_libraries(
       openorbopt-parallel-determinism
       PRIVATE
-      ${ooo}::OpenOrbitalOptimizer
+      OpenOrbitalOptimizer::OpenOrbitalOptimizer
       OpenMP::OpenMP_CXX
     )
     add_test(
@@ -357,9 +357,9 @@ endif()
   target_link_libraries(
     openorbopt-instantiation-float-real
     PRIVATE
-    ${ooo}::OpenOrbitalOptimizer
+    OpenOrbitalOptimizer::OpenOrbitalOptimizer
   )
-  ooo_apply_test_options(openorbopt-instantiation-float-real)
+  openorbopt_apply_test_options(openorbopt-instantiation-float-real)
   add_executable(
     openorbopt-instantiation-float-complex
     EXCLUDE_FROM_ALL
@@ -368,9 +368,9 @@ endif()
   target_link_libraries(
     openorbopt-instantiation-float-complex
     PRIVATE
-    ${ooo}::OpenOrbitalOptimizer
+    OpenOrbitalOptimizer::OpenOrbitalOptimizer
   )
-  ooo_apply_test_options(openorbopt-instantiation-float-complex)
+  openorbopt_apply_test_options(openorbopt-instantiation-float-complex)
   add_executable(
     openorbopt-instantiation-double-complex
     EXCLUDE_FROM_ALL
@@ -379,20 +379,20 @@ endif()
   target_link_libraries(
     openorbopt-instantiation-double-complex
     PRIVATE
-    ${ooo}::OpenOrbitalOptimizer
+    OpenOrbitalOptimizer::OpenOrbitalOptimizer
   )
-  ooo_apply_test_options(openorbopt-instantiation-double-complex)
+  openorbopt_apply_test_options(openorbopt-instantiation-double-complex)
   add_test(  # Test #4
     NAME openorbopt/float-real/build
-    COMMAND "${CMAKE_COMMAND}" --build ${CMAKE_BINARY_DIR} --target openorbopt-instantiation-float-real
+    COMMAND "${CMAKE_COMMAND}" --build ${CMAKE_BINARY_DIR} --config $<CONFIG> --target openorbopt-instantiation-float-real
   )
   add_test(  # Test #5
     NAME openorbopt/float-complex/build
-    COMMAND "${CMAKE_COMMAND}" --build ${CMAKE_BINARY_DIR} --target openorbopt-instantiation-float-complex
+    COMMAND "${CMAKE_COMMAND}" --build ${CMAKE_BINARY_DIR} --config $<CONFIG> --target openorbopt-instantiation-float-complex
   )
   add_test(  # Test #6
     NAME openorbopt/double-complex/build
-    COMMAND "${CMAKE_COMMAND}" --build ${CMAKE_BINARY_DIR} --target openorbopt-instantiation-double-complex
+    COMMAND "${CMAKE_COMMAND}" --build ${CMAKE_BINARY_DIR} --config $<CONFIG> --target openorbopt-instantiation-double-complex
   )
 
   # Armadillo compatibility shim (opt-in for downstream callers that still
@@ -408,12 +408,12 @@ endif()
     target_link_libraries(
       openorbopt-armadillo-compat
       PRIVATE
-      ${ooo}::OpenOrbitalOptimizer
+      OpenOrbitalOptimizer::OpenOrbitalOptimizer
       armadillo
     )
     add_test(  # Test #7
       NAME openorbopt/armadillo-compat/build
-      COMMAND "${CMAKE_COMMAND}" --build ${CMAKE_BINARY_DIR} --target openorbopt-armadillo-compat
+      COMMAND "${CMAKE_COMMAND}" --build ${CMAKE_BINARY_DIR} --config $<CONFIG> --target openorbopt-armadillo-compat
     )
 
     # The shim converts by passing buffers, so it is only correct while
@@ -432,10 +432,10 @@ endif()
     target_link_libraries(
       openorbopt-armadillo-storage-order
       PRIVATE
-      ${ooo}::OpenOrbitalOptimizer
+      OpenOrbitalOptimizer::OpenOrbitalOptimizer
       armadillo
     )
-    ooo_apply_test_options(openorbopt-armadillo-storage-order)
+    openorbopt_apply_test_options(openorbopt-armadillo-storage-order)
     add_test(
       NAME openorbopt/armadillo-storage-order
       COMMAND $<TARGET_FILE:openorbopt-armadillo-storage-order>
@@ -450,12 +450,14 @@ endif()
   # C++23. Skipped on compilers (Clang, MSVC, icpx) and platforms (arm64
   # Apple) that lack one of the two.
   include(CheckCXXSourceCompiles)
-  set(CMAKE_REQUIRED_FLAGS "-std=c++23")
+  include(CMakePushCheckState)
+  cmake_push_check_state()
+  string(APPEND CMAKE_REQUIRED_FLAGS " -std=c++23")
   check_cxx_source_compiles("
     #include <cmath>
     int main() { _Float128 x = 2; return (int)std::sqrt(x); }
   " OPENORBOPT_HAS_FLOAT128)
-  unset(CMAKE_REQUIRED_FLAGS)
+  cmake_pop_check_state()
 
   if (OPENORBOPT_HAS_FLOAT128)
     # libquadmath is GCC's runtime for __float128/_Float128 math intrinsics.
@@ -464,7 +466,7 @@ endif()
     # when available; harmless if all the math has been inlined. Looked up
     # out here because the quad instantiation targets below need it whether
     # or not the atom driver is being built.
-    find_library(QUADMATH_LIBRARY NAMES quadmath)
+    find_library(OPENORBOPT_QUADMATH_LIBRARY NAMES quadmath)
 
     if (OPENORBOPT_ATOMTEST_DEPS)
       # Give the atom driver a quad-precision path too. The solver runs in
@@ -474,8 +476,8 @@ endif()
       # on where those exist.
       target_compile_features(openorbopt-atomtest PRIVATE cxx_std_23)
       target_compile_definitions(openorbopt-atomtest PRIVATE OPENORBOPT_QUAD)
-      if (QUADMATH_LIBRARY)
-        target_link_libraries(openorbopt-atomtest PRIVATE ${QUADMATH_LIBRARY})
+      if (OPENORBOPT_QUADMATH_LIBRARY)
+        target_link_libraries(openorbopt-atomtest PRIVATE ${OPENORBOPT_QUADMATH_LIBRARY})
       endif()
     endif()
 
@@ -488,11 +490,11 @@ endif()
     target_link_libraries(
       openorbopt-instantiation-quad-real
       PRIVATE
-      ${ooo}::OpenOrbitalOptimizer
+      OpenOrbitalOptimizer::OpenOrbitalOptimizer
     )
-    ooo_apply_test_options(openorbopt-instantiation-quad-real)
-    if (QUADMATH_LIBRARY)
-      target_link_libraries(openorbopt-instantiation-quad-real PRIVATE ${QUADMATH_LIBRARY})
+    openorbopt_apply_test_options(openorbopt-instantiation-quad-real)
+    if (OPENORBOPT_QUADMATH_LIBRARY)
+      target_link_libraries(openorbopt-instantiation-quad-real PRIVATE ${OPENORBOPT_QUADMATH_LIBRARY})
     endif()
     add_executable(
       openorbopt-instantiation-quad-complex
@@ -503,19 +505,19 @@ endif()
     target_link_libraries(
       openorbopt-instantiation-quad-complex
       PRIVATE
-      ${ooo}::OpenOrbitalOptimizer
+      OpenOrbitalOptimizer::OpenOrbitalOptimizer
     )
-    ooo_apply_test_options(openorbopt-instantiation-quad-complex)
-    if (QUADMATH_LIBRARY)
-      target_link_libraries(openorbopt-instantiation-quad-complex PRIVATE ${QUADMATH_LIBRARY})
+    openorbopt_apply_test_options(openorbopt-instantiation-quad-complex)
+    if (OPENORBOPT_QUADMATH_LIBRARY)
+      target_link_libraries(openorbopt-instantiation-quad-complex PRIVATE ${OPENORBOPT_QUADMATH_LIBRARY})
     endif()
     add_test(  # Test #7
       NAME openorbopt/quad-real/build
-      COMMAND "${CMAKE_COMMAND}" --build ${CMAKE_BINARY_DIR} --target openorbopt-instantiation-quad-real
+      COMMAND "${CMAKE_COMMAND}" --build ${CMAKE_BINARY_DIR} --config $<CONFIG> --target openorbopt-instantiation-quad-real
     )
     add_test(  # Test #8
       NAME openorbopt/quad-complex/build
-      COMMAND "${CMAKE_COMMAND}" --build ${CMAKE_BINARY_DIR} --target openorbopt-instantiation-quad-complex
+      COMMAND "${CMAKE_COMMAND}" --build ${CMAKE_BINARY_DIR} --config $<CONFIG> --target openorbopt-instantiation-quad-complex
     )
   else()
     message(STATUS "Skipping quad-precision (_Float128) tests: compiler does not provide std::sqrt(_Float128) under -std=c++23")
@@ -538,17 +540,17 @@ endif()
 # binary crosses the boundary.
 
 
-if(${ooo}_BUILD_HELFEM_TESTS)
+if(OpenOrbitalOptimizer_BUILD_HELFEM_TESTS)
   include(ExternalProject)
 
-  if(${ooo}_HELFEM_SOURCE_DIR)
-    set(_helfem_source SOURCE_DIR "${${ooo}_HELFEM_SOURCE_DIR}")
-    message(STATUS "HelFEM tests: building from ${${ooo}_HELFEM_SOURCE_DIR}")
+  if(OpenOrbitalOptimizer_HELFEM_SOURCE_DIR)
+    set(_openorbopt_helfem_source SOURCE_DIR "${OpenOrbitalOptimizer_HELFEM_SOURCE_DIR}")
+    message(STATUS "HelFEM tests: building from ${OpenOrbitalOptimizer_HELFEM_SOURCE_DIR}")
   else()
-    set(_helfem_source
+    set(_openorbopt_helfem_source
         GIT_REPOSITORY https://github.com/susilehtola/HelFEM.git
-        GIT_TAG        ${${ooo}_HELFEM_GIT_TAG})
-    message(STATUS "HelFEM tests: fetching ${${ooo}_HELFEM_GIT_TAG} from GitHub")
+        GIT_TAG        ${OpenOrbitalOptimizer_HELFEM_GIT_TAG})
+    message(STATUS "HelFEM tests: fetching ${OpenOrbitalOptimizer_HELFEM_GIT_TAG} from GitHub")
   endif()
 
   # OpenOrbitalOptimizer_DIR points at this build tree, which the
@@ -556,8 +558,8 @@ if(${ooo}_BUILD_HELFEM_TESTS)
   # place. HelFEM's own find_package then succeeds and its FetchContent
   # fallback -- the one pinned to a fixed commit -- never fires, so the
   # driver is compiled against these headers.
-  ExternalProject_Add(helfem_numerical
-    ${_helfem_source}
+  ExternalProject_Add(openorbopt-helfem
+    ${_openorbopt_helfem_source}
     CMAKE_ARGS
       -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
       -DOpenOrbitalOptimizer_DIR=${PROJECT_BINARY_DIR}
@@ -569,12 +571,12 @@ if(${ooo}_BUILD_HELFEM_TESTS)
     EXCLUDE_FROM_ALL TRUE
     USES_TERMINAL_BUILD TRUE
   )
-  ExternalProject_Get_Property(helfem_numerical BINARY_DIR)
-  set(HELFEM_GENSAP "${BINARY_DIR}/src/gensap")
+  ExternalProject_Get_Property(openorbopt-helfem BINARY_DIR)
+  set(OPENORBOPT_HELFEM_GENSAP "${BINARY_DIR}/src/gensap")
 
   add_test(
     NAME openorbopt/helfem/build
-    COMMAND "${CMAKE_COMMAND}" --build ${CMAKE_BINARY_DIR} --target helfem_numerical
+    COMMAND "${CMAKE_COMMAND}" --build ${CMAKE_BINARY_DIR} --config $<CONFIG> --target openorbopt-helfem
   )
   set_tests_properties(openorbopt/helfem/build PROPERTIES TIMEOUT 3600)
 
@@ -586,7 +588,7 @@ if(${ooo}_BUILD_HELFEM_TESTS)
   # exchange from correlation.
   add_test(
     NAME openorbopt/helfem/iron-restricted
-    COMMAND ${HELFEM_GENSAP} --Z Fe --M 0 --restricted 1
+    COMMAND ${OPENORBOPT_HELFEM_GENSAP} --Z Fe --M 0 --restricted 1
             --lmax 3 --nelem 10 --nnodes 8
             --method gga_x_pbe-gga_c_pbe
             --scfmethods "ODA + ARH"
@@ -608,16 +610,55 @@ if(${ooo}_BUILD_HELFEM_TESTS)
 endif()
 
 
+# ====  Consuming the library from another project  ============================
+#
+# Configures, builds and runs a small project that uses the library, once
+# with add_subdirectory() and once with find_package() on this build tree.
+# The consumer checks that nothing leaks into it: see cmake/consumer.
+#
+# The toolchain goes through an initial-cache file rather than the command
+# line, where flags holding quotes or backslashes would need escaping.
+set(_openorbopt_consumer_cache "${CMAKE_CURRENT_BINARY_DIR}/consumer-cache.cmake")
+file(WRITE "${_openorbopt_consumer_cache}" "")
+foreach(_openorbopt_var IN ITEMS
+    CMAKE_CXX_COMPILER CMAKE_CXX_FLAGS CMAKE_EXE_LINKER_FLAGS CMAKE_MAKE_PROGRAM Eigen3_DIR)
+  if(${_openorbopt_var})
+    file(APPEND "${_openorbopt_consumer_cache}"
+      "set(${_openorbopt_var} [==[${${_openorbopt_var}}]==] CACHE STRING \"\")\n")
+  endif()
+endforeach()
+set(_openorbopt_modes subproject)
+if(OpenOrbitalOptimizer_INSTALL)   # writes the package files into the build tree
+  list(APPEND _openorbopt_modes package)
+endif()
+foreach(_openorbopt_mode IN LISTS _openorbopt_modes)
+  add_test(
+    NAME openorbopt/cmake/${_openorbopt_mode}
+    COMMAND ${CMAKE_CTEST_COMMAND}
+      --build-and-test
+        "${CMAKE_CURRENT_SOURCE_DIR}/cmake/consumer"
+        "${CMAKE_CURRENT_BINARY_DIR}/consumer-${_openorbopt_mode}"
+      --build-generator "${CMAKE_GENERATOR}"
+      --build-options
+        -C "${_openorbopt_consumer_cache}"
+        -DCONSUMER_MODE=${_openorbopt_mode}
+        "-DCONSUMER_SOURCE_DIR=${PROJECT_SOURCE_DIR}"
+        "-DOpenOrbitalOptimizer_DIR=${PROJECT_BINARY_DIR}"
+      --test-command consumer
+  )
+endforeach()
+
 # Test tiers, so the cheap checks can be run on their own:
 #
 #   ctest -L unit           kernel tests, one stateless header each
 #   ctest -L integration    solver-level behaviour
 #   ctest -L atomtest       the atomic driver, needs Libxc and IntegratorXX
 #   ctest -L instantiation  compile-only template and shim checks
+#   ctest -L cmake          use of the library from another project
 #
 # Guarded on existence because several of these are conditional on a
 # dependency or a compiler feature being present.
-function(ooo_label_tests label)
+function(openorbopt_label_tests label)
   foreach(name IN LISTS ARGN)
     if (TEST ${name})
       set_tests_properties(${name} PROPERTIES LABELS ${label})
@@ -625,13 +666,13 @@ function(ooo_label_tests label)
   endforeach()
 endfunction()
 
-ooo_label_tests(unit
+openorbopt_label_tests(unit
   openorbopt/unit/polytope-qp
   openorbopt/unit/simplex-weights
   openorbopt/unit/skeletons
   openorbopt/unit/occupation-newton
 )
-ooo_label_tests(integration
+openorbopt_label_tests(integration
   openorbopt/settings/roundtrip
   openorbopt/degenerate-occupations
   openorbopt/occupation-probe-bounds
@@ -643,14 +684,14 @@ ooo_label_tests(integration
   openorbopt/parallel-determinism
   openorbopt/armadillo-storage-order
 )
-ooo_label_tests(atomtest
+openorbopt_label_tests(atomtest
   openorbopt/atomtest/build
   openorbopt/atomtest/run1
   openorbopt/atomtest/run2
   openorbopt/atomtest/iron-unrestricted
   openorbopt/atomtest/iron-restricted
 )
-ooo_label_tests(instantiation
+openorbopt_label_tests(instantiation
   openorbopt/float-real/build
   openorbopt/float-complex/build
   openorbopt/double-complex/build
@@ -659,7 +700,11 @@ ooo_label_tests(instantiation
   openorbopt/armadillo-compat/build
 )
 
-ooo_label_tests(helfem
+openorbopt_label_tests(cmake
+  openorbopt/cmake/subproject
+  openorbopt/cmake/package
+)
+openorbopt_label_tests(helfem
   openorbopt/helfem/build
   openorbopt/helfem/iron-restricted
 )

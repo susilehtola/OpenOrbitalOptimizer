@@ -4,10 +4,27 @@
 ## vX.Y.0 / YYYY-MM-DD (Unreleased)
 
 #### Breaking Changes
+* Building the library or its tests needs CMake 3.20. An installed copy
+  can still be used from older versions.
 
 #### New Features
 
 #### Enhancements
+* The library can be used as a CMake subproject without affecting the
+  parent project.
+    - A parent with no build type no longer fails to configure, and
+      custom build types are accepted. The Release default applies only
+      when this is the top-level project.
+    - Eigen is searched for only if the parent does not already provide
+      ``Eigen3::Eigen``.
+    - ``OpenOrbitalOptimizer_INSTALL=OFF`` leaves out the install rules.
+    - All targets now carry a project prefix. Link to
+      ``OpenOrbitalOptimizer::OpenOrbitalOptimizer`` as before.
+* ``find_package(OpenOrbitalOptimizer)`` no longer sets a variable
+  called ``ooo`` in the caller, reports the package as not found instead
+  of stopping when Eigen is missing and the search is optional, and
+  accepts an installation made on a machine with another pointer size.
+* Editor backups such as ``scfsolver.hpp~`` are no longer installed.
 * Fully numerical regression tests, run through HelFEM's finite-element
   drivers, behind ``OpenOrbitalOptimizer_BUILD_HELFEM_TESTS`` (default
   OFF). HelFEM's drivers already use this library for their orbital
