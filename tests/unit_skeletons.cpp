@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <numeric>
 #include <vector>
 
 #include "test_common.hpp"
@@ -192,9 +193,8 @@ void check_no_cluster() {
   REQUIRE(proportional_skeleton(filling)[0] == filling.closed[0]);
 }
 
-/// A particle number exactly ``tol`` short of a full orbital is neither
-/// a partial nor a full filling to the enumeration. The particles must
-/// not be lost.
+/// Particle numbers about ``tol`` short of a full orbital, where partial
+/// and full fillings meet. No vertex and no particles may be lost.
 void check_tolerance_boundary() {
   std::printf("Particle number on the tolerance boundary\n");
   const double tol = 0.25;
@@ -205,11 +205,33 @@ void check_tolerance_boundary() {
   cluster.particles = 0.75;
   cluster.total_capacity = 2.0;
   filling.clusters = {cluster};
-  REQUIRE(enumerate<double>({1.0, 1.0}, 0.75, tol).empty());
   const auto skeletons = vertex_skeletons(filling, tol);
-  REQUIRE(skeletons.size() == 1);
-  if (!skeletons.empty())
-    REQUIRE(std::abs(skeletons[0][0].sum() - 0.75) < 1e-12);
+  REQUIRE(skeletons.size() == 2);
+  for (const auto & s : skeletons)
+    REQUIRE(std::abs(s[0].sum() - 0.75) < 1e-12);
+
+  // Unequal capacities: only some of the orbitals are at the boundary.
+  const auto unequal = enumerate<double>({1.0, 2.0, 2.0}, 1.75, tol);
+  REQUIRE(unequal.size() == 4);
+  for (const auto & fills : unequal)
+    REQUIRE(std::abs(std::accumulate(fills.begin(), fills.end(), 0.0) - 1.75)
+            < 1e-12);
+
+  // Roundoff can still put a filling on neither side of the boundary.
+  // The particles are then spread evenly.
+  const std::vector<double> capacities(3, 0.1);
+  REQUIRE(enumerate<double>(capacities, 0.29900000000000004, 0.001).empty());
+  filling.closed = {Vector<double>::Zero(3)};
+  cluster.orbitals.clear();
+  for (size_t k = 0; k < 3; ++k)
+    cluster.orbitals.push_back({0, OpenOrbitalOptimizer::Index(k), 0.1});
+  cluster.particles = 0.29900000000000004;
+  cluster.total_capacity = 3 * 0.1;
+  filling.clusters = {cluster};
+  const auto even = vertex_skeletons(filling, 0.001);
+  REQUIRE(even.size() == 1);
+  if (!even.empty())
+    REQUIRE(std::abs(even[0][0].sum() - 0.29900000000000004) < 1e-12);
 }
 
 }  // namespace

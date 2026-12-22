@@ -369,6 +369,53 @@ void check_add_entry_rejects_unphysical_occupations() {
   }
 }
 
+/// A Fock build that is not finite is refused, and leaves the history as
+/// it was. A caller that catches the exception goes on with that history.
+void check_add_entry_refuses_bad_builds() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  IndexVector blocks(1);
+  blocks << 1;
+  Vector<double> one(1);
+  one << 1.0;
+  double energy = -1.0, element = 0.0;
+  FockBuilder<double, double> fock_builder =
+      [&](const DensityMatrix<double, double> &) {
+        Matrix<double> F = Matrix<double>::Identity(2, 2);
+        F(1, 1) += element;
+        return FockBuilderReturn<double, double>{energy, {F}};
+      };
+  SCFSolver<double, double> solver(blocks, one, one, fock_builder, {"s"});
+  solver.set(std::string("verbosity"), 0);
+
+  OpenOrbitalOptimizer::Orbitals<double> C{Matrix<double>::Identity(2, 2)};
+  Vector<double> filled(2);
+  filled << 1.0, 0.0;
+  OpenOrbitalOptimizer::OrbitalOccupations<double> occ{filled};
+  solver.initialize_with_orbitals(C, occ);
+
+  const std::pair<double, double> bad_builds[] = {
+      {nan, 0.0}, {-inf, 0.0}, {-2.0, nan}, {-2.0, inf}};
+  for (const auto & bad : bad_builds) {
+    energy = bad.first;
+    element = bad.second;
+    bool threw = false;
+    try {
+      solver.add_entry(std::make_pair(C, occ));
+    } catch (const std::logic_error &) {
+      threw = true;
+    }
+    REQUIRE(threw);
+  }
+
+  // The next good build is the second entry, not the sixth.
+  energy = -0.5;
+  element = 0.0;
+  solver.add_entry(std::make_pair(C, occ));
+  REQUIRE(solver.get_energy(0) == -1.0);
+  REQUIRE(solver.get_energy(1) == -0.5);
+}
+
 /// The batched Fock builder. evaluate_batch_ dispatches to it for the
 /// damping step's skeleton axes, and nothing under tests/ ever
 /// installed one -- every caller was in python/ -- so that branch of
@@ -457,6 +504,7 @@ void check_batched_builder() {
 int main() {
   std::printf("Running occupation probe bound checks\n");
   check_add_entry_rejects_unphysical_occupations();
+  check_add_entry_refuses_bad_builds();
   check_batched_builder();
   check_probe_near_full_occupancy();
   // Two and three polytope parameters, across the rotation steps. The

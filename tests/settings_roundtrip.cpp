@@ -13,6 +13,7 @@
 
 #include <openorbitaloptimizer/scfsolver.hpp>
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
@@ -452,6 +453,25 @@ int main() {
     moved.initialize_with_fock(g);
     moved.run();
     REQUIRE(moved.converged());
+  }
+
+  // Density differences are cached, and have to follow the norm they are
+  // asked for in. The rms norm of a 2x2 block is half its Frobenius norm.
+  {
+    auto measured = make_solver();
+    measured.set(std::string("verbosity"), 0);
+    std::vector<Matrix<double>> orbitals{Matrix<double>::Identity(2, 2)};
+    Vector<double> first(2), second(2);
+    first << 2.0, 0.0;
+    second << 0.0, 2.0;
+    measured.initialize_with_orbitals(orbitals, {first});
+    measured.add_entry(std::make_pair(orbitals, std::vector<Vector<double>>{second}));
+    measured.set(std::string("error_norm"), std::string("rms"));
+    const double rms = measured.density_matrix_difference(0, 1);
+    measured.set(std::string("error_norm"), std::string("fro"));
+    const double fro = measured.density_matrix_difference(0, 1);
+    REQUIRE(rms > 0.0);
+    REQUIRE(std::abs(fro - 2.0 * rms) < 1e-12);
   }
 
   std::printf("%s: %d failure(s)\n", __FILE__, ooo_test::failures);

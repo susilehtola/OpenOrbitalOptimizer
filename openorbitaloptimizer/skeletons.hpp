@@ -101,12 +101,13 @@ namespace OpenOrbitalOptimizer {
           try_emit(fills);
         } else if(residual >= tol) {
           // residual > 0: pick one orbital not in S to take it.
-          // residual >= c_k is equivalent to flipping k into S, which is
-          // visited by another branch, so skip it here.
+          // Within tol of c_k this is the same as flipping k into S,
+          // which is visited by another branch, so skip it here. At
+          // exactly tol the other branch does not count k as full.
           for(size_t k = 0; k < N_group; k++) {
             if(in_S[k]) continue;
             const Tbase cap_k = capacities[k];
-            if(residual < cap_k - tol) {
+            if(residual <= cap_k - tol) {
               fills[k] = residual;
               try_emit(fills);
               fills[k] = Tbase(0);

@@ -131,14 +131,18 @@ namespace OpenOrbitalOptimizer {
   ///
   /// The usual safeguard: the rank-one update is unbounded where the
   /// pair says nothing about the curvature along the step, and applying
-  /// it there is worse than keeping the stale value.
+  /// it there is worse than keeping the stale value. The bound may not
+  /// lie below the roundoff in the overlap of two orthogonal vectors,
+  /// which would pass for signal.
   template <class Tbase>
   bool symmetric_rank_one_update(Matrix<Tbase> & H, const Vector<Tbase> & step,
                                  const Vector<Tbase> & change) {
     const Vector<Tbase> residual = change - H * step;
     const Tbase denominator = residual.dot(step);
+    const Tbase threshold = std::max(
+        Tbase(1e-8), std::sqrt(std::numeric_limits<Tbase>::epsilon()));
     if(!(std::abs(denominator)
-           > Tbase(1e-8) * step.norm() * residual.norm()))
+           > threshold * step.norm() * residual.norm()))
       return false;
     H += (residual * residual.transpose()) / denominator;
     return true;
