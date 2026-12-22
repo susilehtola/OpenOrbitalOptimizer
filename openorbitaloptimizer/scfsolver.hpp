@@ -819,8 +819,11 @@ namespace OpenOrbitalOptimizer {
     OrbitalOccupations<Tbase> orbital_occupations_;
 
     /// Monotonically increasing stamp handed to each new history
-    /// entry by ``make_history_entry``. Per solver, never reused, and
-    /// relied upon by the DIIS caches below as a unique key.
+    /// entry by ``make_history_entry``. Issued once per solver and
+    /// never reissued: nothing rewinds it, not even a rolled-back
+    /// speculative step, so a stamp names one density for the solver's
+    /// whole lifetime. The caches below key on it, and that is what
+    /// lets them decide staleness by comparing the stamp alone.
     mutable size_t next_history_index_ = 0;
 
     /// Cache: AO-basis DIIS commutator ``FP - PF`` per history entry,
@@ -1350,14 +1353,13 @@ namespace OpenOrbitalOptimizer {
 
     /// Drop the pseudo-canonical cache.
     ///
-    /// It is keyed on the history index of entry zero, which identifies
-    /// that entry only while the indices keep increasing. Anything that
-    /// rewinds next_history_index_ makes a later entry reuse an index the
-    /// cache may still be holding, and the key then matches an entry the
-    /// cache was never built from -- handing back another state's
-    /// orbitals, orbital energies and pseudo-canonical Fock matrix as if
-    /// they belonged to this one. So every path that discards, replaces
-    /// or rewinds history comes through here.
+    /// It is keyed on the history stamp of entry zero. Stamps are
+    /// issued once and never reissued, so that key identifies the entry
+    /// the cache was built from for as long as the solver runs, and a
+    /// cache left behind by a discarded entry cannot match a later one:
+    /// the comparison at the use site sees a stamp that no live entry
+    /// carries and rebuilds. Dropping the cache here is therefore a
+    /// matter of not paying to carry it, not of correctness.
     void invalidate_pseudo_canon_cache_() const {
       pseudo_canon_cache_.valid = false;
       pseudo_canon_cache_.has_vectors = false;
@@ -7710,7 +7712,6 @@ namespace OpenOrbitalOptimizer {
     /// relocation local to it.
     struct HistorySnapshot {
       OrbitalHistory<Torb, Tbase> history;
-      size_t next_index = 0;
       std::map<size_t, std::vector<Matrix<Torb>>> commutators;
       std::map<std::pair<size_t, size_t>, Tbase> trace_DF;
       std::map<std::pair<size_t, size_t>, Tbase> diis_matrix;
@@ -7726,7 +7727,6 @@ namespace OpenOrbitalOptimizer {
     HistorySnapshot save_history_() const {
       HistorySnapshot snapshot;
       snapshot.history = orbital_history_;
-      snapshot.next_index = next_history_index_;
       snapshot.commutators = diis_commutator_cache_;
       snapshot.trace_DF = trace_DF_cache_;
       snapshot.diis_matrix = diis_matrix_cache_;
@@ -7742,13 +7742,19 @@ namespace OpenOrbitalOptimizer {
 
     void restore_history_(const HistorySnapshot & snapshot) {
       orbital_history_ = snapshot.history;
-      // Rewinding the index counter puts indices back into circulation,
-      // so the cache keyed on them cannot survive the rollback. The
-      // snapshot does not carry it: it is derived from entry zero and
-      // costs one pseudo-canonicalisation to rebuild, which is cheaper
-      // than carrying a copy through every speculative step that is then
-      // thrown away.
-      next_history_index_ = snapshot.next_index;
+      // next_history_index_ is deliberately left where it is. Rewinding
+      // it would put the discarded branch's stamps back into
+      // circulation, and a later entry drawing a stamp that a cache is
+      // still holding would be handed another state's orbitals under a
+      // key that matches. Carrying it forward costs nothing -- the
+      // restored entries keep the stamps they were issued -- and makes
+      // comparing the stamp a sufficient staleness test rather than one
+      // that holds only while every rollback remembers to invalidate.
+      //
+      // The pseudo-canonical cache is still dropped here: it is keyed on
+      // entry zero, the rollback usually changes which entry that is,
+      // and it is not worth carrying a copy through every speculative
+      // step that is then thrown away.
       invalidate_pseudo_canon_cache_();
       diis_commutator_cache_ = snapshot.commutators;
       trace_DF_cache_ = snapshot.trace_DF;
