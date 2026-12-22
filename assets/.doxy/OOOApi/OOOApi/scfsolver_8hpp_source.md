@@ -3077,6 +3077,8 @@ namespace OpenOrbitalOptimizer {
       }
       Tbase t_max = std::numeric_limits<Tbase>::max();
       for(size_t b = 0; b < K.size(); b++) {
+        if(!std::isfinite(block_max_abs[b]))
+          return std::numeric_limits<Tbase>::quiet_NaN();
         if(block_max_abs[b] > Tbase(0))
           t_max = std::min(t_max, Tbase(M_PI / 2) / block_max_abs[b]);
       }
@@ -4702,6 +4704,8 @@ namespace OpenOrbitalOptimizer {
     std::string canonicalise_error_norm_(const std::string & v) const {
       Vector<Tbase> test = Vector<Tbase>::Ones(1);
       (void) norm(test, v);
+      // The cached density differences were measured in the old norm.
+      density_diff_cache_.clear();
       return v;
     }
 
@@ -6787,9 +6791,9 @@ namespace OpenOrbitalOptimizer {
       // that sees all of them.
       validate_occupations_(density.second);
 
-      // Make a pair
-      orbital_history_.push_back(make_history_entry(density, fock));
-
+      // Refuse a bad build before it reaches the history: the entry would
+      // outlive the exception, and a NaN energy has no place in the order
+      // the history is sorted in.
       if(std::isnan(fock.first)) {
         throw std::logic_error("Got NaN total energy!\n");
       }
@@ -6806,6 +6810,8 @@ namespace OpenOrbitalOptimizer {
           throw std::logic_error("Got +-infinity in Fock matrix!\n");
         }
       }
+
+      orbital_history_.push_back(make_history_entry(density, fock));
 
       if(orbital_history_.size()==1)
         // First try is a success by definition

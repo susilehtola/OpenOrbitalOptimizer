@@ -112,11 +112,11 @@
         </briefdescription>
         <detaileddescription>
 <para>Symmetric rank-one update of <computeroutput>H</computeroutput> that makes it satisfy the secant condition <computeroutput>H step = change</computeroutput>. Returns whether it was applied.</para>
-<para>The usual safeguard: the rank-one update is unbounded where the pair says nothing about the curvature along the step, and applying it there is worse than keeping the stale value. </para>
+<para>The usual safeguard: the rank-one update is unbounded where the pair says nothing about the curvature along the step, and applying it there is worse than keeping the stale value. The bound may not lie below the roundoff in the overlap of two orthogonal vectors, which would pass for signal. </para>
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/occupation_newton.hpp" line="136" column="8" bodyfile="openorbitaloptimizer/occupation_newton.hpp" bodystart="136" bodyend="145"/>
+        <location file="openorbitaloptimizer/occupation_newton.hpp" line="138" column="8" bodyfile="openorbitaloptimizer/occupation_newton.hpp" bodystart="138" bodyend="149"/>
       </memberdef>
       <memberdef kind="function" id="polytope__qp_8hpp_1add41e44a74de472af3b37fee3e361adf" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
@@ -366,7 +366,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/skeletons.hpp" line="63" column="8" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="63" bodyend="140"/>
+        <location file="openorbitaloptimizer/skeletons.hpp" line="63" column="8" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="63" bodyend="141"/>
       </memberdef>
       <memberdef kind="function" id="skeletons_8hpp_1a5fb6ae8c828c37090e78ec310f2b0e14" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
@@ -390,7 +390,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/skeletons.hpp" line="147" column="15" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="147" bodyend="156"/>
+        <location file="openorbitaloptimizer/skeletons.hpp" line="148" column="15" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="148" bodyend="157"/>
       </memberdef>
       <memberdef kind="function" id="skeletons_8hpp_1a6dbcf0305831a6d33128113b89df14d7" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
@@ -418,7 +418,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/skeletons.hpp" line="162" column="15" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="162" bodyend="202"/>
+        <location file="openorbitaloptimizer/skeletons.hpp" line="163" column="15" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="163" bodyend="203"/>
       </memberdef>
       <memberdef kind="function" id="skeletons_8hpp_1a3be85c616be6592bab122a2604c39984" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
@@ -442,7 +442,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/skeletons.hpp" line="206" column="15" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="206" bodyend="215"/>
+        <location file="openorbitaloptimizer/skeletons.hpp" line="207" column="15" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="207" bodyend="216"/>
       </memberdef>
     </sectiondef>
     <briefdescription>

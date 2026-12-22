@@ -109,8 +109,10 @@ namespace OpenOrbitalOptimizer {
                                  const Vector<Tbase> & change) {
     const Vector<Tbase> residual = change - H * step;
     const Tbase denominator = residual.dot(step);
+    const Tbase threshold = std::max(
+        Tbase(1e-8), std::sqrt(std::numeric_limits<Tbase>::epsilon()));
     if(!(std::abs(denominator)
-           > Tbase(1e-8) * step.norm() * residual.norm()))
+           > threshold * step.norm() * residual.norm()))
       return false;
     H += (residual * residual.transpose()) / denominator;
     return true;

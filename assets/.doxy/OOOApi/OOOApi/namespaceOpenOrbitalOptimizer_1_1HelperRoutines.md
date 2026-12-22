@@ -382,7 +382,7 @@ bool OpenOrbitalOptimizer::HelperRoutines::symmetric_rank_one_update (
 Symmetric rank-one update of `H` that makes it satisfy the secant condition `H step = change`. Returns whether it was applied.
 
 
-The usual safeguard: the rank-one update is unbounded where the pair says nothing about the curvature along the step, and applying it there is worse than keeping the stale value. 
+The usual safeguard: the rank-one update is unbounded where the pair says nothing about the curvature along the step, and applying it there is worse than keeping the stale value. The bound may not lie below the roundoff in the overlap of two orthogonal vectors, which would pass for signal. 
 
 
         

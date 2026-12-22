@@ -1774,6 +1774,19 @@
       Fock builds against the true 272.
 
 #### Bug Fixes
+* ``add_entry`` checks a Fock build before storing it. A build with a
+  NaN or infinite energy or Fock matrix was refused with an exception but
+  stayed in the history, where a caller that caught the exception would
+  go on with it.
+* Changing ``error_norm`` during a run no longer leaves cached density
+  differences measured in the old norm.
+* The curvature update of the occupation refinement can no longer divide
+  by roundoff in single precision.
+* The optimal-damping step considers every filling of a cluster of
+  orbitals with unequal capacities when the particle number is exactly at
+  the tolerance between a partly and a completely filled orbital.
+* The line search rejects an orbital rotation in which any block is not
+  finite, instead of sizing the step from the remaining blocks.
 * ``cleanup()`` no longer reads past the end of an empty vector when the
   orbital history holds a single entry, which segfaulted every SCF that
   reached it. It assumed at least two entries: it sized its
