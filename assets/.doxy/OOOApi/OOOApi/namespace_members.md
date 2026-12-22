@@ -13,6 +13,7 @@
 ## b
 
 * **BatchedFockBuilder** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))
+* **bounded\_occupation\_step** ([**OpenOrbitalOptimizer::HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md))
 
 
 ## c
@@ -98,6 +99,7 @@
 ## s
 
 * **solve\_polytope\_qp** ([**OpenOrbitalOptimizer::HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md))
+* **symmetric\_rank\_one\_update** ([**OpenOrbitalOptimizer::HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md))
 * **sort\_index\_ascending** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))
 * **spectral\_norm\_antihermitian** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))
 * **sym\_eig** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))

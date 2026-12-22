@@ -4,6 +4,7 @@
     <compoundname>openorbitaloptimizer</compoundname>
     <innerfile refid="armadillo__compat_8hpp">armadillo_compat.hpp</innerfile>
     <innerfile refid="eigen__compat_8hpp">eigen_compat.hpp</innerfile>
+    <innerfile refid="occupation__newton_8hpp">occupation_newton.hpp</innerfile>
     <innerfile refid="polytope__qp_8hpp">polytope_qp.hpp</innerfile>
     <innerfile refid="quad__support_8hpp">quad_support.hpp</innerfile>
     <innerfile refid="scfsolver_8hpp">scfsolver.hpp</innerfile>

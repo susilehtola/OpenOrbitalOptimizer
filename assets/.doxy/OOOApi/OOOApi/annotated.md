@@ -14,15 +14,21 @@ Here are the classes, structs, unions and interfaces with brief descriptions:
         * **struct** [**AufbauFilling**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling.md)     
             * **struct** [**Cluster**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Cluster.md)     
             * **struct** [**Orbital**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Orbital.md)     
+        * **struct** [**BoundedOccupationStep**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep.md) _Result of_ `bounded_occupation_step` _._    
+            * **struct** [**Pin**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1_1Pin.md) _An occupation that reached a bound during the walk._     
     * **class** [**SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md)     
         * **struct** [**OptionInfo**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1OptionInfo.md) _Descriptor for a single option in the catalog._     
 * **struct** [**ARHModel**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel.md)     
 * **struct** [**AllowedMethods**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1AllowedMethods.md)     
 * **struct** [**BurstWatch**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch.md)     
 * **struct** [**HistorySnapshot**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot.md)     
+* **struct** [**KktRefinement**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement.md)     
+* **struct** [**KktStepStart**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart.md)     
 * **struct** [**LBFGSState**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1LBFGSState.md)     
 * **class** [**LogStream**](classOpenOrbitalOptimizer_1_1SCFSolver_1_1LogStream.md)     
+* **struct** [**OccupationCurvature**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1OccupationCurvature.md)     
 * **struct** [**PseudoCanonCache**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache.md)     
+* **struct** [**RelocationGuard**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard.md) _Raises_ `relocating_iterate_` _for the lifetime of the guard._    
 * **struct** [**RotationStepContext**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext.md)     
 * **struct** [**RunState**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState.md)     
 * **class** [**Setting**](classOpenOrbitalOptimizer_1_1SCFSolver_1_1Setting.md)     

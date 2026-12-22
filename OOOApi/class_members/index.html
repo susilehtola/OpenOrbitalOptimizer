@@ -1610,6 +1610,7 @@
 <h2 id="a">a</h2>
 <ul>
 <li><strong>arma_fock_builder_</strong> (<a href="../classOpenOrbitalOptimizer_1_1Armadillo_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::Armadillo::SCFSolver</strong></a>)</li>
+<li><strong>active_energies_at_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>active_natural_orbitals_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>add_entry</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>adiis_linear_term</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
@@ -1642,6 +1643,9 @@
 <li><strong>aufbau_fillings_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>any</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1AllowedMethods/"><strong>OpenOrbitalOptimizer::SCFSolver::AllowedMethods</strong></a>)</li>
 <li><strong>arh</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1AllowedMethods/"><strong>OpenOrbitalOptimizer::SCFSolver::AllowedMethods</strong></a>)</li>
+<li><strong>accepted_density</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement/"><strong>OpenOrbitalOptimizer::SCFSolver::KktRefinement</strong></a>)</li>
+<li><strong>accepted_fock</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement/"><strong>OpenOrbitalOptimizer::SCFSolver::KktRefinement</strong></a>)</li>
+<li><strong>active</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart/"><strong>OpenOrbitalOptimizer::SCFSolver::KktStepStart</strong></a>, <a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1OccupationCurvature/"><strong>OpenOrbitalOptimizer::SCFSolver::OccupationCurvature</strong></a>)</li>
 <li><strong>allowed</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState/"><strong>OpenOrbitalOptimizer::SCFSolver::RunState</strong></a>)</li>
 <li><strong>add</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver_1_1SettingRegistry/"><strong>OpenOrbitalOptimizer::SCFSolver::SettingRegistry</strong></a>)</li>
 </ul>
@@ -1676,6 +1680,7 @@
 <li><strong>callback_function_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>canonicalise_error_norm_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>canonicalise_methods_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
+<li><strong>choose_kkt_active_set_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>citation</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>cleanup</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>clear_diis_caches_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
@@ -1688,8 +1693,9 @@
 <li><strong>converged_as_int_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>convergence_threshold_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>cg</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1AllowedMethods/"><strong>OpenOrbitalOptimizer::SCFSolver::AllowedMethods</strong></a>)</li>
-<li><strong>C_pseudo</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch/"><strong>OpenOrbitalOptimizer::SCFSolver::BurstWatch</strong></a>, <a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache/"><strong>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache</strong></a>, <a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext/"><strong>OpenOrbitalOptimizer::SCFSolver::RotationStepContext</strong></a>)</li>
+<li><strong>C_pseudo</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch/"><strong>OpenOrbitalOptimizer::SCFSolver::BurstWatch</strong></a>, <a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart/"><strong>OpenOrbitalOptimizer::SCFSolver::KktStepStart</strong></a>, <a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache/"><strong>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache</strong></a>, <a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext/"><strong>OpenOrbitalOptimizer::SCFSolver::RotationStepContext</strong></a>)</li>
 <li><strong>commutators</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot/"><strong>OpenOrbitalOptimizer::SCFSolver::HistorySnapshot</strong></a>)</li>
+<li><strong>curvature</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement/"><strong>OpenOrbitalOptimizer::SCFSolver::KktRefinement</strong></a>)</li>
 <li><strong>callback_data</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState/"><strong>OpenOrbitalOptimizer::SCFSolver::RunState</strong></a>)</li>
 </ul>
 <h2 id="d">d</h2>
@@ -1752,9 +1758,13 @@
 <li><strong>evaluate_rotation_at_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>extrapolate_density</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>extrapolate_fock</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
-<li><strong>eps</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch/"><strong>OpenOrbitalOptimizer::SCFSolver::BurstWatch</strong></a>, <a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache/"><strong>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache</strong></a>, <a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext/"><strong>OpenOrbitalOptimizer::SCFSolver::RotationStepContext</strong></a>)</li>
+<li><strong>eps</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch/"><strong>OpenOrbitalOptimizer::SCFSolver::BurstWatch</strong></a>, <a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart/"><strong>OpenOrbitalOptimizer::SCFSolver::KktStepStart</strong></a>, <a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache/"><strong>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache</strong></a>, <a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext/"><strong>OpenOrbitalOptimizer::SCFSolver::RotationStepContext</strong></a>)</li>
+<li><strong>entry_energy</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement/"><strong>OpenOrbitalOptimizer::SCFSolver::KktRefinement</strong></a>)</li>
+<li><strong>energy</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart/"><strong>OpenOrbitalOptimizer::SCFSolver::KktStepStart</strong></a>)</li>
+<li><strong>eps_active</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart/"><strong>OpenOrbitalOptimizer::SCFSolver::KktStepStart</strong></a>)</li>
 <li><strong>enabled</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver_1_1LogStream/"><strong>OpenOrbitalOptimizer::SCFSolver::LogStream</strong></a>)</li>
 <li><strong>enabled_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver_1_1LogStream/"><strong>OpenOrbitalOptimizer::SCFSolver::LogStream</strong></a>)</li>
+<li><strong>eps_previous</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1OccupationCurvature/"><strong>OpenOrbitalOptimizer::SCFSolver::OccupationCurvature</strong></a>)</li>
 <li><strong>E_ref</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext/"><strong>OpenOrbitalOptimizer::SCFSolver::RotationStepContext</strong></a>)</li>
 </ul>
 <h2 id="f">f</h2>
@@ -1762,6 +1772,7 @@
 <li><strong>fixed_number_of_particles_per_block</strong> (<a href="../classOpenOrbitalOptimizer_1_1Armadillo_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::Armadillo::SCFSolver</strong></a>, <a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>frozen_occupations</strong> (<a href="../classOpenOrbitalOptimizer_1_1Armadillo_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::Armadillo::SCFSolver</strong></a>)</li>
 <li><strong>final_change</strong> (<a href="../structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult/"><strong>OpenOrbitalOptimizer::HelperRoutines::AEDIISResult</strong></a>)</li>
+<li><strong>found</strong> (<a href="../structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep/"><strong>OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep</strong></a>)</li>
 <li><strong>fermi_level_error</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>fermi_level_error_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>fill_pinned_blocks_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
@@ -1772,6 +1783,7 @@
 <li><strong>fock_builder_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>frozen_occupations_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>F_pseudo</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache/"><strong>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache</strong></a>)</li>
+<li><strong>flag</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard/"><strong>OpenOrbitalOptimizer::SCFSolver::RelocationGuard</strong></a>)</li>
 <li><strong>failed_iterations</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState/"><strong>OpenOrbitalOptimizer::SCFSolver::RunState</strong></a>)</li>
 </ul>
 <h2 id="g">g</h2>
@@ -1804,6 +1816,9 @@
 <li><strong>has_logger</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>history</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot/"><strong>OpenOrbitalOptimizer::SCFSolver::HistorySnapshot</strong></a>)</li>
 <li><strong>history_dofs</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1LBFGSState/"><strong>OpenOrbitalOptimizer::SCFSolver::LBFGSState</strong></a>)</li>
+<li><strong>H</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1OccupationCurvature/"><strong>OpenOrbitalOptimizer::SCFSolver::OccupationCurvature</strong></a>)</li>
+<li><strong>has_curvature</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1OccupationCurvature/"><strong>OpenOrbitalOptimizer::SCFSolver::OccupationCurvature</strong></a>)</li>
+<li><strong>has_pair</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1OccupationCurvature/"><strong>OpenOrbitalOptimizer::SCFSolver::OccupationCurvature</strong></a>)</li>
 <li><strong>has_F_pseudo</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache/"><strong>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache</strong></a>)</li>
 <li><strong>has_vectors</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache/"><strong>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache</strong></a>)</li>
 <li><strong>history_index</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache/"><strong>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache</strong></a>)</li>
@@ -1821,6 +1836,7 @@
 <li><strong>initial_level_shift_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>initial_occupation_active_set_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>invalidate_pseudo_canon_cache_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
+<li><strong>improved</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement/"><strong>OpenOrbitalOptimizer::SCFSolver::KktRefinement</strong></a>)</li>
 <li><strong>is_complex</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext/"><strong>OpenOrbitalOptimizer::SCFSolver::RotationStepContext</strong></a>)</li>
 <li><strong>iteration</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState/"><strong>OpenOrbitalOptimizer::SCFSolver::RunState</strong></a>)</li>
 </ul>
@@ -1920,6 +1936,7 @@
 <li><strong>optimal_damping_threshold</strong> (<a href="../classOpenOrbitalOptimizer_1_1Armadillo_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::Armadillo::SCFSolver</strong></a>)</li>
 <li><strong>orbital_rotation_steps_after_oda</strong> (<a href="../classOpenOrbitalOptimizer_1_1Armadillo_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::Armadillo::SCFSolver</strong></a>)</li>
 <li><strong>orbitals</strong> (<a href="../structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Cluster/"><strong>OpenOrbitalOptimizer::HelperRoutines::AufbauFilling::Cluster</strong></a>)</li>
+<li><strong>orbital</strong> (<a href="../structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1_1Pin/"><strong>OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep::Pin</strong></a>)</li>
 <li><strong>OccupationBound</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>occupation_change_threshold_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>occupation_difference</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
@@ -1948,8 +1965,9 @@
 <li><strong>orbital_rotation</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1AllowedMethods/"><strong>OpenOrbitalOptimizer::SCFSolver::AllowedMethods</strong></a>)</li>
 <li><strong>occ</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch/"><strong>OpenOrbitalOptimizer::SCFSolver::BurstWatch</strong></a>)</li>
 <li><strong>old_energy</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot/"><strong>OpenOrbitalOptimizer::SCFSolver::HistorySnapshot</strong></a>)</li>
+<li><strong>occupations</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart/"><strong>OpenOrbitalOptimizer::SCFSolver::KktStepStart</strong></a>)</li>
 <li><strong>operator&lt;&lt;</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver_1_1LogStream/"><strong>OpenOrbitalOptimizer::SCFSolver::LogStream</strong></a>)</li>
-<li><strong>operator=</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver_1_1LogStream/"><strong>OpenOrbitalOptimizer::SCFSolver::LogStream</strong></a>, <a href="../classOpenOrbitalOptimizer_1_1SCFSolver_1_1Setting/"><strong>OpenOrbitalOptimizer::SCFSolver::Setting</strong></a>)</li>
+<li><strong>operator=</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver_1_1LogStream/"><strong>OpenOrbitalOptimizer::SCFSolver::LogStream</strong></a>, <a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard/"><strong>OpenOrbitalOptimizer::SCFSolver::RelocationGuard</strong></a>, <a href="../classOpenOrbitalOptimizer_1_1SCFSolver_1_1Setting/"><strong>OpenOrbitalOptimizer::SCFSolver::Setting</strong></a>)</li>
 <li><strong>oss_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver_1_1LogStream/"><strong>OpenOrbitalOptimizer::SCFSolver::LogStream</strong></a>)</li>
 <li><strong>occ_tol</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache/"><strong>OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache</strong></a>)</li>
 <li><strong>occupation_block</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext/"><strong>OpenOrbitalOptimizer::SCFSolver::RotationStepContext</strong></a>)</li>
@@ -1964,6 +1982,7 @@
 <ul>
 <li><strong>print_history</strong> (<a href="../classOpenOrbitalOptimizer_1_1Armadillo_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::Armadillo::SCFSolver</strong></a>, <a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>particles</strong> (<a href="../structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Cluster/"><strong>OpenOrbitalOptimizer::HelperRoutines::AufbauFilling::Cluster</strong></a>)</li>
+<li><strong>pins</strong> (<a href="../structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep/"><strong>OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep</strong></a>)</li>
 <li><strong>parse_method_string</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>particle_block_offset</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>particle_number_error</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
@@ -1980,6 +1999,7 @@
 <li><strong>previous_orbital_gradient_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>print_citation</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>print_settings</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
+<li><strong>probe_occupation_curvature_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>project_occupations_onto_polytope_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>prototype_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>prune_diis_caches_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
@@ -2004,6 +2024,8 @@
 <li><strong>Real</strong> (<a href="../structEigen_1_1NumTraits_3_01__Float128_01_4/"><strong>Eigen::NumTraits&lt; _Float128 &gt;</strong></a>)</li>
 <li><strong>reset_history</strong> (<a href="../classOpenOrbitalOptimizer_1_1Armadillo_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::Armadillo::SCFSolver</strong></a>, <a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>run</strong> (<a href="../classOpenOrbitalOptimizer_1_1Armadillo_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::Armadillo::SCFSolver</strong></a>, <a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
+<li><strong>remaining</strong> (<a href="../structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1_1Pin/"><strong>OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep::Pin</strong></a>)</li>
+<li><strong>refine_particle_occupations_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>relax_orbitals_at_fixed_occupations_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>relaxed_occupation_gradient_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>relaxed_occupation_refinements_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
@@ -2018,7 +2040,9 @@
 <li><strong>run_rotation_step_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>rotation_block</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel/"><strong>OpenOrbitalOptimizer::SCFSolver::ARHModel</strong></a>)</li>
 <li><strong>rotation_curvature</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel/"><strong>OpenOrbitalOptimizer::SCFSolver::ARHModel</strong></a>)</li>
+<li><strong>residual</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart/"><strong>OpenOrbitalOptimizer::SCFSolver::KktStepStart</strong></a>)</li>
 <li><strong>rho</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1LBFGSState/"><strong>OpenOrbitalOptimizer::SCFSolver::LBFGSState</strong></a>)</li>
+<li><strong>RelocationGuard</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard/"><strong>OpenOrbitalOptimizer::SCFSolver::RelocationGuard</strong></a>)</li>
 <li><strong>rescue_iterations</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState/"><strong>OpenOrbitalOptimizer::SCFSolver::RunState</strong></a>)</li>
 <li><strong>rotation_failed</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState/"><strong>OpenOrbitalOptimizer::SCFSolver::RunState</strong></a>)</li>
 <li><strong>rotation_steps_remaining</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState/"><strong>OpenOrbitalOptimizer::SCFSolver::RunState</strong></a>)</li>
@@ -2026,6 +2050,7 @@
 <h2 id="s">s</h2>
 <ul>
 <li><strong>SCFSolver</strong> (<a href="../classOpenOrbitalOptimizer_1_1Armadillo_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::Armadillo::SCFSolver</strong></a>, <a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
+<li><strong>step</strong> (<a href="../structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep/"><strong>OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep</strong></a>, <a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState/"><strong>OpenOrbitalOptimizer::SCFSolver::RunState</strong></a>)</li>
 <li><strong>SkeletonOccupations</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>StepKind</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>save_history_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
@@ -2045,10 +2070,12 @@
 <li><strong>start_run_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>stop_if_stalled_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>subblock_id</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch/"><strong>OpenOrbitalOptimizer::SCFSolver::BurstWatch</strong></a>)</li>
+<li><strong>state</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart/"><strong>OpenOrbitalOptimizer::SCFSolver::KktStepStart</strong></a>)</li>
 <li><strong>s</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1LBFGSState/"><strong>OpenOrbitalOptimizer::SCFSolver::LBFGSState</strong></a>)</li>
 <li><strong>solver_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver_1_1LogStream/"><strong>OpenOrbitalOptimizer::SCFSolver::LogStream</strong></a>)</li>
 <li><strong>stream</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver_1_1LogStream/"><strong>OpenOrbitalOptimizer::SCFSolver::LogStream</strong></a>)</li>
-<li><strong>step</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState/"><strong>OpenOrbitalOptimizer::SCFSolver::RunState</strong></a>)</li>
+<li><strong>step_previous</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1OccupationCurvature/"><strong>OpenOrbitalOptimizer::SCFSolver::OccupationCurvature</strong></a>)</li>
+<li><strong>saved</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard/"><strong>OpenOrbitalOptimizer::SCFSolver::RelocationGuard</strong></a>)</li>
 <li><strong>stopped_on_stall</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState/"><strong>OpenOrbitalOptimizer::SCFSolver::RunState</strong></a>)</li>
 <li><strong>Setting</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver_1_1Setting/"><strong>OpenOrbitalOptimizer::SCFSolver::Setting</strong></a>)</li>
 <li><strong>Source</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver_1_1Setting/"><strong>OpenOrbitalOptimizer::SCFSolver::Setting</strong></a>)</li>
@@ -2066,11 +2093,15 @@
 <li><strong>tr_of_adjoint_product_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>trace_DF_cache_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>trace_DF_cached_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
+<li><strong>try_occupation_step_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 <li><strong>trace_DF</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot/"><strong>OpenOrbitalOptimizer::SCFSolver::HistorySnapshot</strong></a>)</li>
+<li><strong>trust</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement/"><strong>OpenOrbitalOptimizer::SCFSolver::KktRefinement</strong></a>)</li>
 </ul>
 <h2 id="u">u</h2>
 <ul>
 <li><strong>update_occupations</strong> (<a href="../classOpenOrbitalOptimizer_1_1Armadillo_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::Armadillo::SCFSolver</strong></a>, <a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
+<li><strong>upper</strong> (<a href="../structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1_1Pin/"><strong>OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep::Pin</strong></a>)</li>
+<li><strong>update_occupation_curvature_</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver/"><strong>OpenOrbitalOptimizer::SCFSolver</strong></a>)</li>
 </ul>
 <h2 id="v">v</h2>
 <ul>
@@ -2095,6 +2126,7 @@
 <h2 id="_1">~</h2>
 <ul>
 <li><strong>~LogStream</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver_1_1LogStream/"><strong>OpenOrbitalOptimizer::SCFSolver::LogStream</strong></a>)</li>
+<li><strong>~RelocationGuard</strong> (<a href="../structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard/"><strong>OpenOrbitalOptimizer::SCFSolver::RelocationGuard</strong></a>)</li>
 <li><strong>~SettingBase</strong> (<a href="../classOpenOrbitalOptimizer_1_1SCFSolver_1_1SettingBase/"><strong>OpenOrbitalOptimizer::SCFSolver::SettingBase</strong></a>)</li>
 </ul>
 <h2 id="_2">@</h2>

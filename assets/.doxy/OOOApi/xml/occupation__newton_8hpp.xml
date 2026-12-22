@@ -1,0 +1,227 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.18.0" xml:lang="en-US">
+  <compounddef id="occupation__newton_8hpp" kind="file" language="C++">
+    <compoundname>occupation_newton.hpp</compoundname>
+    <includes refid="types_8hpp" local="yes">types.hpp</includes>
+    <includes local="no">algorithm</includes>
+    <includes local="no">cmath</includes>
+    <includes local="no">limits</includes>
+    <includes local="no">vector</includes>
+    <includedby refid="scfsolver_8hpp" local="yes">openorbitaloptimizer/scfsolver.hpp</includedby>
+    <incdepgraph>
+      <node id="1">
+        <label>openorbitaloptimizer/occupation_newton.hpp</label>
+        <link refid="occupation__newton_8hpp"/>
+        <childnode refid="2" relation="include">
+        </childnode>
+        <childnode refid="12" relation="include">
+        </childnode>
+        <childnode refid="13" relation="include">
+        </childnode>
+        <childnode refid="14" relation="include">
+        </childnode>
+        <childnode refid="11" relation="include">
+        </childnode>
+      </node>
+      <node id="2">
+        <label>types.hpp</label>
+        <link refid="types_8hpp_source"/>
+        <childnode refid="3" relation="include">
+        </childnode>
+        <childnode refid="4" relation="include">
+        </childnode>
+        <childnode refid="5" relation="include">
+        </childnode>
+        <childnode refid="6" relation="include">
+        </childnode>
+        <childnode refid="7" relation="include">
+        </childnode>
+        <childnode refid="8" relation="include">
+        </childnode>
+        <childnode refid="9" relation="include">
+        </childnode>
+        <childnode refid="10" relation="include">
+        </childnode>
+        <childnode refid="11" relation="include">
+        </childnode>
+      </node>
+      <node id="3">
+        <label>Eigen/Core</label>
+      </node>
+      <node id="4">
+        <label>Eigen/Eigenvalues</label>
+      </node>
+      <node id="5">
+        <label>Eigen/QR</label>
+      </node>
+      <node id="12">
+        <label>algorithm</label>
+      </node>
+      <node id="13">
+        <label>cmath</label>
+      </node>
+      <node id="6">
+        <label>complex</label>
+      </node>
+      <node id="7">
+        <label>functional</label>
+      </node>
+      <node id="14">
+        <label>limits</label>
+      </node>
+      <node id="8">
+        <label>tuple</label>
+      </node>
+      <node id="9">
+        <label>type_traits</label>
+      </node>
+      <node id="10">
+        <label>utility</label>
+      </node>
+      <node id="11">
+        <label>vector</label>
+      </node>
+    </incdepgraph>
+    <invincdepgraph>
+      <node id="3">
+        <label>openorbitaloptimizer/armadillo_compat.hpp</label>
+        <link refid="armadillo__compat_8hpp_source"/>
+      </node>
+      <node id="1">
+        <label>openorbitaloptimizer/occupation_newton.hpp</label>
+        <link refid="occupation__newton_8hpp"/>
+        <childnode refid="2" relation="include">
+        </childnode>
+      </node>
+      <node id="2">
+        <label>openorbitaloptimizer/scfsolver.hpp</label>
+        <link refid="scfsolver_8hpp_source"/>
+        <childnode refid="3" relation="include">
+        </childnode>
+      </node>
+    </invincdepgraph>
+    <innerclass refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep" prot="public">OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep</innerclass>
+    <innerclass refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1_1Pin" prot="public">OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep::Pin</innerclass>
+    <innernamespace refid="namespaceOpenOrbitalOptimizer">OpenOrbitalOptimizer</innernamespace>
+    <innernamespace refid="namespaceOpenOrbitalOptimizer_1_1HelperRoutines">OpenOrbitalOptimizer::HelperRoutines</innernamespace>
+    <briefdescription>
+    </briefdescription>
+    <detaileddescription>
+    </detaileddescription>
+    <programlisting>
+<codeline lineno="1"><highlight class="comment">/*</highlight></codeline>
+<codeline lineno="2"><highlight class="comment"><sp/>Copyright<sp/>(C)<sp/>2023-<sp/>Susi<sp/>Lehtola</highlight></codeline>
+<codeline lineno="3"><highlight class="comment"></highlight></codeline>
+<codeline lineno="4"><highlight class="comment"><sp/>This<sp/>Source<sp/>Code<sp/>Form<sp/>is<sp/>subject<sp/>to<sp/>the<sp/>terms<sp/>of<sp/>the<sp/>Mozilla<sp/>Public</highlight></codeline>
+<codeline lineno="5"><highlight class="comment"><sp/>License,<sp/>v.<sp/>2.0.<sp/>If<sp/>a<sp/>copy<sp/>of<sp/>the<sp/>MPL<sp/>was<sp/>not<sp/>distributed<sp/>with<sp/>this</highlight></codeline>
+<codeline lineno="6"><highlight class="comment"><sp/>file,<sp/>You<sp/>can<sp/>obtain<sp/>one<sp/>at<sp/>http://mozilla.org/MPL/2.0/.</highlight></codeline>
+<codeline lineno="7"><highlight class="comment">*/</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="8"><highlight class="normal"></highlight></codeline>
+<codeline lineno="9"><highlight class="normal"></highlight><highlight class="preprocessor">#ifndef<sp/>OPENORBITALOPTIMIZER_OCCUPATION_NEWTON_HPP</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="10"><highlight class="normal"></highlight><highlight class="preprocessor">#define<sp/>OPENORBITALOPTIMIZER_OCCUPATION_NEWTON_HPP</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="11"><highlight class="normal"></highlight></codeline>
+<codeline lineno="12"><highlight class="normal"></highlight><highlight class="preprocessor">#include<sp/>&quot;types.hpp&quot;</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="13"><highlight class="normal"></highlight></codeline>
+<codeline lineno="14"><highlight class="normal"></highlight><highlight class="preprocessor">#include<sp/>&lt;algorithm&gt;</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="15"><highlight class="normal"></highlight><highlight class="preprocessor">#include<sp/>&lt;cmath&gt;</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="16"><highlight class="normal"></highlight><highlight class="preprocessor">#include<sp/>&lt;limits&gt;</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="17"><highlight class="normal"></highlight><highlight class="preprocessor">#include<sp/>&lt;vector&gt;</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="18"><highlight class="normal"></highlight></codeline>
+<codeline lineno="19"><highlight class="normal"></highlight><highlight class="keyword">namespace<sp/></highlight><highlight class="normal"><ref refid="namespaceOpenOrbitalOptimizer" kindref="compound">OpenOrbitalOptimizer</ref><sp/>{</highlight></codeline>
+<codeline lineno="20"><highlight class="normal"><sp/><sp/></highlight><highlight class="keyword">namespace<sp/></highlight><highlight class="normal">HelperRoutines<sp/>{</highlight></codeline>
+<codeline lineno="21"><highlight class="normal"></highlight></codeline>
+<codeline lineno="23"><highlight class="normal"><sp/><sp/></highlight><highlight class="keyword">template</highlight><highlight class="normal"><sp/>&lt;</highlight><highlight class="keyword">class</highlight><highlight class="normal"><sp/>Tbase&gt;</highlight></codeline>
+<codeline lineno="24" refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep" refkind="compound"><highlight class="normal"><sp/><sp/></highlight><highlight class="keyword">struct<sp/></highlight><highlight class="normal"><ref refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep" kindref="compound">BoundedOccupationStep</ref><sp/>{</highlight></codeline>
+<codeline lineno="26" refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1_1Pin" refkind="compound"><highlight class="normal"><sp/><sp/><sp/><sp/></highlight><highlight class="keyword">struct<sp/></highlight><highlight class="normal"><ref refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1_1Pin" kindref="compound">Pin</ref><sp/>{</highlight></codeline>
+<codeline lineno="27" refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1_1Pin_1afdb0b001f380245b4d134248ff6a44a0" refkind="member"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref><sp/><ref refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1_1Pin_1afdb0b001f380245b4d134248ff6a44a0" kindref="member">orbital</ref>;<sp/><sp/><sp/><sp/></highlight></codeline>
+<codeline lineno="28" refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1_1Pin_1a2653dd1b492e5bea846a9e34933a73b2" refkind="member"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="keywordtype">bool</highlight><highlight class="normal"><sp/><ref refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1_1Pin_1a2653dd1b492e5bea846a9e34933a73b2" kindref="member">upper</ref>;<sp/><sp/><sp/><sp/><sp/><sp/><sp/></highlight></codeline>
+<codeline lineno="29" refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1_1Pin_1ac520b36b75ff076bd0e8b2627749b5b9" refkind="member"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref><sp/><ref refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1_1Pin_1ac520b36b75ff076bd0e8b2627749b5b9" kindref="member">remaining</ref>;<sp/><sp/></highlight></codeline>
+<codeline lineno="30"><highlight class="normal"><sp/><sp/><sp/><sp/>};</highlight></codeline>
+<codeline lineno="32" refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1af882681ea2421caad8a21115c42cacd7" refkind="member"><highlight class="normal"><sp/><sp/><sp/><sp/><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector&lt;Tbase&gt;</ref><sp/><ref refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1af882681ea2421caad8a21115c42cacd7" kindref="member">step</ref>;</highlight></codeline>
+<codeline lineno="34" refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1a31a93b516b22176d0cb7d554fb2e8f38" refkind="member"><highlight class="normal"><sp/><sp/><sp/><sp/></highlight><highlight class="keywordtype">bool</highlight><highlight class="normal"><sp/><ref refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1a31a93b516b22176d0cb7d554fb2e8f38" kindref="member">found</ref><sp/>=<sp/></highlight><highlight class="keyword">false</highlight><highlight class="normal">;</highlight></codeline>
+<codeline lineno="36" refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1af87750e8c34c7391d9f2b4fad2e44a5c" refkind="member"><highlight class="normal"><sp/><sp/><sp/><sp/>std::vector&lt;Pin&gt;<sp/><ref refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1af87750e8c34c7391d9f2b4fad2e44a5c" kindref="member">pins</ref>;</highlight></codeline>
+<codeline lineno="37"><highlight class="normal"><sp/><sp/>};</highlight></codeline>
+<codeline lineno="38"><highlight class="normal"></highlight></codeline>
+<codeline lineno="66"><highlight class="normal"><sp/><sp/></highlight><highlight class="keyword">template</highlight><highlight class="normal"><sp/>&lt;</highlight><highlight class="keyword">class</highlight><highlight class="normal"><sp/>Tbase&gt;</highlight></codeline>
+<codeline lineno="67"><highlight class="normal"><sp/><sp/><ref refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep" kindref="compound">BoundedOccupationStep&lt;Tbase&gt;</ref><sp/>bounded_occupation_step(</highlight></codeline>
+<codeline lineno="68"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="keyword">const</highlight><highlight class="normal"><sp/><ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix&lt;Tbase&gt;</ref><sp/>&amp;<sp/>H,<sp/></highlight><highlight class="keyword">const</highlight><highlight class="normal"><sp/><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector&lt;Tbase&gt;</ref><sp/>&amp;<sp/>energies,</highlight></codeline>
+<codeline lineno="69"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="keyword">const</highlight><highlight class="normal"><sp/><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector&lt;Tbase&gt;</ref><sp/>&amp;<sp/>occupations,</highlight></codeline>
+<codeline lineno="70"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="keyword">const</highlight><highlight class="normal"><sp/><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector&lt;Tbase&gt;</ref><sp/>&amp;<sp/>maximum_occupations)<sp/>{</highlight></codeline>
+<codeline lineno="71"><highlight class="normal"><sp/><sp/><sp/><sp/></highlight><highlight class="keyword">const</highlight><highlight class="normal"><sp/><ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref><sp/>n<sp/>=<sp/>energies.size();</highlight></codeline>
+<codeline lineno="72"><highlight class="normal"><sp/><sp/><sp/><sp/>std::vector&lt;bool&gt;<sp/>pinned(n,<sp/></highlight><highlight class="keyword">false</highlight><highlight class="normal">);</highlight></codeline>
+<codeline lineno="73"><highlight class="normal"><sp/><sp/><sp/><sp/><ref refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep" kindref="compound">BoundedOccupationStep&lt;Tbase&gt;</ref><sp/>result;</highlight></codeline>
+<codeline lineno="74"><highlight class="normal"><sp/><sp/><sp/><sp/>result.<ref refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1af882681ea2421caad8a21115c42cacd7" kindref="member">step</ref><sp/>=<sp/><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector&lt;Tbase&gt;::Zero</ref>(n);</highlight></codeline>
+<codeline lineno="75"><highlight class="normal"><sp/><sp/><sp/><sp/><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector&lt;Tbase&gt;</ref><sp/>eps_model<sp/>=<sp/>energies;</highlight></codeline>
+<codeline lineno="76"><highlight class="normal"><sp/><sp/><sp/><sp/></highlight><highlight class="keywordflow">for</highlight><highlight class="normal">(<ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref><sp/>round<sp/>=<sp/>0;<sp/>round<sp/>&lt;<sp/>n;<sp/>round++)<sp/>{</highlight></codeline>
+<codeline lineno="77"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/>std::vector&lt;Index&gt;<sp/>free_idx;</highlight></codeline>
+<codeline lineno="78"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="keywordflow">for</highlight><highlight class="normal">(<ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref><sp/>k<sp/>=<sp/>0;<sp/>k<sp/>&lt;<sp/>n;<sp/>k++)</highlight></codeline>
+<codeline lineno="79"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="keywordflow">if</highlight><highlight class="normal">(!pinned[k])<sp/>free_idx.push_back(k);</highlight></codeline>
+<codeline lineno="80"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="keyword">const</highlight><highlight class="normal"><sp/><ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref><sp/>nf<sp/>=<sp/>(<ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref>)<sp/>free_idx.size();</highlight></codeline>
+<codeline lineno="81"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="keywordflow">if</highlight><highlight class="normal">(nf<sp/>&lt;<sp/>2)<sp/></highlight><highlight class="keywordflow">break</highlight><highlight class="normal">;</highlight></codeline>
+<codeline lineno="82"><highlight class="normal"></highlight></codeline>
+<codeline lineno="83"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="comment">//<sp/>[<sp/>H<sp/><sp/>-1<sp/>]<sp/>[<sp/>dn<sp/>]<sp/><sp/><sp/>[<sp/>-eps<sp/>]</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="84"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="comment">//<sp/>[<sp/>1^T<sp/>0<sp/>]<sp/>[<sp/>mu<sp/>]<sp/>=<sp/>[<sp/><sp/><sp/>0<sp/><sp/>]</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="85"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix&lt;Tbase&gt;</ref><sp/>system<sp/>=<sp/><ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix&lt;Tbase&gt;::Zero</ref>(nf<sp/>+<sp/>1,<sp/>nf<sp/>+<sp/>1);</highlight></codeline>
+<codeline lineno="86"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector&lt;Tbase&gt;</ref><sp/>rhs<sp/>=<sp/><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector&lt;Tbase&gt;::Zero</ref>(nf<sp/>+<sp/>1);</highlight></codeline>
+<codeline lineno="87"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="keywordflow">for</highlight><highlight class="normal">(<ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref><sp/>a<sp/>=<sp/>0;<sp/>a<sp/>&lt;<sp/>nf;<sp/>a++)<sp/>{</highlight></codeline>
+<codeline lineno="88"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="keywordflow">for</highlight><highlight class="normal">(<ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref><sp/>b<sp/>=<sp/>0;<sp/>b<sp/>&lt;<sp/>nf;<sp/>b++)</highlight></codeline>
+<codeline lineno="89"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/>system(a,<sp/>b)<sp/>=<sp/>H(free_idx[a],<sp/>free_idx[b]);</highlight></codeline>
+<codeline lineno="90"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/>system(a,<sp/>nf)<sp/>=<sp/>Tbase(-1);</highlight></codeline>
+<codeline lineno="91"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/>system(nf,<sp/>a)<sp/>=<sp/>Tbase(1);</highlight></codeline>
+<codeline lineno="92"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/>rhs(a)<sp/>=<sp/>-eps_model(free_idx[a]);</highlight></codeline>
+<codeline lineno="93"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/>}</highlight></codeline>
+<codeline lineno="94"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="keyword">const</highlight><highlight class="normal"><sp/><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector&lt;Tbase&gt;</ref><sp/>solution<sp/>=<sp/>system.fullPivLu().solve(rhs);</highlight></codeline>
+<codeline lineno="95"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="keywordflow">if</highlight><highlight class="normal">(!solution.allFinite())<sp/></highlight><highlight class="keywordflow">break</highlight><highlight class="normal">;</highlight></codeline>
+<codeline lineno="96"><highlight class="normal"></highlight></codeline>
+<codeline lineno="97"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector&lt;Tbase&gt;</ref><sp/>direction<sp/>=<sp/><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector&lt;Tbase&gt;::Zero</ref>(n);</highlight></codeline>
+<codeline lineno="98"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="keywordflow">for</highlight><highlight class="normal">(<ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref><sp/>a<sp/>=<sp/>0;<sp/>a<sp/>&lt;<sp/>nf;<sp/>a++)<sp/>direction(free_idx[a])<sp/>=<sp/>solution(a);</highlight></codeline>
+<codeline lineno="99"><highlight class="normal"></highlight></codeline>
+<codeline lineno="100"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="comment">//<sp/>How<sp/>far<sp/>along<sp/>it<sp/>before<sp/>something<sp/>hits<sp/>a<sp/>bound.</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="101"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/>Tbase<sp/>alpha<sp/>=<sp/>1;</highlight></codeline>
+<codeline lineno="102"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref><sp/>blocking<sp/>=<sp/>-1;</highlight></codeline>
+<codeline lineno="103"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="keywordflow">for</highlight><highlight class="normal">(<ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref><sp/>a<sp/>=<sp/>0;<sp/>a<sp/>&lt;<sp/>nf;<sp/>a++)<sp/>{</highlight></codeline>
+<codeline lineno="104"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="keyword">const</highlight><highlight class="normal"><sp/><ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref><sp/>k<sp/>=<sp/>free_idx[a];</highlight></codeline>
+<codeline lineno="105"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="keyword">const</highlight><highlight class="normal"><sp/>Tbase<sp/>n_k<sp/>=<sp/>occupations(k)<sp/>+<sp/>result.<ref refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1af882681ea2421caad8a21115c42cacd7" kindref="member">step</ref>(k);</highlight></codeline>
+<codeline lineno="106"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="keyword">const</highlight><highlight class="normal"><sp/>Tbase<sp/>d_k<sp/>=<sp/>direction(k);</highlight></codeline>
+<codeline lineno="107"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/>Tbase<sp/>limit<sp/>=<sp/>std::numeric_limits&lt;Tbase&gt;::infinity();</highlight></codeline>
+<codeline lineno="108"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="keywordflow">if</highlight><highlight class="normal">(d_k<sp/>&gt;<sp/>0)</highlight></codeline>
+<codeline lineno="109"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/>limit<sp/>=<sp/>(maximum_occupations(k)<sp/>-<sp/>n_k)<sp/>/<sp/>d_k;</highlight></codeline>
+<codeline lineno="110"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="keywordflow">else</highlight><highlight class="normal"><sp/></highlight><highlight class="keywordflow">if</highlight><highlight class="normal">(d_k<sp/>&lt;<sp/>0)</highlight></codeline>
+<codeline lineno="111"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/>limit<sp/>=<sp/>-n_k<sp/>/<sp/>d_k;</highlight></codeline>
+<codeline lineno="112"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="keywordflow">if</highlight><highlight class="normal">(limit<sp/>&lt;<sp/>alpha)<sp/>{</highlight></codeline>
+<codeline lineno="113"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/>alpha<sp/>=<sp/>std::max(Tbase(0),<sp/>limit);</highlight></codeline>
+<codeline lineno="114"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/>blocking<sp/>=<sp/>k;</highlight></codeline>
+<codeline lineno="115"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/>}</highlight></codeline>
+<codeline lineno="116"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/>}</highlight></codeline>
+<codeline lineno="117"><highlight class="normal"></highlight></codeline>
+<codeline lineno="118"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/>result.<ref refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1af882681ea2421caad8a21115c42cacd7" kindref="member">step</ref><sp/>+=<sp/>alpha<sp/>*<sp/>direction;</highlight></codeline>
+<codeline lineno="119"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/>eps_model<sp/>+=<sp/>alpha<sp/>*<sp/>(H<sp/>*<sp/>direction);</highlight></codeline>
+<codeline lineno="120"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/>result.<ref refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1a31a93b516b22176d0cb7d554fb2e8f38" kindref="member">found</ref><sp/>=<sp/></highlight><highlight class="keyword">true</highlight><highlight class="normal">;</highlight></codeline>
+<codeline lineno="121"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="keywordflow">if</highlight><highlight class="normal">(blocking<sp/>&lt;<sp/>0)<sp/></highlight><highlight class="keywordflow">break</highlight><highlight class="normal">;</highlight></codeline>
+<codeline lineno="122"><highlight class="normal"></highlight></codeline>
+<codeline lineno="123"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/>pinned[blocking]<sp/>=<sp/></highlight><highlight class="keyword">true</highlight><highlight class="normal">;</highlight></codeline>
+<codeline lineno="124"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/>result.<ref refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1af87750e8c34c7391d9f2b4fad2e44a5c" kindref="member">pins</ref>.push_back({blocking,<sp/>direction(blocking)<sp/>&gt;<sp/>0,<sp/>nf<sp/>-<sp/>1});</highlight></codeline>
+<codeline lineno="125"><highlight class="normal"><sp/><sp/><sp/><sp/>}</highlight></codeline>
+<codeline lineno="126"><highlight class="normal"><sp/><sp/><sp/><sp/></highlight><highlight class="keywordflow">return</highlight><highlight class="normal"><sp/>result;</highlight></codeline>
+<codeline lineno="127"><highlight class="normal"><sp/><sp/>}</highlight></codeline>
+<codeline lineno="128"><highlight class="normal"></highlight></codeline>
+<codeline lineno="135"><highlight class="normal"><sp/><sp/></highlight><highlight class="keyword">template</highlight><highlight class="normal"><sp/>&lt;</highlight><highlight class="keyword">class</highlight><highlight class="normal"><sp/>Tbase&gt;</highlight></codeline>
+<codeline lineno="136"><highlight class="normal"><sp/><sp/></highlight><highlight class="keywordtype">bool</highlight><highlight class="normal"><sp/>symmetric_rank_one_update(<ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix&lt;Tbase&gt;</ref><sp/>&amp;<sp/>H,<sp/></highlight><highlight class="keyword">const</highlight><highlight class="normal"><sp/><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector&lt;Tbase&gt;</ref><sp/>&amp;<sp/>step,</highlight></codeline>
+<codeline lineno="137"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="keyword">const</highlight><highlight class="normal"><sp/><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector&lt;Tbase&gt;</ref><sp/>&amp;<sp/>change)<sp/>{</highlight></codeline>
+<codeline lineno="138"><highlight class="normal"><sp/><sp/><sp/><sp/></highlight><highlight class="keyword">const</highlight><highlight class="normal"><sp/><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector&lt;Tbase&gt;</ref><sp/>residual<sp/>=<sp/>change<sp/>-<sp/>H<sp/>*<sp/>step;</highlight></codeline>
+<codeline lineno="139"><highlight class="normal"><sp/><sp/><sp/><sp/></highlight><highlight class="keyword">const</highlight><highlight class="normal"><sp/>Tbase<sp/>denominator<sp/>=<sp/>residual.dot(step);</highlight></codeline>
+<codeline lineno="140"><highlight class="normal"><sp/><sp/><sp/><sp/></highlight><highlight class="keywordflow">if</highlight><highlight class="normal">(!(std::abs(denominator)</highlight></codeline>
+<codeline lineno="141"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/><sp/>&gt;<sp/>Tbase(1e-8)<sp/>*<sp/>step.norm()<sp/>*<sp/>residual.norm()))</highlight></codeline>
+<codeline lineno="142"><highlight class="normal"><sp/><sp/><sp/><sp/><sp/><sp/></highlight><highlight class="keywordflow">return</highlight><highlight class="normal"><sp/></highlight><highlight class="keyword">false</highlight><highlight class="normal">;</highlight></codeline>
+<codeline lineno="143"><highlight class="normal"><sp/><sp/><sp/><sp/>H<sp/>+=<sp/>(residual<sp/>*<sp/>residual.transpose())<sp/>/<sp/>denominator;</highlight></codeline>
+<codeline lineno="144"><highlight class="normal"><sp/><sp/><sp/><sp/></highlight><highlight class="keywordflow">return</highlight><highlight class="normal"><sp/></highlight><highlight class="keyword">true</highlight><highlight class="normal">;</highlight></codeline>
+<codeline lineno="145"><highlight class="normal"><sp/><sp/>}</highlight></codeline>
+<codeline lineno="146"><highlight class="normal"></highlight></codeline>
+<codeline lineno="147"><highlight class="normal"><sp/><sp/>}<sp/></highlight><highlight class="comment">//<sp/>namespace<sp/>HelperRoutines</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="148"><highlight class="normal">}<sp/></highlight><highlight class="comment">//<sp/>namespace<sp/>OpenOrbitalOptimizer</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="149"><highlight class="normal"></highlight></codeline>
+<codeline lineno="150"><highlight class="normal"></highlight><highlight class="preprocessor">#endif<sp/></highlight><highlight class="comment">//<sp/>OPENORBITALOPTIMIZER_OCCUPATION_NEWTON_HPP</highlight><highlight class="normal"></highlight></codeline>
+    </programlisting>
+    <location file="openorbitaloptimizer/occupation_newton.hpp"/>
+  </compounddef>
+</doxygen>

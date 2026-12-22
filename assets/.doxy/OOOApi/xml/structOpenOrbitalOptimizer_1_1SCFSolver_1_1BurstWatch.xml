@@ -15,7 +15,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8177" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8177" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8153" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8153" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch_1ab58aaa2b8cf99402dc950fc49dbfee1c" prot="public" static="no" mutable="no">
         <type><ref refid="namespaceOpenOrbitalOptimizer_1a3be1e7605fcf4cff97e0c1e4ffe5a488" kindref="member">OrbitalEnergies</ref>&lt; Tbase &gt;</type>
@@ -29,7 +29,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8178" column="23" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8178" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8154" column="23" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8154" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch_1aefa8469026422aa73916fb5542a1c1f9" prot="public" static="no" mutable="no">
         <type>OrbitalOccupations&lt; Tbase &gt;</type>
@@ -43,7 +43,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8179" column="26" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8179" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8155" column="26" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8155" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch_1a3a4935e230bc78da425eabd53427ba15" prot="public" static="no" mutable="no">
         <type>std::vector&lt; std::vector&lt; std::tuple&lt; <ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref>, <ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref>, Tbase &gt; &gt; &gt;</type>
@@ -58,7 +58,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8185" column="19" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8185" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8161" column="19" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8161" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch_1acb7a2275b000fa9b8a88a0f91af34a10" prot="public" static="no" mutable="no">
         <type>std::vector&lt; <ref refid="namespaceOpenOrbitalOptimizer_1a654aeaf2c63cbcfb783b2f3c7ea53d49" kindref="member">IndexVector</ref> &gt;</type>
@@ -73,7 +73,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8189" column="19" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8189" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8165" column="19" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8165" bodyend="-1"/>
       </memberdef>
     </sectiondef>
     <briefdescription>
@@ -81,7 +81,7 @@
     <detaileddescription>
 <para>Snapshot of the pseudo-canonical orbitals, canonical-orbital energies, and equal-occupation sub-block partition captured at the start of each ODA -&gt; orbital-rotation burst. After every rotation step the new pseudo-canonical energies are compared against this snapshot to detect events the rotation step itself cannot see: (i) a sign flip of eps_i - eps_j for two differently-occupied orbitals (level crossing across an occupation boundary), or (ii) an orbital that has lost majority overlap with its initial equal- occupation sub-block (qualitative change of orbital character). Either trip ends the burst and hands control back through the {DIIS, ODA} preference list so occupations can be re-evaluated. </para>
     </detaileddescription>
-    <location file="openorbitaloptimizer/scfsolver.hpp" line="8176" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8176" bodyend="8190"/>
+    <location file="openorbitaloptimizer/scfsolver.hpp" line="8152" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8152" bodyend="8166"/>
     <listofallmembers>
       <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch_1a557edbb035e3f06761ad483904861d55" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::BurstWatch</scope><name>C_pseudo</name></member>
       <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch_1a3a4935e230bc78da425eabd53427ba15" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::BurstWatch</scope><name>diff_occ_pairs</name></member>

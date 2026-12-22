@@ -1,0 +1,72 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.18.0" xml:lang="en-US">
+  <compounddef id="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep" kind="struct" language="C++" prot="public">
+    <compoundname>OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep</compoundname>
+    <includes refid="occupation__newton_8hpp" local="no">occupation_newton.hpp</includes>
+    <innerclass refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1_1Pin" prot="public">OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep::Pin</innerclass>
+    <templateparamlist>
+      <param>
+        <type>class Tbase</type>
+      </param>
+    </templateparamlist>
+    <sectiondef kind="public-attrib">
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1af882681ea2421caad8a21115c42cacd7" prot="public" static="no" mutable="no">
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt;</type>
+        <definition>Vector&lt;Tbase&gt; OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep&lt; Tbase &gt;::step</definition>
+        <argsstring></argsstring>
+        <name>step</name>
+        <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep::step</qualifiedname>
+        <briefdescription>
+<para>Change of each occupation. The changes sum to zero. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/occupation_newton.hpp" line="32" column="12" bodyfile="openorbitaloptimizer/occupation_newton.hpp" bodystart="32" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1a31a93b516b22176d0cb7d554fb2e8f38" prot="public" static="no" mutable="no">
+        <type>bool</type>
+        <definition>bool OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep&lt; Tbase &gt;::found</definition>
+        <argsstring></argsstring>
+        <name>found</name>
+        <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep::found</qualifiedname>
+        <initializer>= false</initializer>
+        <briefdescription>
+<para>Whether any step was found. It may still hold non-finite values. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/occupation_newton.hpp" line="34" column="10" bodyfile="openorbitaloptimizer/occupation_newton.hpp" bodystart="34" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1af87750e8c34c7391d9f2b4fad2e44a5c" prot="public" static="no" mutable="no">
+        <type>std::vector&lt; <ref refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1_1Pin" kindref="compound">Pin</ref> &gt;</type>
+        <definition>std::vector&lt;Pin&gt; OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep&lt; Tbase &gt;::pins</definition>
+        <argsstring></argsstring>
+        <name>pins</name>
+        <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep::pins</qualifiedname>
+        <briefdescription>
+<para>Occupations that hit a bound, in the order they did. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/occupation_newton.hpp" line="36" column="17" bodyfile="openorbitaloptimizer/occupation_newton.hpp" bodystart="36" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+<para>Result of <computeroutput>bounded_occupation_step</computeroutput>. </para>
+    </briefdescription>
+    <detaileddescription>
+    </detaileddescription>
+    <location file="openorbitaloptimizer/occupation_newton.hpp" line="24" column="3" bodyfile="openorbitaloptimizer/occupation_newton.hpp" bodystart="24" bodyend="37"/>
+    <listofallmembers>
+      <member refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1a31a93b516b22176d0cb7d554fb2e8f38" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep</scope><name>found</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1af87750e8c34c7391d9f2b4fad2e44a5c" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep</scope><name>pins</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1af882681ea2421caad8a21115c42cacd7" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep</scope><name>step</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

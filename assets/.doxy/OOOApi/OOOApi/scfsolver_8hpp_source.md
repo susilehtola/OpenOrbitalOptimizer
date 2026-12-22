@@ -19,6 +19,7 @@
 #pragma once
 #include "types.hpp"
 #include "eigen_compat.hpp"
+#include "occupation_newton.hpp"
 #include "polytope_qp.hpp"
 #include "simplex_weights.hpp"
 #include "skeletons.hpp"
@@ -5680,12 +5681,7 @@ namespace OpenOrbitalOptimizer {
       // Fock-evaluation counter has to keep running across it. Guarding
       // only the refinement left the polytope walk resetting it, and
       // the phase then reported 71 builds where it had spent about 210.
-      struct RelocationGuard {
-        bool * flag;
-        bool saved;
-        ~RelocationGuard() { *flag = saved; }
-      } relocation{&relocating_iterate_, relocating_iterate_};
-      relocating_iterate_ = true;
+      const RelocationGuard relocation(relocating_iterate_);
 
       // Everything below runs on a scratch iterate; keep what it would
       // otherwise overwrite.
@@ -5932,6 +5928,16 @@ namespace OpenOrbitalOptimizer {
   private:
     bool relocating_iterate_ = false;
 
+    struct RelocationGuard {
+      bool & flag;
+      const bool saved;
+      explicit RelocationGuard(bool & relocating)
+        : flag(relocating), saved(relocating) { flag = true; }
+      ~RelocationGuard() { flag = saved; }
+      RelocationGuard(const RelocationGuard &) = delete;
+      RelocationGuard & operator=(const RelocationGuard &) = delete;
+    };
+
     // Implementation helpers. These carry the trailing-underscore
     // name the solver uses for its internals, and nothing outside
     // the class calls them.
@@ -5993,6 +5999,364 @@ namespace OpenOrbitalOptimizer {
       old_energy_ = snapshot.old_energy;
     }
 
+    struct OccupationCurvature {
+      std::vector<std::pair<size_t, size_t>> active;
+      Matrix<Tbase> H;
+      Vector<Tbase> eps_previous;
+      Vector<Tbase> step_previous;
+      bool has_curvature = false;
+      bool has_pair = false;
+    };
+
+    struct KktRefinement {
+      std::vector<OccupationCurvature> curvature;
+      Tbase entry_energy = 0;
+      Tbase trust = 0;
+      bool improved = false;
+      DensityMatrix<Torb, Tbase> accepted_density;
+      FockBuilderReturn<Torb, Tbase> accepted_fock;
+    };
+
+    struct KktStepStart {
+      Tbase residual = 0;
+      Tbase energy = 0;
+      DensityMatrix<Torb, Tbase> state;
+      Orbitals<Torb> C_pseudo;
+      OrbitalEnergies<Tbase> eps;
+      OrbitalOccupations<Tbase> occupations;
+      std::vector<std::pair<size_t, size_t>> active;
+      Vector<Tbase> eps_active;
+    };
+
+    bool choose_kkt_active_set_(Index iparticle, KktStepStart & start) const {
+      std::vector<Tbase> active_eps;
+      std::vector<Tbase> fractional_eps;
+      for(const auto & level : order_orbitals_by_energy(start.eps, iparticle)) {
+        const size_t iblock = std::get<1>(level);
+        const size_t iorb = std::get<2>(level);
+        const Tbase n = start.occupations[iblock](iorb);
+        if(n > occupation_change_threshold_
+           && maximum_occupation_(iblock) - n > occupation_change_threshold_)
+          fractional_eps.push_back(std::get<0>(level));
+      }
+      if(fractional_eps.empty()) {
+        log_(5, "KKT refinement: particle %i has no fractional"
+                " occupations.\n", (int) iparticle);
+        return false;
+      }
+      Tbase mu = 0;
+      for(Tbase e : fractional_eps) mu += e;
+      mu /= (Tbase) fractional_eps.size();
+
+      for(const auto & level : order_orbitals_by_energy(start.eps, iparticle)) {
+        const Tbase energy = std::get<0>(level);
+        const size_t iblock = std::get<1>(level);
+        const size_t iorb = std::get<2>(level);
+        const Tbase n = start.occupations[iblock](iorb);
+        const bool is_empty = n <= occupation_change_threshold_;
+        const bool is_full =
+          maximum_occupation_(iblock) - n <= occupation_change_threshold_;
+        const bool wrong_side =
+          (is_empty && energy < mu) || (is_full && energy > mu);
+        if((!is_empty && !is_full) || wrong_side) {
+          start.active.emplace_back(iblock, iorb);
+          active_eps.push_back(energy);
+        }
+      }
+      if(start.active.size() < 2) {
+        log_(5, "KKT refinement: particle %i has %zu active orbitals,"
+                " nothing to transfer between.\n", (int) iparticle,
+             start.active.size());
+        return false;
+      }
+      start.eps_active = Eigen::Map<const Vector<Tbase>>(
+          active_eps.data(), (Index) active_eps.size());
+      return true;
+    }
+
+    Vector<Tbase> active_energies_at_(const KktStepStart & start,
+                                      const OrbitalOccupations<Tbase> & occupations) {
+      // The occupations are indexed in the pseudo-canonical basis,
+      // which is also the basis the energies are read back in just
+      // below, so that is the basis the displaced occupation has
+      // to be applied in. Displacing column i of the stored
+      // orbitals instead moves a different orbital whenever the
+      // two bases are relatively rotated, and the curvature then
+      // comes back rank deficient -- every probe returning one
+      // energy, a singular Hessian, and a step that drives the
+      // residual up rather than down. The two agree at the
+      // unperturbed occupations, because this basis only mixes
+      // orbitals that share an occupation and the density is
+      // invariant under that mixing.
+      initialize_with_orbitals(start.C_pseudo, occupations);
+      const auto & F = get_fock_matrix();
+      Vector<Tbase> energies(start.active.size());
+      for(Index k = 0; k < energies.size(); k++) {
+        const size_t b = start.active[k].first;
+        const size_t i = start.active[k].second;
+        energies(k) = std::real((start.C_pseudo[b].adjoint() * F[b]
+                                 * start.C_pseudo[b])(i, i));
+      }
+      return energies;
+    }
+
+    bool probe_occupation_curvature_(const KktStepStart & start,
+                                     Matrix<Tbase> & H) {
+      const Index m_active = (Index) start.active.size();
+      const Tbase h = kkt_occupation_probe_;
+      const Vector<Tbase> eps_reference =
+        active_energies_at_(start, start.occupations);
+      H.resize(m_active, m_active);
+      bool curvature_ok = true;
+      for(Index l = 0; l < m_active && curvature_ok; l++) {
+        const size_t probe_block = start.active[l].first;
+        const Index probe_orbital = start.active[l].second;
+        const Tbase n_l = start.occupations[probe_block](probe_orbital);
+        // Difference away from whichever bound the orbital is
+        // against. The active set admits orbitals sitting exactly
+        // at full occupancy -- a pinned orbital whose energy puts
+        // it on the wrong side of the chemical potential is
+        // precisely the case this refinement exists to move -- and
+        // a forward difference from there asks the Fock builder
+        // for more particles in an orbital than it can hold. A
+        // density functional answers that with a NaN.
+        Tbase step = h;
+        if(n_l + h > maximum_occupation_(probe_block))
+          step = -h;
+        if(n_l + step < Tbase(0)) {
+          // Narrower than the probe in both directions, so there is
+          // no displacement that stays physical.
+          curvature_ok = false;
+          break;
+        }
+        auto probe = start.occupations;
+        probe[probe_block](probe_orbital) += step;
+        const Vector<Tbase> eps_probe = active_energies_at_(start, probe);
+        H.col(l) = (eps_probe - eps_reference) / step;
+        if(!H.col(l).allFinite()) curvature_ok = false;
+      }
+      initialize_with_orbitals(start.state.first, start.state.second);
+      if(!curvature_ok) return false;
+      H = ((H + H.transpose()) / Tbase(2)).eval();
+      return true;
+    }
+
+    bool update_occupation_curvature_(Index iparticle, const KktStepStart & start,
+                                      OccupationCurvature & memory) {
+      if(memory.has_curvature && memory.active == start.active) {
+        // Carry the curvature and correct it with what the last step
+        // actually did. Re-probing here would throw that information
+        // away and pay |A|+1 Fock builds to recover the fixed-orbital
+        // answer we already know is the wrong one.
+        const Tbase previous = memory.H(0, 0);
+        if(memory.has_pair
+           && HelperRoutines::symmetric_rank_one_update<Tbase>(
+                memory.H, memory.step_previous,
+                start.eps_active - memory.eps_previous))
+          log_(5, "KKT refinement: particle %i curvature updated on the"
+                  " secant pair, diagonal now %e (was %e).\n",
+               (int) iparticle, (double) memory.H(0, 0), (double) previous);
+      } else {
+        Matrix<Tbase> H;
+        if(!probe_occupation_curvature_(start, H))
+          return false;
+        memory.H = H;
+      }
+      memory.active = start.active;
+      memory.has_curvature = true;
+      memory.eps_previous = start.eps_active;
+      memory.has_pair = false;
+      return true;
+    }
+
+    bool try_occupation_step_(const AllowedMethods & allowed, int sweep,
+                              const KktStepStart & start,
+                              const Vector<Tbase> & dn,
+                              KktRefinement & refinement,
+                              OccupationCurvature & curvature) {
+      // The trust radius remains as a guard on the model, not on
+      // the bounds: bounded_occupation_step handles those exactly.
+      Tbase scale = 1;
+      const Tbase longest = dn.cwiseAbs().maxCoeff();
+      if(longest > refinement.trust) scale = refinement.trust / longest;
+      const Tbase step_length = scale * longest;
+
+      auto trial = start.occupations;
+      for(Index k = 0; k < dn.size(); k++)
+        trial[start.active[k].first](start.active[k].second) += scale * dn(k);
+      for(size_t b = 0; b < trial.size(); b++)
+        for(Index k = 0; k < trial[b].size(); k++)
+          trial[b](k) = std::min(maximum_occupation_(b),
+                                 std::max(Tbase(0), trial[b](k)));
+
+      // The relaxation here is the expensive part of the sweep, and
+      // screening it with the perturbative estimate -- rejecting
+      // the step when the estimated relaxed energy rises, which is
+      // free because the estimate only re-reads the Fock matrix
+      // just built -- does not pay: measured on iron M=0 it
+      // changed the Fock count by 331 against 327, inside the
+      // spread of two runs of the same code. It fires on one
+      // rejection in eight. Most rejections happen where the
+      // energy moves by 1e-9 or less, which is below the
+      // estimate's own accuracy, so it predicts the wrong sign;
+      // and a couple are rejected on the residual, which an energy
+      // screen cannot see. The cost lives in the sweeps that are
+      // accepted and grinding, not the ones turned away.
+      //
+      // Same basis as the probes that produced this step: the
+      // entries of dn are displacements of pseudo-canonical
+      // occupations, so they belong on pseudo-canonical orbitals.
+      initialize_with_orbitals(start.C_pseudo, trial);
+      relax_orbitals_at_fixed_occupations_(allowed);
+      const Tbase E_after = get_energy();
+      const Tbase residual_after = fermi_level_error();
+      // Both tests are needed, and neither is comfortable.
+      //
+      // The residual is first order in the occupation step, the
+      // energy second: a step changes the residual by H*dn but the
+      // energy only by H*dn^2/2, so the energy signal dies as the
+      // *square* of the residual and sinks below the noise floor
+      // while the residual is still far above its own. With a
+      // curvature of 0.3 and an energy reproducible to about 1e-9
+      // the energy carries signal only above a residual of 2e-5,
+      // yet it is asked to veto steps at 3e-6; each noise verdict
+      // wastes a relaxation or quarters the trust radius, which
+      // takes two more sweeps to win back.
+      //
+      // Dropping the energy test is nonetheless wrong. It lets a
+      // spin-restricted iron atom converge two orders further, to
+      // 1e-8 in 260 Fock builds rather than 1e-6 in 302, but costs
+      // the M = 5 case an order, ending at 1e-5 where the energy
+      // test holds it below 1e-6: the residual cannot see which of
+      // several stationary points is the lower one, and only the
+      // energy can. Nor does a margin split the difference -- any
+      // margin wide enough to silence the noise verdicts admits
+      // the steps that wander, reproducing those numbers exactly.
+      //
+      // So accept a move that lowers the residual unless it costs
+      // real energy, counting uphill within the convergence
+      // threshold as free: insisting on strictly downhill threw
+      // away the best step in the run, a residual of 2.9e-6 ->
+      // 3.4e-8 refused over a rise of 1e-10. The budget is spent
+      // against where the refinement began, not the previous step.
+      // A per-step allowance is a per-step licence to drift -- each
+      // move stays inside it while the sum walks off, which cost
+      // 3e-7 to 7e-7 on the iron atoms, above what their own
+      // regression tests permit. Cumulatively it bounds the total
+      // climb, and the steps worth having cost around 1e-10.
+      if(residual_after < start.residual
+         && E_after <= refinement.entry_energy + minimum_useful_descent_()) {
+        // Double on success, quarter on failure. Tying the radius
+        // to the length actually taken instead, so that it
+        // contracts with the problem, measured worse on both
+        // counts: the residual ended 6 to 50 times higher and
+        // there were *more* rejections, not fewer.
+        const Tbase grown =
+          std::min(kkt_occupation_trust_radius_.get(), refinement.trust * Tbase(2));
+        log_(5, "KKT occupation refinement: residual %e -> %e,"
+                " energy change %e; trust radius %e -> %e\n",
+             (double) start.residual, (double) residual_after,
+             (double) (E_after - start.energy), (double) refinement.trust,
+             (double) grown);
+        refinement.trust = grown;
+        refinement.improved = true;
+        // Keep the accepted iterate explicitly. The history is
+        // ordered by energy, so an accepted uphill move is not its
+        // head, and handing back the head would quietly return the
+        // state this step was taken to leave. Right here the
+        // history holds only iterates at these occupations -- the
+        // step reset it -- so its head is this step's relaxed
+        // state and nothing older.
+        refinement.accepted_density = std::get<0>(orbital_history_[0]);
+        refinement.accepted_fock = std::get<1>(orbital_history_[0]);
+        // The half of the secant pair that the next sweep will
+        // complete, once it has read the orbital energies this
+        // step's relaxation produced.
+        curvature.step_previous = scale * dn;
+        curvature.has_pair = true;
+        log_occupation_iterate_("Occupation refinement", sweep,
+                                E_after - start.energy);
+        return true;
+      } else {
+        // Shrink below the step just rejected, not by a blind
+        // factor. The Newton step is usually shorter than the
+        // radius, so dividing the radius alone leaves the step
+        // unchanged and the next sweep proposes and rejects
+        // exactly the same one: the trace showed a step repeated
+        // five times over while the radius fell from 5e-3 to
+        // 2e-5, some seventy-five Fock builds spent re-deriving a
+        // verdict already in hand. Anchoring on the step length
+        // guarantees the next proposal differs.
+        // A degenerate proposal has no length to anchor on, and
+        // dividing it would leave the radius at zero -- after which
+        // every later proposal is scaled to zero too, every sweep
+        // rebuilds the same empty step, rejects it, and reports
+        // progress, and the loop runs to its sweep cap having moved
+        // nothing. Keeping the radius where it is and not calling
+        // this progress lets the sweep end instead.
+        const Tbase shrunk = std::min(refinement.trust, step_length) / Tbase(4);
+        log_(5, "KKT occupation refinement: step rejected"
+                " (residual %e -> %e, energy change %e); trust radius"
+                " %e -> %e.\n",
+             (double) start.residual, (double) residual_after,
+             (double) (E_after - start.energy), (double) refinement.trust,
+             (double) (shrunk > 0 ? shrunk : refinement.trust));
+        initialize_with_orbitals(start.state.first, start.state.second);
+        if(shrunk > 0) {
+          refinement.trust = shrunk;
+          return true;   // a shrunk radius is worth another sweep
+        }
+      }
+      return false;
+    }
+
+    bool refine_particle_occupations_(const AllowedMethods & allowed, int sweep,
+                                      Index iparticle,
+                                      KktRefinement & refinement) {
+      // The state this particle's step starts from, read once per
+      // particle. Reading it once per sweep instead pairs every
+      // particle after the first with the state as it stood before
+      // the sweep began: its trial occupations are built from
+      // occupations an earlier particle has already moved, so
+      // accepting it discards that particle's step, and rejecting
+      // it restores a state from before that step as well. Either
+      // way the sweep keeps only its last particle's work, and a
+      // rejection can throw away the best iterate the refinement
+      // has reached.
+      KktStepStart start;
+      start.residual = fermi_level_error();
+      start.occupations = get_orbital_occupations();
+      pseudo_canonicalise_current_(start.C_pseudo, start.eps);
+      start.energy = get_energy();
+      start.state = get_solution();
+      if(!choose_kkt_active_set_(iparticle, start))
+        return false;
+
+      auto & curvature = refinement.curvature[iparticle];
+      if(!update_occupation_curvature_(iparticle, start, curvature))
+        return false;
+
+      const Index m_active = (Index) start.active.size();
+      Vector<Tbase> n(m_active), n_max(m_active);
+      for(Index k = 0; k < m_active; k++) {
+        n(k) = start.occupations[start.active[k].first](start.active[k].second);
+        n_max(k) = maximum_occupation_(start.active[k].first);
+      }
+      const auto newton = HelperRoutines::bounded_occupation_step<Tbase>(
+          curvature.H, start.eps_active, n, n_max);
+      for(const auto & pin : newton.pins)
+        log_(5, "KKT refinement: particle %i pins %s orbital %zu at its"
+                " %s bound; re-solving over the %i that remain.\n",
+             (int) iparticle,
+             block_descriptions_[start.active[pin.orbital].first].c_str(),
+             start.active[pin.orbital].second,
+             pin.upper ? "upper" : "lower", (int) pin.remaining);
+      if(!newton.found || !newton.step.allFinite())
+        return false;
+      return try_occupation_step_(allowed, sweep, start, newton.step,
+                                  refinement, curvature);
+    }
+
     bool kkt_occupation_refinement_(const AllowedMethods & allowed) {
       if(orbital_history_.empty() || frozen_occupations_ || block_counts_fixed_()) {
         log_(5, "KKT refinement: skipped (%s).\n",
@@ -6011,485 +6375,28 @@ namespace OpenOrbitalOptimizer {
       const HistorySnapshot snapshot = save_history_();
       // The sweeps move the iterate about; that is relocation, not a
       // new calculation, so the Fock counter must keep running.
-      struct RelocationGuard {
-        bool * flag;
-        bool saved;
-        ~RelocationGuard() { *flag = saved; }
-      } relocation{&relocating_iterate_, relocating_iterate_};
-      relocating_iterate_ = true;
+      const RelocationGuard relocation(relocating_iterate_);
 
-      bool improved = false;
-
-      // Curvature carried between sweeps, one record per particle
-      // type. The probes below measure the curvature at *fixed*
-      // orbitals, but every step is judged after the orbitals have
-      // relaxed, and relaxation screens the occupation curvature --
-      // the fixed-orbital value is an upper bound on the one that
-      // governs the iteration. On a spin-restricted iron atom the two
-      // happen to agree and the refinement converges quadratically;
-      // on the M = 5 atom the fixed-orbital curvature is about four
-      // times too stiff, every Newton step comes out four times too
-      // short, and the residual then contracts by a constant 0.758 a
-      // sweep -- linear convergence, which runs out of sweeps at 1e-5
-      // instead of arriving. Raising the arithmetic does not touch it:
-      // the residual is the same in double, in long double and in
-      // quadruple precision.
-      //
-      // The relaxed curvature does not have to be modelled, only
-      // read. Each accepted sweep leaves a step dn and, at the head of
-      // the next sweep, the orbital energies it produced *after*
-      // relaxation, so the secant condition H dn = deps holds for
-      // exactly the curvature that governs the iteration. The
-      // symmetric rank-one update imposes it while keeping H
-      // symmetric, and costs nothing: both halves of the pair are
-      // already computed.
-      struct SecantRecord {
-        std::vector<std::pair<size_t, size_t>> active;
-        Matrix<Tbase> H;
-        Vector<Tbase> eps_previous;
-        Vector<Tbase> step_previous;
-        bool has_curvature = false;
-        bool has_pair = false;
-      };
-      std::vector<SecantRecord> secant(number_of_blocks_per_particle_type_.size());
-
-      // Where the refinement started, so that the climb it is allowed
-      // is bounded over the whole of it rather than per step.
-      const Tbase entry_energy = get_energy();
-      DensityMatrix<Torb, Tbase> accepted_density;
-      FockBuilderReturn<Torb, Tbase> accepted_fock;
-      Tbase trust = kkt_occupation_trust_radius_;
+      KktRefinement refinement;
+      refinement.curvature.resize(number_of_blocks_per_particle_type_.size());
+      refinement.entry_energy = get_energy();
+      refinement.trust = kkt_occupation_trust_radius_;
       for(int sweep = 0; sweep < kkt_occupation_refinement_steps_; sweep++) {
         const Tbase sweep_residual = fermi_level_error();
         log_(5, "KKT refinement: sweep %i, residual %e.\n", sweep,
              (double) sweep_residual);
         if(sweep_residual <= kkt_occupation_threshold_) break;
 
-        // Active set: the fractional orbitals, plus any pinned orbital
-        // whose energy puts it on the wrong side of the chemical
-        // potential.
         bool any_step = false;
         for(Index iparticle = 0;
             iparticle < number_of_blocks_per_particle_type_.size();
-            iparticle++) {
-          // The state this particle's step starts from, read once per
-          // particle. Reading it once per sweep instead pairs every
-          // particle after the first with the state as it stood before
-          // the sweep began: its trial occupations are built from
-          // occupations an earlier particle has already moved, so
-          // accepting it discards that particle's step, and rejecting
-          // it restores a state from before that step as well. Either
-          // way the sweep keeps only its last particle's work, and a
-          // rejection can throw away the best iterate the refinement
-          // has reached.
-          const Tbase residual_before = fermi_level_error();
-          Orbitals<Torb> C_pseudo;
-          OrbitalEnergies<Tbase> eps;
-          auto occupations = get_orbital_occupations();
-          pseudo_canonicalise_current_(C_pseudo, eps);
-          const Tbase E_before = get_energy();
-          const auto state_before = get_solution();
-
-          std::vector<std::pair<size_t, size_t>> active;
-          std::vector<Tbase> active_eps;
-          std::vector<Tbase> fractional_eps;
-          for(const auto & level : order_orbitals_by_energy(eps, iparticle)) {
-            const size_t iblock = std::get<1>(level);
-            const size_t iorb = std::get<2>(level);
-            const Tbase n = occupations[iblock](iorb);
-            if(n > occupation_change_threshold_
-               && maximum_occupation_(iblock) - n > occupation_change_threshold_)
-              fractional_eps.push_back(std::get<0>(level));
-          }
-          if(fractional_eps.empty()) {
-            log_(5, "KKT refinement: particle %i has no fractional"
-                    " occupations.\n", (int) iparticle);
-            continue;
-          }
-          Tbase mu = 0;
-          for(Tbase e : fractional_eps) mu += e;
-          mu /= (Tbase) fractional_eps.size();
-
-          for(const auto & level : order_orbitals_by_energy(eps, iparticle)) {
-            const Tbase energy = std::get<0>(level);
-            const size_t iblock = std::get<1>(level);
-            const size_t iorb = std::get<2>(level);
-            const Tbase n = occupations[iblock](iorb);
-            const bool is_empty = n <= occupation_change_threshold_;
-            const bool is_full =
-              maximum_occupation_(iblock) - n <= occupation_change_threshold_;
-            const bool wrong_side =
-              (is_empty && energy < mu) || (is_full && energy > mu);
-            if((!is_empty && !is_full) || wrong_side) {
-              active.emplace_back(iblock, iorb);
-              active_eps.push_back(energy);
-            }
-          }
-          if(active.size() < 2) {
-            log_(5, "KKT refinement: particle %i has %zu active orbitals,"
-                    " nothing to transfer between.\n", (int) iparticle,
-                 active.size());
-            continue;
-          }
-
-          // The step is expressed in the occupations themselves,
-          // with the particle number carried by an explicit
-          // multiplier, rather than as transfers against one chosen
-          // active orbital. What we want is the point where every
-          // active orbital shares a chemical potential,
-          //
-          //   eps_k + sum_l H_kl dn_l = mu,   sum_l dn_l = 0,
-          //
-          // which is the bordered system solved below. Two things
-          // follow from writing it this way. mu comes out of the
-          // solve instead of being averaged over the fractional
-          // orbitals, and taking an orbital out of the active set is
-          // the deletion of a row and a column -- which is what makes
-          // the bound handling below expressible at all. In the
-          // transfer parametrisation the reference orbital appears in
-          // every coordinate, so pinning *it* redefines all of them.
-          const Index m_active = (Index) active.size();
-          Vector<Tbase> eps_active(m_active);
-          for(Index k = 0; k < m_active; k++) eps_active(k) = active_eps[k];
-
-          // Curvature from the first derivatives of the orbital
-          // energies, H_kl = d eps_k / d n_l.
-          //
-          // By Janak's theorem this is the same matrix as the second
-          // derivative of the energy, but a first difference of eps
-          // carries an error of order delta/h where a second
-          // difference of the energy carries delta/h^2 -- three
-          // orders better at the probe size used here, on a quantity
-          // whose corruption at the 1e-9 level is what previously
-          // inverted the sign of this curvature. It also costs one
-          // probe per active orbital rather than growing with the
-          // square of their number.
-          //
-          // The probe displaces a single occupation and does not
-          // conserve the particle number: the derivative wanted is
-          // the unconstrained one, and the constraint is imposed by
-          // the border. Orbital energies are read as diagonal
-          // elements in the *reference* pseudo-canonical basis rather
-          // than by re-diagonalising, which keeps the orbital indices
-          // meaning the same thing across probes and costs nothing
-          // beyond the Fock build.
-          const Tbase h = kkt_occupation_probe_;
-          auto epsilon_at = [&](const OrbitalOccupations<Tbase> & occ,
-                                Vector<Tbase> & out) {
-            // The occupations are indexed in the pseudo-canonical basis,
-            // which is also the basis the energies are read back in just
-            // below, so that is the basis the displaced occupation has
-            // to be applied in. Displacing column i of the stored
-            // orbitals instead moves a different orbital whenever the
-            // two bases are relatively rotated, and the curvature then
-            // comes back rank deficient -- every probe returning one
-            // energy, a singular Hessian, and a step that drives the
-            // residual up rather than down. The two agree at the
-            // unperturbed occupations, because this basis only mixes
-            // orbitals that share an occupation and the density is
-            // invariant under that mixing.
-            initialize_with_orbitals(C_pseudo, occ);
-            const auto & F = get_fock_matrix();
-            out.resize(m_active);
-            for(Index k = 0; k < m_active; k++) {
-              const size_t b = active[k].first;
-              const size_t i = active[k].second;
-              out(k) = std::real((C_pseudo[b].adjoint() * F[b]
-                                  * C_pseudo[b])(i, i));
-            }
-          };
-
-          SecantRecord & memory = secant[iparticle];
-          const bool same_active = memory.has_curvature
-                                   && memory.active == active;
-          Matrix<Tbase> H;
-          if(same_active) {
-            // Carry the curvature and correct it with what the last
-            // step actually did. Re-probing here would throw that
-            // information away and pay |A|+1 Fock builds to recover
-            // the fixed-orbital answer we already know is the wrong
-            // one.
-            H = memory.H;
-            if(memory.has_pair) {
-              const Vector<Tbase> y = eps_active - memory.eps_previous;
-              const Vector<Tbase> & sstep = memory.step_previous;
-              const Vector<Tbase> residual = y - H * sstep;
-              const Tbase denominator = residual.dot(sstep);
-              // The usual safeguard: the rank-one update is unbounded
-              // where the pair says nothing about the curvature along
-              // the step, and applying it there is worse than keeping
-              // the stale value.
-              if(std::abs(denominator)
-                   > Tbase(1e-8) * sstep.norm() * residual.norm()) {
-                H += (residual * residual.transpose()) / denominator;
-                log_(5, "KKT refinement: particle %i curvature updated on the"
-                        " secant pair, diagonal now %e (was %e).\n",
-                     (int) iparticle, (double) H(0, 0),
-                     (double) memory.H(0, 0));
-              }
-            }
-          } else {
-            Vector<Tbase> eps_reference;
-            epsilon_at(occupations, eps_reference);
-            H.resize(m_active, m_active);
-            bool curvature_ok = true;
-            for(Index l = 0; l < m_active && curvature_ok; l++) {
-              const size_t probe_block = active[l].first;
-              const Index probe_orbital = active[l].second;
-              const Tbase n_l = occupations[probe_block](probe_orbital);
-              // Difference away from whichever bound the orbital is
-              // against. The active set admits orbitals sitting exactly
-              // at full occupancy -- a pinned orbital whose energy puts
-              // it on the wrong side of the chemical potential is
-              // precisely the case this refinement exists to move -- and
-              // a forward difference from there asks the Fock builder
-              // for more particles in an orbital than it can hold. A
-              // density functional answers that with a NaN.
-              Tbase step = h;
-              if(n_l + h > maximum_occupation_(probe_block))
-                step = -h;
-              if(n_l + step < Tbase(0)) {
-                // Narrower than the probe in both directions, so there is
-                // no displacement that stays physical.
-                curvature_ok = false;
-                break;
-              }
-              auto probe = occupations;
-              probe[probe_block](probe_orbital) += step;
-              Vector<Tbase> eps_probe;
-              epsilon_at(probe, eps_probe);
-              H.col(l) = (eps_probe - eps_reference) / step;
-              if(!H.col(l).allFinite()) curvature_ok = false;
-            }
-            initialize_with_orbitals(state_before.first, state_before.second);
-            if(!curvature_ok) continue;
-            H = ((H + H.transpose()) / Tbase(2)).eval();
-          }
-          memory.active = active;
-          memory.H = H;
-          memory.has_curvature = true;
-          memory.eps_previous = eps_active;
-          memory.has_pair = false;
-
-          // Walk the active set. Solving the bordered system gives the
-          // step to the point where the active orbitals share a
-          // chemical potential; if that step drives an occupation past
-          // zero or past its maximum, the model is telling us that
-          // orbital belongs at the bound. Take the step as far as the
-          // bound, pin the orbital there, and solve again over what is
-          // left -- the standard primal active-set walk, which
-          // terminates in at most one pass per active orbital.
-          //
-          // Scaling the whole step back instead, and stopping just
-          // short so that nothing ever quite pins, is what this
-          // replaces. That kept an orbital the model wanted empty in
-          // the active set indefinitely, and left the walk to creep
-          // toward a bound it was never allowed to reach.
-          std::vector<bool> pinned(m_active, false);
-          Vector<Tbase> dn = Vector<Tbase>::Zero(m_active);
-          Vector<Tbase> eps_model = eps_active;
-          Tbase mu_solved = 0;
-          bool have_step = false;
-          for(Index round = 0; round < m_active; round++) {
-            std::vector<Index> free_idx;
-            for(Index k = 0; k < m_active; k++)
-              if(!pinned[k]) free_idx.push_back(k);
-            const Index nf = (Index) free_idx.size();
-            if(nf < 2) break;
-
-            // [ H  -1 ] [ dn ]   [ -eps ]
-            // [ 1^T 0 ] [ mu ] = [   0  ]
-            Matrix<Tbase> system = Matrix<Tbase>::Zero(nf + 1, nf + 1);
-            Vector<Tbase> rhs = Vector<Tbase>::Zero(nf + 1);
-            for(Index a = 0; a < nf; a++) {
-              for(Index b = 0; b < nf; b++)
-                system(a, b) = H(free_idx[a], free_idx[b]);
-              system(a, nf) = Tbase(-1);
-              system(nf, a) = Tbase(1);
-              rhs(a) = -eps_model(free_idx[a]);
-            }
-            const Vector<Tbase> solution = system.fullPivLu().solve(rhs);
-            if(!solution.allFinite()) break;
-
-            Vector<Tbase> direction = Vector<Tbase>::Zero(m_active);
-            for(Index a = 0; a < nf; a++) direction(free_idx[a]) = solution(a);
-            mu_solved = solution(nf);
-
-            // How far along it before something hits a bound.
-            Tbase alpha = 1;
-            Index blocking = -1;
-            for(Index a = 0; a < nf; a++) {
-              const Index k = free_idx[a];
-              const Tbase n_k = occupations[active[k].first](active[k].second)
-                                + dn(k);
-              const Tbase d_k = direction(k);
-              Tbase limit = std::numeric_limits<Tbase>::infinity();
-              if(d_k > 0)
-                limit = (maximum_occupation_(active[k].first) - n_k) / d_k;
-              else if(d_k < 0)
-                limit = -n_k / d_k;
-              if(limit < alpha) {
-                alpha = std::max(Tbase(0), limit);
-                blocking = k;
-              }
-            }
-
-            dn += alpha * direction;
-            eps_model += alpha * (H * direction);
-            have_step = true;
-            if(blocking < 0) break;
-
-            pinned[blocking] = true;
-            log_(5, "KKT refinement: particle %i pins %s orbital %zu at its"
-                    " %s bound; re-solving over the %i that remain.\n",
-                 (int) iparticle,
-                 block_descriptions_[active[blocking].first].c_str(),
-                 active[blocking].second,
-                 direction(blocking) > 0 ? "upper" : "lower",
-                 (int) (nf - 1));
-          }
-          if(!have_step || !dn.allFinite()) continue;
-
-          // The trust radius remains as a guard on the model, not on
-          // the bounds: those are now handled exactly above.
-          Tbase scale = 1;
-          const Tbase longest = dn.cwiseAbs().maxCoeff();
-          if(longest > trust) scale = trust / longest;
-          const Tbase step_length = scale * longest;
-
-          auto trial = occupations;
-          for(Index k = 0; k < m_active; k++)
-            trial[active[k].first](active[k].second) += scale * dn(k);
-          for(size_t b = 0; b < trial.size(); b++)
-            for(Index k = 0; k < trial[b].size(); k++)
-              trial[b](k) = std::min(maximum_occupation_(b),
-                                     std::max(Tbase(0), trial[b](k)));
-
-          // The relaxation here is the expensive part of the sweep, and
-          // screening it with the perturbative estimate -- rejecting
-          // the step when the estimated relaxed energy rises, which is
-          // free because the estimate only re-reads the Fock matrix
-          // just built -- does not pay: measured on iron M=0 it
-          // changed the Fock count by 331 against 327, inside the
-          // spread of two runs of the same code. It fires on one
-          // rejection in eight. Most rejections happen where the
-          // energy moves by 1e-9 or less, which is below the
-          // estimate's own accuracy, so it predicts the wrong sign;
-          // and a couple are rejected on the residual, which an energy
-          // screen cannot see. The cost lives in the sweeps that are
-          // accepted and grinding, not the ones turned away.
-          // Same basis as the probes that produced this step: the
-          // entries of dn are displacements of pseudo-canonical
-          // occupations, so they belong on pseudo-canonical orbitals.
-          initialize_with_orbitals(C_pseudo, trial);
-          relax_orbitals_at_fixed_occupations_(allowed);
-          const Tbase E_after = get_energy();
-          const Tbase residual_after = fermi_level_error();
-          // Both tests are needed, and neither is comfortable.
-          //
-          // The residual is first order in the occupation step, the
-          // energy second: a step changes the residual by H*dn but the
-          // energy only by H*dn^2/2, so the energy signal dies as the
-          // *square* of the residual and sinks below the noise floor
-          // while the residual is still far above its own. With a
-          // curvature of 0.3 and an energy reproducible to about 1e-9
-          // the energy carries signal only above a residual of 2e-5,
-          // yet it is asked to veto steps at 3e-6; each noise verdict
-          // wastes a relaxation or quarters the trust radius, which
-          // takes two more sweeps to win back.
-          //
-          // Dropping the energy test is nonetheless wrong. It lets a
-          // spin-restricted iron atom converge two orders further, to
-          // 1e-8 in 260 Fock builds rather than 1e-6 in 302, but costs
-          // the M = 5 case an order, ending at 1e-5 where the energy
-          // test holds it below 1e-6: the residual cannot see which of
-          // several stationary points is the lower one, and only the
-          // energy can. Nor does a margin split the difference -- any
-          // margin wide enough to silence the noise verdicts admits
-          // the steps that wander, reproducing those numbers exactly.
-          //
-          // So accept a move that lowers the residual unless it costs
-          // real energy, counting uphill within the convergence
-          // threshold as free: insisting on strictly downhill threw
-          // away the best step in the run, a residual of 2.9e-6 ->
-          // 3.4e-8 refused over a rise of 1e-10. The budget is spent
-          // against where the refinement began, not the previous step.
-          // A per-step allowance is a per-step licence to drift -- each
-          // move stays inside it while the sum walks off, which cost
-          // 3e-7 to 7e-7 on the iron atoms, above what their own
-          // regression tests permit. Cumulatively it bounds the total
-          // climb, and the steps worth having cost around 1e-10.
-          if(residual_after < residual_before
-             && E_after <= entry_energy + minimum_useful_descent_()) {
-            // Double on success, quarter on failure. Tying the radius
-            // to the length actually taken instead, so that it
-            // contracts with the problem, measured worse on both
-            // counts: the residual ended 6 to 50 times higher and
-            // there were *more* rejections, not fewer.
-            const Tbase grown =
-              std::min(kkt_occupation_trust_radius_.get(), trust * Tbase(2));
-            log_(5, "KKT occupation refinement: residual %e -> %e,"
-                    " energy change %e; trust radius %e -> %e\n",
-                 (double) residual_before, (double) residual_after,
-                 (double) (E_after - E_before), (double) trust,
-                 (double) grown);
-            trust = grown;
-            improved = true;
+            iparticle++)
+          if(refine_particle_occupations_(allowed, sweep, iparticle, refinement))
             any_step = true;
-            // Keep the accepted iterate explicitly. The history is
-            // ordered by energy, so an accepted uphill move is not its
-            // head, and handing back the head would quietly return the
-            // state this step was taken to leave. Right here the
-            // history holds only iterates at these occupations -- the
-            // step reset it -- so its head is this step's relaxed
-            // state and nothing older.
-            accepted_density = std::get<0>(orbital_history_[0]);
-            accepted_fock = std::get<1>(orbital_history_[0]);
-            // The half of the secant pair that the next sweep will
-            // complete, once it has read the orbital energies this
-            // step's relaxation produced.
-            memory.step_previous = scale * dn;
-            memory.has_pair = true;
-            log_occupation_iterate_("Occupation refinement", sweep,
-                                    E_after - E_before);
-          } else {
-            log_(5, "KKT occupation refinement: step rejected"
-                    " (residual %e -> %e, energy change %e); trust radius"
-                    " %e -> %e.\n",
-                 (double) residual_before, (double) residual_after,
-                 (double) (E_after - E_before), (double) trust,
-                 (double) (trust / Tbase(4)));
-            initialize_with_orbitals(state_before.first, state_before.second);
-            // Shrink below the step just rejected, not by a blind
-            // factor. The Newton step is usually shorter than the
-            // radius, so dividing the radius alone leaves the step
-            // unchanged and the next sweep proposes and rejects
-            // exactly the same one: the trace showed a step repeated
-            // five times over while the radius fell from 5e-3 to
-            // 2e-5, some seventy-five Fock builds spent re-deriving a
-            // verdict already in hand. Anchoring on the step length
-            // guarantees the next proposal differs.
-            // A degenerate proposal has no length to anchor on, and
-            // dividing it would leave the radius at zero -- after which
-            // every later proposal is scaled to zero too, every sweep
-            // rebuilds the same empty step, rejects it, and reports
-            // progress, and the loop runs to its sweep cap having moved
-            // nothing. Keeping the radius where it is and not calling
-            // this progress lets the sweep end instead.
-            const Tbase shrunk = std::min(trust, step_length) / Tbase(4);
-            if(shrunk > 0) {
-              trust = shrunk;
-              any_step = true;   // a shrunk radius is worth another sweep
-            }
-          }
-        }
         if(!any_step) break;
       }
 
-      // Put the history back, then re-enter the improved iterate as a
-      // single new entry. add_entry sorts by energy, so the refined
-      // state takes its place at the head if it earned it.
-      if(improved) {
+      if(refinement.improved) {
         // Hand back the accepted iterate and nothing else. The
         // history is ordered by energy and the iterate is its head,
         // so putting the old entries back files an accepted uphill
@@ -6501,11 +6408,11 @@ namespace OpenOrbitalOptimizer {
         // swap and dropped a gain of 7e-7 Eh along with it.
         orbital_history_.clear();
         clear_diis_caches_();
-        add_entry(accepted_density, accepted_fock);
+        add_entry(refinement.accepted_density, refinement.accepted_fock);
       } else {
         restore_history_(snapshot);
       }
-      return improved;
+      return refinement.improved;
     }
 
     void log_occupation_iterate_(const char * tag, int step,

@@ -1,0 +1,118 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.18.0" xml:lang="en-US">
+  <compounddef id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard" kind="struct" language="C++" prot="private">
+    <compoundname>OpenOrbitalOptimizer::SCFSolver::RelocationGuard</compoundname>
+    <sectiondef kind="public-attrib">
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard_1a9bcb96822d5206023e8ccc467f17273b" prot="public" static="no" mutable="no">
+        <type>bool &amp;</type>
+        <definition>bool&amp; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RelocationGuard::flag</definition>
+        <argsstring></argsstring>
+        <name>flag</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RelocationGuard::flag</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7483" column="13" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7483" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard_1a1b2125a256bb6e7d14c4469720be72e7" prot="public" static="no" mutable="no">
+        <type>const bool</type>
+        <definition>const bool OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RelocationGuard::saved</definition>
+        <argsstring></argsstring>
+        <name>saved</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RelocationGuard::saved</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7484" column="18" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7484" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="public-func">
+      <memberdef kind="function" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard_1a98473bea4deb7aae76cb908f6a0b1160" prot="public" static="no" const="no" explicit="yes" inline="yes" virt="non-virtual">
+        <type></type>
+        <definition>OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RelocationGuard::RelocationGuard</definition>
+        <argsstring>(bool &amp;relocating)</argsstring>
+        <name>RelocationGuard</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RelocationGuard::RelocationGuard</qualifiedname>
+        <param>
+          <type>bool &amp;</type>
+          <declname>relocating</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7485" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7485" bodyend="7486"/>
+      </memberdef>
+      <memberdef kind="function" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard_1a22faa67990ea81f3544f67b6d2664fa9" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
+        <type></type>
+        <definition>OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RelocationGuard::~RelocationGuard</definition>
+        <argsstring>()</argsstring>
+        <name>~RelocationGuard</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RelocationGuard::~RelocationGuard</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7487" column="7" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7487" bodyend="7487"/>
+      </memberdef>
+      <memberdef kind="function" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard_1a4bac0664fc35b5af5472c6d05765206f" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+        <type></type>
+        <definition>OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RelocationGuard::RelocationGuard</definition>
+        <argsstring>(const RelocationGuard &amp;)=delete</argsstring>
+        <name>RelocationGuard</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RelocationGuard::RelocationGuard</qualifiedname>
+        <param>
+          <type>const RelocationGuard &amp;</type>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7488" column="7"/>
+      </memberdef>
+      <memberdef kind="function" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard_1a6310cca1f92d589b84b24e2c33844308" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+        <type>RelocationGuard &amp;</type>
+        <definition>RelocationGuard &amp; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RelocationGuard::operator=</definition>
+        <argsstring>(const RelocationGuard &amp;)=delete</argsstring>
+        <name>operator=</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RelocationGuard::operator=</qualifiedname>
+        <param>
+          <type>const RelocationGuard &amp;</type>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7489" column="24"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+<para>Raises <computeroutput>relocating_iterate_</computeroutput> for the lifetime of the guard. </para>
+    </briefdescription>
+    <detaileddescription>
+    </detaileddescription>
+    <location file="openorbitaloptimizer/scfsolver.hpp" line="7482" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7482" bodyend="7490"/>
+    <listofallmembers>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard_1a9bcb96822d5206023e8ccc467f17273b" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RelocationGuard</scope><name>flag</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard_1a6310cca1f92d589b84b24e2c33844308" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RelocationGuard</scope><name>operator=</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard_1a98473bea4deb7aae76cb908f6a0b1160" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RelocationGuard</scope><name>RelocationGuard</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard_1a4bac0664fc35b5af5472c6d05765206f" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RelocationGuard</scope><name>RelocationGuard</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard_1a1b2125a256bb6e7d14c4469720be72e7" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RelocationGuard</scope><name>saved</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard_1a22faa67990ea81f3544f67b6d2664fa9" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RelocationGuard</scope><name>~RelocationGuard</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

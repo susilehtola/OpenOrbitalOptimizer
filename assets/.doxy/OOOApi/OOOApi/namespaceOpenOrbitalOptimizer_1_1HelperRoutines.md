@@ -31,6 +31,7 @@
 | ---: | :--- |
 | struct | [**AEDIISResult**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult.md) &lt;class Tbase&gt;<br>_Minimised weights plus how the minimisation ended._  |
 | struct | [**AufbauFilling**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling.md) &lt;class Tbase&gt;<br> |
+| struct | [**BoundedOccupationStep**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep.md) &lt;class Tbase&gt;<br>_Result of_ `bounded_occupation_step` _._ |
 
 
 ## Public Types
@@ -63,6 +64,7 @@
 | Type | Name |
 | ---: | :--- |
 |  [**AEDIISResult**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult.md)&lt; Tbase &gt; | [**aediis\_weights**](#function-aediis_weights) (const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & b, const [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; Tbase &gt; & A) <br>_Calculate ADIIS weights by minimizing quadratic form._  |
+|  [**BoundedOccupationStep**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep.md)&lt; Tbase &gt; | [**bounded\_occupation\_step**](#function-bounded_occupation_step) (const [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; Tbase &gt; & H, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & energies, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & occupations, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & maximum\_occupations) <br> |
 |  std::pair&lt; T, T &gt; | [**cubic\_polynomial\_zeros**](#function-cubic_polynomial_zeros) (T a0, T a1, T a2, T a3) <br> |
 |  void | [**enumerate\_cluster\_vertices**](#function-enumerate_cluster_vertices) (const std::vector&lt; Tbase &gt; & capacities, Tbase particles, Tbase total\_capacity, Tbase tol, Emit && emit) <br> |
 |  T | [**evaluate\_polynomial**](#function-evaluate_polynomial) (const std::array&lt; T, N &gt; & coeffs, T x) <br> |
@@ -71,6 +73,7 @@
 |  void | [**project\_onto\_unit\_simplex**](#function-project_onto_unit_simplex) ([**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; T &gt; & v) <br> |
 |  std::vector&lt; [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; &gt; | [**proportional\_skeleton**](#function-proportional_skeleton) (const [**AufbauFilling**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling.md)&lt; Tbase &gt; & filling) <br> |
 |  std::pair&lt; [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt;, Tbase &gt; | [**solve\_polytope\_qp**](#function-solve_polytope_qp) (const [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; Tbase &gt; & H, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & g, Tbase E\_orig, const std::vector&lt; size\_t &gt; & particle\_off, const std::vector&lt; size\_t &gt; & particle\_len) <br> |
+|  bool | [**symmetric\_rank\_one\_update**](#function-symmetric_rank_one_update) ([**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; Tbase &gt; & H, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & step, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & change) <br> |
 |  std::vector&lt; std::vector&lt; [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; &gt; &gt; | [**vertex\_skeletons**](#function-vertex_skeletons) (const [**AufbauFilling**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling.md)&lt; Tbase &gt; & filling, Tbase tol) <br> |
 
 
@@ -141,6 +144,41 @@ AEDIISResult < Tbase > OpenOrbitalOptimizer::HelperRoutines::aediis_weights (
 
 
 
+
+<hr>
+
+
+
+### function bounded\_occupation\_step 
+
+```C++
+template<class Tbase>
+BoundedOccupationStep < Tbase > OpenOrbitalOptimizer::HelperRoutines::bounded_occupation_step (
+    const Matrix < Tbase > & H,
+    const Vector < Tbase > & energies,
+    const Vector < Tbase > & occupations,
+    const Vector < Tbase > & maximum_occupations
+) 
+```
+
+
+
+Newton step to occupations at which the orbitals share a chemical potential, within the bounds on each occupation. `H` holds the derivatives of the orbital energies by the occupations.
+
+
+The step is expressed in the occupations themselves, with the particle number carried by an explicit multiplier, rather than as transfers against one chosen orbital. What we want is the point where every orbital shares a chemical potential,
+
+
+eps\_k + sum\_l H\_kl dn\_l = mu, sum\_l dn\_l = 0,
+
+
+which is the bordered system solved here. Two things follow from writing it this way. mu comes out of the solve instead of being averaged over the fractional orbitals, and taking an orbital out of the active set is the deletion of a row and a column  which is what makes the bound handling expressible at all. In the transfer parametrisation the reference orbital appears in every coordinate, so pinning _it_ redefines all of them.
+
+
+If the step drives an occupation past zero or past its maximum, the model is telling us that orbital belongs at the bound. Take the step as far as the bound, pin the orbital there, and solve again over what is left  the standard primal active-set walk, which terminates in at most one pass per orbital. Scaling the whole step back instead, so that nothing ever quite pins, would keep an orbital the model wants empty in the active set indefinitely, creeping toward a bound it never reaches. 
+
+
+        
 
 <hr>
 
@@ -328,6 +366,31 @@ Minimise ½ lam^T H lam + g^T lam on the product-of-simplices polytope { lam : l
 
 
 
+### function symmetric\_rank\_one\_update 
+
+```C++
+template<class Tbase>
+bool OpenOrbitalOptimizer::HelperRoutines::symmetric_rank_one_update (
+    Matrix < Tbase > & H,
+    const Vector < Tbase > & step,
+    const Vector < Tbase > & change
+) 
+```
+
+
+
+Symmetric rank-one update of `H` that makes it satisfy the secant condition `H step = change`. Returns whether it was applied.
+
+
+The usual safeguard: the rank-one update is unbounded where the pair says nothing about the curvature along the step, and applying it there is worse than keeping the stale value. 
+
+
+        
+
+<hr>
+
+
+
 ### function vertex\_skeletons 
 
 ```C++
@@ -348,5 +411,5 @@ Every way to fill the clusters of `filling` extremally: the product, over the cl
 <hr>
 
 ------------------------------
-The documentation for this class was generated from the following file `openorbitaloptimizer/polytope_qp.hpp`
+The documentation for this class was generated from the following file `openorbitaloptimizer/occupation_newton.hpp`
 

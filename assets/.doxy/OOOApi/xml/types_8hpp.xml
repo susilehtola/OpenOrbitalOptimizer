@@ -12,6 +12,7 @@
     <includes local="no">utility</includes>
     <includes local="no">vector</includes>
     <includedby refid="eigen__compat_8hpp" local="yes">openorbitaloptimizer/eigen_compat.hpp</includedby>
+    <includedby refid="occupation__newton_8hpp" local="yes">openorbitaloptimizer/occupation_newton.hpp</includedby>
     <includedby refid="polytope__qp_8hpp" local="yes">openorbitaloptimizer/polytope_qp.hpp</includedby>
     <includedby refid="scfsolver_8hpp" local="yes">openorbitaloptimizer/scfsolver.hpp</includedby>
     <includedby refid="simplex__weights_8hpp" local="yes">openorbitaloptimizer/simplex_weights.hpp</includedby>
@@ -81,6 +82,12 @@
         </childnode>
       </node>
       <node id="6">
+        <label>openorbitaloptimizer/occupation_newton.hpp</label>
+        <link refid="occupation__newton_8hpp_source"/>
+        <childnode refid="3" relation="include">
+        </childnode>
+      </node>
+      <node id="7">
         <label>openorbitaloptimizer/polytope_qp.hpp</label>
         <link refid="polytope__qp_8hpp_source"/>
         <childnode refid="3" relation="include">
@@ -98,7 +105,7 @@
         <childnode refid="3" relation="include">
         </childnode>
       </node>
-      <node id="7">
+      <node id="8">
         <label>openorbitaloptimizer/skeletons.hpp</label>
         <link refid="skeletons_8hpp_source"/>
         <childnode refid="3" relation="include">
@@ -111,11 +118,13 @@
         </childnode>
         <childnode refid="6" relation="include">
         </childnode>
+        <childnode refid="7" relation="include">
+        </childnode>
         <childnode refid="3" relation="include">
         </childnode>
         <childnode refid="5" relation="include">
         </childnode>
-        <childnode refid="7" relation="include">
+        <childnode refid="8" relation="include">
         </childnode>
       </node>
     </invincdepgraph>

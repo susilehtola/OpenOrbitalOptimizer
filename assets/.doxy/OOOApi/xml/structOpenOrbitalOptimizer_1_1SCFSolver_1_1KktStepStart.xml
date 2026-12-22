@@ -1,0 +1,140 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.18.0" xml:lang="en-US">
+  <compounddef id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart" kind="struct" language="C++" prot="private">
+    <compoundname>OpenOrbitalOptimizer::SCFSolver::KktStepStart</compoundname>
+    <sectiondef kind="public-attrib">
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1adba3735c6db79daa84343c392cd1fc43" prot="public" static="no" mutable="no">
+        <type>Tbase</type>
+        <definition>Tbase OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::KktStepStart::residual</definition>
+        <argsstring></argsstring>
+        <name>residual</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::KktStepStart::residual</qualifiedname>
+        <initializer>= 0</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7615" column="13" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7615" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1a72061e691f3bcb399c97066f72193234" prot="public" static="no" mutable="no">
+        <type>Tbase</type>
+        <definition>Tbase OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::KktStepStart::energy</definition>
+        <argsstring></argsstring>
+        <name>energy</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::KktStepStart::energy</qualifiedname>
+        <initializer>= 0</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7616" column="13" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7616" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1a738e649cd8992576c4516c6200a1a1d0" prot="public" static="no" mutable="no">
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1af8ece4fcb196c317d23632712f94e07d" kindref="member">DensityMatrix</ref>&lt; Torb, Tbase &gt;</type>
+        <definition>DensityMatrix&lt;Torb, Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::KktStepStart::state</definition>
+        <argsstring></argsstring>
+        <name>state</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::KktStepStart::state</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7617" column="21" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7617" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1a0b6cd10af62d6f67d11fd697c014871b" prot="public" static="no" mutable="no">
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1ad8356304bd9645dc06f25e08486b3209" kindref="member">Orbitals</ref>&lt; Torb &gt;</type>
+        <definition>Orbitals&lt;Torb&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::KktStepStart::C_pseudo</definition>
+        <argsstring></argsstring>
+        <name>C_pseudo</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::KktStepStart::C_pseudo</qualifiedname>
+        <briefdescription>
+<para>Pseudo-canonical orbitals and their energies. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7619" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7619" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1a1af3a253f06d214aba7d4c0590d98b4b" prot="public" static="no" mutable="no">
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1a3be1e7605fcf4cff97e0c1e4ffe5a488" kindref="member">OrbitalEnergies</ref>&lt; Tbase &gt;</type>
+        <definition>OrbitalEnergies&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::KktStepStart::eps</definition>
+        <argsstring></argsstring>
+        <name>eps</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::KktStepStart::eps</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7620" column="23" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7620" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1afc720f0ab3c724d597b5533ed02d0528" prot="public" static="no" mutable="no">
+        <type>OrbitalOccupations&lt; Tbase &gt;</type>
+        <definition>OrbitalOccupations&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::KktStepStart::occupations</definition>
+        <argsstring></argsstring>
+        <name>occupations</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::KktStepStart::occupations</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7621" column="26" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7621" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1a8f64d2403be52cb8dc9c5d476ab463ae" prot="public" static="no" mutable="no">
+        <type>std::vector&lt; std::pair&lt; size_t, size_t &gt; &gt;</type>
+        <definition>std::vector&lt;std::pair&lt;size_t, size_t&gt; &gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::KktStepStart::active</definition>
+        <argsstring></argsstring>
+        <name>active</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::KktStepStart::active</qualifiedname>
+        <briefdescription>
+<para>Block and orbital index of each active orbital, and its energy. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7623" column="19" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7623" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1a3e4ccfbae9d3649c830063a8d58b4178" prot="public" static="no" mutable="no">
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt;</type>
+        <definition>Vector&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::KktStepStart::eps_active</definition>
+        <argsstring></argsstring>
+        <name>eps_active</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::KktStepStart::eps_active</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7624" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7624" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+    </briefdescription>
+    <detaileddescription>
+<para>The iterate one particle type&apos;s step starts from, with the orbitals the step may move particles between. </para>
+    </detaileddescription>
+    <location file="openorbitaloptimizer/scfsolver.hpp" line="7614" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7614" bodyend="7625"/>
+    <listofallmembers>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1a8f64d2403be52cb8dc9c5d476ab463ae" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::KktStepStart</scope><name>active</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1a0b6cd10af62d6f67d11fd697c014871b" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::KktStepStart</scope><name>C_pseudo</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1a72061e691f3bcb399c97066f72193234" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::KktStepStart</scope><name>energy</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1a1af3a253f06d214aba7d4c0590d98b4b" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::KktStepStart</scope><name>eps</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1a3e4ccfbae9d3649c830063a8d58b4178" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::KktStepStart</scope><name>eps_active</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1afc720f0ab3c724d597b5533ed02d0528" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::KktStepStart</scope><name>occupations</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1adba3735c6db79daa84343c392cd1fc43" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::KktStepStart</scope><name>residual</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1a738e649cd8992576c4516c6200a1a1d0" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::KktStepStart</scope><name>state</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

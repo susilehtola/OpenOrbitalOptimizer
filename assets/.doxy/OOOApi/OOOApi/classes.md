@@ -14,6 +14,8 @@
 
 ## b
 
+* [**BoundedOccupationStep**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep.md)
+([**OpenOrbitalOptimizer::HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md))
 * [**BurstWatch**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch.md)
 
 
@@ -26,6 +28,12 @@
 ## h
 
 * [**HistorySnapshot**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot.md)
+
+
+## k
+
+* [**KktRefinement**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement.md)
+* [**KktStepStart**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart.md)
 
 
 ## l
@@ -42,6 +50,7 @@
 
 ## o
 
+* [**OccupationCurvature**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1OccupationCurvature.md)
 * [**OptionInfo**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1OptionInfo.md)
 ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
 * [**Orbital**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Orbital.md)
@@ -50,11 +59,14 @@
 
 ## p
 
+* [**Pin**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1_1Pin.md)
+([**OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep.md))
 * [**PseudoCanonCache**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache.md)
 
 
 ## r
 
+* [**RelocationGuard**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard.md)
 * [**RotationStepContext**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext.md)
 * [**RunState**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState.md)
 

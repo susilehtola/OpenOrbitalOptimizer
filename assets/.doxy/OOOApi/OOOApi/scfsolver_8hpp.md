@@ -12,6 +12,7 @@
 
 * `#include "types.hpp"`
 * `#include "eigen_compat.hpp"`
+* `#include "occupation_newton.hpp"`
 * `#include "polytope_qp.hpp"`
 * `#include "simplex_weights.hpp"`
 * `#include "skeletons.hpp"`

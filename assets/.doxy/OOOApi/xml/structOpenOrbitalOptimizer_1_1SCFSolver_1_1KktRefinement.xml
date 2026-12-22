@@ -1,0 +1,113 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.18.0" xml:lang="en-US">
+  <compounddef id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement" kind="struct" language="C++" prot="private">
+    <compoundname>OpenOrbitalOptimizer::SCFSolver::KktRefinement</compoundname>
+    <sectiondef kind="public-attrib">
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement_1a57024eac2a133e12303fdb5adfa5f275" prot="public" static="no" mutable="no">
+        <type>std::vector&lt; OccupationCurvature &gt;</type>
+        <definition>std::vector&lt;OccupationCurvature&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::KktRefinement::curvature</definition>
+        <argsstring></argsstring>
+        <name>curvature</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::KktRefinement::curvature</qualifiedname>
+        <briefdescription>
+<para>One record per particle type. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7600" column="19" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7600" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement_1a0f90af178ab1cd95ec29f9e508431d18" prot="public" static="no" mutable="no">
+        <type>Tbase</type>
+        <definition>Tbase OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::KktRefinement::entry_energy</definition>
+        <argsstring></argsstring>
+        <name>entry_energy</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::KktRefinement::entry_energy</qualifiedname>
+        <initializer>= 0</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>Where the refinement started, so that the climb it is allowed is bounded over the whole of it rather than per step. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7603" column="13" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7603" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement_1ac8e506de29afe09bcb4d1743cf75ba95" prot="public" static="no" mutable="no">
+        <type>Tbase</type>
+        <definition>Tbase OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::KktRefinement::trust</definition>
+        <argsstring></argsstring>
+        <name>trust</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::KktRefinement::trust</qualifiedname>
+        <initializer>= 0</initializer>
+        <briefdescription>
+<para>Largest change of an occupation in one step. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7605" column="13" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7605" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement_1acccb68f39920e64a27abca0428e4a576" prot="public" static="no" mutable="no">
+        <type>bool</type>
+        <definition>bool OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::KktRefinement::improved</definition>
+        <argsstring></argsstring>
+        <name>improved</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::KktRefinement::improved</qualifiedname>
+        <initializer>= false</initializer>
+        <briefdescription>
+<para>The iterate of the last accepted step, once there is one. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7607" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7607" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement_1af087bb24c8ab37bc8acad60414a2549d" prot="public" static="no" mutable="no">
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1af8ece4fcb196c317d23632712f94e07d" kindref="member">DensityMatrix</ref>&lt; Torb, Tbase &gt;</type>
+        <definition>DensityMatrix&lt;Torb, Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::KktRefinement::accepted_density</definition>
+        <argsstring></argsstring>
+        <name>accepted_density</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::KktRefinement::accepted_density</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7608" column="21" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7608" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement_1a1f81c30116a5fb59818f1cb6855b1bc4" prot="public" static="no" mutable="no">
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1aa53c0be96b15a930c3b932ff060b3b63" kindref="member">FockBuilderReturn</ref>&lt; Torb, Tbase &gt;</type>
+        <definition>FockBuilderReturn&lt;Torb, Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::KktRefinement::accepted_fock</definition>
+        <argsstring></argsstring>
+        <name>accepted_fock</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::KktRefinement::accepted_fock</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7609" column="25" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7609" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+    </briefdescription>
+    <detaileddescription>
+<para>Everything <computeroutput>kkt_occupation_refinement_</computeroutput> carries between its steps, apart from the iterate itself. </para>
+    </detaileddescription>
+    <location file="openorbitaloptimizer/scfsolver.hpp" line="7598" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7598" bodyend="7610"/>
+    <listofallmembers>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement_1af087bb24c8ab37bc8acad60414a2549d" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::KktRefinement</scope><name>accepted_density</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement_1a1f81c30116a5fb59818f1cb6855b1bc4" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::KktRefinement</scope><name>accepted_fock</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement_1a57024eac2a133e12303fdb5adfa5f275" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::KktRefinement</scope><name>curvature</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement_1a0f90af178ab1cd95ec29f9e508431d18" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::KktRefinement</scope><name>entry_energy</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement_1acccb68f39920e64a27abca0428e4a576" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::KktRefinement</scope><name>improved</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement_1ac8e506de29afe09bcb4d1743cf75ba95" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::KktRefinement</scope><name>trust</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

@@ -4,6 +4,7 @@
     <compoundname>OpenOrbitalOptimizer::HelperRoutines</compoundname>
     <innerclass refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult" prot="public">OpenOrbitalOptimizer::HelperRoutines::AEDIISResult</innerclass>
     <innerclass refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling" prot="public">OpenOrbitalOptimizer::HelperRoutines::AufbauFilling</innerclass>
+    <innerclass refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep" prot="public">OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep</innerclass>
     <sectiondef kind="enum">
       <memberdef kind="enum" id="simplex__weights_8hpp_1acd24a90d4f59dbddfde30402be9cff0b" prot="public" static="no" strong="yes">
         <type></type>
@@ -44,6 +45,79 @@
       </memberdef>
     </sectiondef>
     <sectiondef kind="func">
+      <memberdef kind="function" id="occupation__newton_8hpp_1a4845d4e973399ce0a8d6122b6d57919c" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+        <templateparamlist>
+          <param>
+            <type>class Tbase</type>
+          </param>
+        </templateparamlist>
+        <type><ref refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep" kindref="compound">BoundedOccupationStep</ref>&lt; Tbase &gt;</type>
+        <definition>BoundedOccupationStep&lt; Tbase &gt; OpenOrbitalOptimizer::HelperRoutines::bounded_occupation_step</definition>
+        <argsstring>(const Matrix&lt; Tbase &gt; &amp;H, const Vector&lt; Tbase &gt; &amp;energies, const Vector&lt; Tbase &gt; &amp;occupations, const Vector&lt; Tbase &gt; &amp;maximum_occupations)</argsstring>
+        <name>bounded_occupation_step</name>
+        <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::bounded_occupation_step</qualifiedname>
+        <param>
+          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix</ref>&lt; Tbase &gt; &amp;</type>
+          <declname>H</declname>
+        </param>
+        <param>
+          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt; &amp;</type>
+          <declname>energies</declname>
+        </param>
+        <param>
+          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt; &amp;</type>
+          <declname>occupations</declname>
+        </param>
+        <param>
+          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt; &amp;</type>
+          <declname>maximum_occupations</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>Newton step to occupations at which the orbitals share a chemical potential, within the bounds on each occupation. <computeroutput>H</computeroutput> holds the derivatives of the orbital energies by the occupations.</para>
+<para>The step is expressed in the occupations themselves, with the particle number carried by an explicit multiplier, rather than as transfers against one chosen orbital. What we want is the point where every orbital shares a chemical potential,</para>
+<para>eps_k + sum_l H_kl dn_l = mu, sum_l dn_l = 0,</para>
+<para>which is the bordered system solved here. Two things follow from writing it this way. mu comes out of the solve instead of being averaged over the fractional orbitals, and taking an orbital out of the active set is the deletion of a row and a column <ndash/> which is what makes the bound handling expressible at all. In the transfer parametrisation the reference orbital appears in every coordinate, so pinning <emphasis>it</emphasis> redefines all of them.</para>
+<para>If the step drives an occupation past zero or past its maximum, the model is telling us that orbital belongs at the bound. Take the step as far as the bound, pin the orbital there, and solve again over what is left <ndash/> the standard primal active-set walk, which terminates in at most one pass per orbital. Scaling the whole step back instead, so that nothing ever quite pins, would keep an orbital the model wants empty in the active set indefinitely, creeping toward a bound it never reaches. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/occupation_newton.hpp" line="67" column="25" bodyfile="openorbitaloptimizer/occupation_newton.hpp" bodystart="67" bodyend="127"/>
+      </memberdef>
+      <memberdef kind="function" id="occupation__newton_8hpp_1a62adea07adde88ccc3297d5778c03b20" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+        <templateparamlist>
+          <param>
+            <type>class Tbase</type>
+          </param>
+        </templateparamlist>
+        <type>bool</type>
+        <definition>bool OpenOrbitalOptimizer::HelperRoutines::symmetric_rank_one_update</definition>
+        <argsstring>(Matrix&lt; Tbase &gt; &amp;H, const Vector&lt; Tbase &gt; &amp;step, const Vector&lt; Tbase &gt; &amp;change)</argsstring>
+        <name>symmetric_rank_one_update</name>
+        <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::symmetric_rank_one_update</qualifiedname>
+        <param>
+          <type><ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix</ref>&lt; Tbase &gt; &amp;</type>
+          <declname>H</declname>
+        </param>
+        <param>
+          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt; &amp;</type>
+          <declname>step</declname>
+        </param>
+        <param>
+          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt; &amp;</type>
+          <declname>change</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>Symmetric rank-one update of <computeroutput>H</computeroutput> that makes it satisfy the secant condition <computeroutput>H step = change</computeroutput>. Returns whether it was applied.</para>
+<para>The usual safeguard: the rank-one update is unbounded where the pair says nothing about the curvature along the step, and applying it there is worse than keeping the stale value. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/occupation_newton.hpp" line="136" column="8" bodyfile="openorbitaloptimizer/occupation_newton.hpp" bodystart="136" bodyend="145"/>
+      </memberdef>
       <memberdef kind="function" id="polytope__qp_8hpp_1add41e44a74de472af3b37fee3e361adf" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
           <param>
@@ -122,7 +196,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="46" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="46" bodyend="54"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="47" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="47" bodyend="55"/>
       </memberdef>
       <memberdef kind="function" id="scfsolver_8hpp_1a7f5e08839e75600775e7aa73ad7989e2" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
@@ -158,7 +232,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="60" column="15" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="60" bodyend="77"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="61" column="15" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="61" bodyend="78"/>
       </memberdef>
       <memberdef kind="function" id="scfsolver_8hpp_1a0f476e270a1f74bd790d9a8a6579b199" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
@@ -184,7 +258,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="97" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="97" bodyend="103"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="98" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="98" bodyend="104"/>
       </memberdef>
       <memberdef kind="function" id="scfsolver_8hpp_1a3a581e51e81ad5eb935f477ac4f14e4e" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
@@ -217,7 +291,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="108" column="7" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="108" bodyend="113"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="109" column="7" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="109" bodyend="114"/>
       </memberdef>
       <memberdef kind="function" id="simplex__weights_8hpp_1a1079d36ece0583692abe67112492117f" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
@@ -375,6 +449,6 @@
     </briefdescription>
     <detaileddescription>
     </detaileddescription>
-    <location file="openorbitaloptimizer/polytope_qp.hpp" line="21" column="3"/>
+    <location file="openorbitaloptimizer/occupation_newton.hpp" line="20" column="3"/>
   </compounddef>
 </doxygen>

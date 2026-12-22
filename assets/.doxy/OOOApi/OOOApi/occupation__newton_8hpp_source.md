@@ -1,0 +1,125 @@
+
+
+# File occupation\_newton.hpp
+
+[**File List**](files.md) **>** [**openorbitaloptimizer**](dir_3072c93c56dfbbd2cb4eee0809487533.md) **>** [**occupation\_newton.hpp**](occupation__newton_8hpp.md)
+
+[Go to the documentation of this file](occupation__newton_8hpp.md)
+
+
+```C++
+/*
+ Copyright (C) 2023- Susi Lehtola
+
+ This Source Code Form is subject to the terms of the Mozilla Public
+ License, v. 2.0. If a copy of the MPL was not distributed with this
+ file, You can obtain one at http://mozilla.org/MPL/2.0/.
+*/
+
+#ifndef OPENORBITALOPTIMIZER_OCCUPATION_NEWTON_HPP
+#define OPENORBITALOPTIMIZER_OCCUPATION_NEWTON_HPP
+
+#include "types.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <vector>
+
+namespace OpenOrbitalOptimizer {
+  namespace HelperRoutines {
+
+  template <class Tbase>
+  struct BoundedOccupationStep {
+    struct Pin {
+      Index orbital;    
+      bool upper;       
+      Index remaining;  
+    };
+    Vector<Tbase> step;
+    bool found = false;
+    std::vector<Pin> pins;
+  };
+
+  template <class Tbase>
+  BoundedOccupationStep<Tbase> bounded_occupation_step(
+      const Matrix<Tbase> & H, const Vector<Tbase> & energies,
+      const Vector<Tbase> & occupations,
+      const Vector<Tbase> & maximum_occupations) {
+    const Index n = energies.size();
+    std::vector<bool> pinned(n, false);
+    BoundedOccupationStep<Tbase> result;
+    result.step = Vector<Tbase>::Zero(n);
+    Vector<Tbase> eps_model = energies;
+    for(Index round = 0; round < n; round++) {
+      std::vector<Index> free_idx;
+      for(Index k = 0; k < n; k++)
+        if(!pinned[k]) free_idx.push_back(k);
+      const Index nf = (Index) free_idx.size();
+      if(nf < 2) break;
+
+      // [ H  -1 ] [ dn ]   [ -eps ]
+      // [ 1^T 0 ] [ mu ] = [   0  ]
+      Matrix<Tbase> system = Matrix<Tbase>::Zero(nf + 1, nf + 1);
+      Vector<Tbase> rhs = Vector<Tbase>::Zero(nf + 1);
+      for(Index a = 0; a < nf; a++) {
+        for(Index b = 0; b < nf; b++)
+          system(a, b) = H(free_idx[a], free_idx[b]);
+        system(a, nf) = Tbase(-1);
+        system(nf, a) = Tbase(1);
+        rhs(a) = -eps_model(free_idx[a]);
+      }
+      const Vector<Tbase> solution = system.fullPivLu().solve(rhs);
+      if(!solution.allFinite()) break;
+
+      Vector<Tbase> direction = Vector<Tbase>::Zero(n);
+      for(Index a = 0; a < nf; a++) direction(free_idx[a]) = solution(a);
+
+      // How far along it before something hits a bound.
+      Tbase alpha = 1;
+      Index blocking = -1;
+      for(Index a = 0; a < nf; a++) {
+        const Index k = free_idx[a];
+        const Tbase n_k = occupations(k) + result.step(k);
+        const Tbase d_k = direction(k);
+        Tbase limit = std::numeric_limits<Tbase>::infinity();
+        if(d_k > 0)
+          limit = (maximum_occupations(k) - n_k) / d_k;
+        else if(d_k < 0)
+          limit = -n_k / d_k;
+        if(limit < alpha) {
+          alpha = std::max(Tbase(0), limit);
+          blocking = k;
+        }
+      }
+
+      result.step += alpha * direction;
+      eps_model += alpha * (H * direction);
+      result.found = true;
+      if(blocking < 0) break;
+
+      pinned[blocking] = true;
+      result.pins.push_back({blocking, direction(blocking) > 0, nf - 1});
+    }
+    return result;
+  }
+
+  template <class Tbase>
+  bool symmetric_rank_one_update(Matrix<Tbase> & H, const Vector<Tbase> & step,
+                                 const Vector<Tbase> & change) {
+    const Vector<Tbase> residual = change - H * step;
+    const Tbase denominator = residual.dot(step);
+    if(!(std::abs(denominator)
+           > Tbase(1e-8) * step.norm() * residual.norm()))
+      return false;
+    H += (residual * residual.transpose()) / denominator;
+    return true;
+  }
+
+  } // namespace HelperRoutines
+} // namespace OpenOrbitalOptimizer
+
+#endif // OPENORBITALOPTIMIZER_OCCUPATION_NEWTON_HPP
+```
+
+
