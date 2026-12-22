@@ -45,7 +45,7 @@ _Result of_ `bounded_occupation_step` _._
 | ---: | :--- |
 |  bool | [**found**](#variable-found)   = `false`<br>_Whether any step was found. It may still hold non-finite values._  |
 |  std::vector&lt; [**Pin**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1_1Pin.md) &gt; | [**pins**](#variable-pins)  <br>_Occupations that hit a bound, in the order they did._  |
-|  [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; | [**step**](#variable-step)  <br>_Change of each occupation. The changes sum to zero._  |
+|  [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; | [**step**](#variable-step)  <br> |
 
 
 
@@ -125,13 +125,16 @@ std::vector<Pin> OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep< Tb
 
 ### variable step 
 
-_Change of each occupation. The changes sum to zero._ 
 ```C++
 Vector<Tbase> OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep< Tbase >::step;
 ```
 
 
 
+Change of each occupation. The changes sum to zero over each particle type. 
+
+
+        
 
 <hr>
 

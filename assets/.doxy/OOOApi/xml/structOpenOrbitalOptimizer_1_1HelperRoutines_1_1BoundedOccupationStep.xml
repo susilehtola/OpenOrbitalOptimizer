@@ -17,13 +17,13 @@
         <name>step</name>
         <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep::step</qualifiedname>
         <briefdescription>
-<para>Change of each occupation. The changes sum to zero. </para>
         </briefdescription>
         <detaileddescription>
+<para>Change of each occupation. The changes sum to zero over each particle type. </para>
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/occupation_newton.hpp" line="32" column="12" bodyfile="openorbitaloptimizer/occupation_newton.hpp" bodystart="32" bodyend="-1"/>
+        <location file="openorbitaloptimizer/occupation_newton.hpp" line="33" column="12" bodyfile="openorbitaloptimizer/occupation_newton.hpp" bodystart="33" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1a31a93b516b22176d0cb7d554fb2e8f38" prot="public" static="no" mutable="no">
         <type>bool</type>
@@ -39,7 +39,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/occupation_newton.hpp" line="34" column="10" bodyfile="openorbitaloptimizer/occupation_newton.hpp" bodystart="34" bodyend="-1"/>
+        <location file="openorbitaloptimizer/occupation_newton.hpp" line="35" column="10" bodyfile="openorbitaloptimizer/occupation_newton.hpp" bodystart="35" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1af87750e8c34c7391d9f2b4fad2e44a5c" prot="public" static="no" mutable="no">
         <type>std::vector&lt; <ref refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1_1Pin" kindref="compound">Pin</ref> &gt;</type>
@@ -54,7 +54,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/occupation_newton.hpp" line="36" column="17" bodyfile="openorbitaloptimizer/occupation_newton.hpp" bodystart="36" bodyend="-1"/>
+        <location file="openorbitaloptimizer/occupation_newton.hpp" line="37" column="17" bodyfile="openorbitaloptimizer/occupation_newton.hpp" bodystart="37" bodyend="-1"/>
       </memberdef>
     </sectiondef>
     <briefdescription>
@@ -62,7 +62,7 @@
     </briefdescription>
     <detaileddescription>
     </detaileddescription>
-    <location file="openorbitaloptimizer/occupation_newton.hpp" line="24" column="3" bodyfile="openorbitaloptimizer/occupation_newton.hpp" bodystart="24" bodyend="37"/>
+    <location file="openorbitaloptimizer/occupation_newton.hpp" line="24" column="3" bodyfile="openorbitaloptimizer/occupation_newton.hpp" bodystart="24" bodyend="38"/>
     <listofallmembers>
       <member refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1a31a93b516b22176d0cb7d554fb2e8f38" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep</scope><name>found</name></member>
       <member refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1af87750e8c34c7391d9f2b4fad2e44a5c" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep</scope><name>pins</name></member>

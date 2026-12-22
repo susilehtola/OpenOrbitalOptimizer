@@ -64,7 +64,7 @@
 | Type | Name |
 | ---: | :--- |
 |  [**AEDIISResult**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult.md)&lt; Tbase &gt; | [**aediis\_weights**](#function-aediis_weights) (const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & b, const [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; Tbase &gt; & A) <br>_Calculate ADIIS weights by minimizing quadratic form._  |
-|  [**BoundedOccupationStep**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep.md)&lt; Tbase &gt; | [**bounded\_occupation\_step**](#function-bounded_occupation_step) (const [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; Tbase &gt; & H, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & energies, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & occupations, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & maximum\_occupations) <br> |
+|  [**BoundedOccupationStep**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep.md)&lt; Tbase &gt; | [**bounded\_occupation\_step**](#function-bounded_occupation_step) (const [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; Tbase &gt; & H, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & energies, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & occupations, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & maximum\_occupations, const std::vector&lt; [**Index**](namespaceOpenOrbitalOptimizer.md#typedef-index) &gt; & types={}) <br> |
 |  std::pair&lt; T, T &gt; | [**cubic\_polynomial\_zeros**](#function-cubic_polynomial_zeros) (T a0, T a1, T a2, T a3) <br> |
 |  void | [**enumerate\_cluster\_vertices**](#function-enumerate_cluster_vertices) (const std::vector&lt; Tbase &gt; & capacities, Tbase particles, Tbase total\_capacity, Tbase tol, Emit && emit) <br> |
 |  T | [**evaluate\_polynomial**](#function-evaluate_polynomial) (const std::array&lt; T, N &gt; & coeffs, T x) <br> |
@@ -157,7 +157,8 @@ BoundedOccupationStep < Tbase > OpenOrbitalOptimizer::HelperRoutines::bounded_oc
     const Matrix < Tbase > & H,
     const Vector < Tbase > & energies,
     const Vector < Tbase > & occupations,
-    const Vector < Tbase > & maximum_occupations
+    const Vector < Tbase > & maximum_occupations,
+    const std::vector< Index > & types={}
 ) 
 ```
 
@@ -173,6 +174,9 @@ eps\_k + sum\_l H\_kl dn\_l = mu, sum\_l dn\_l = 0,
 
 
 which is the bordered system solved here. Two things follow from writing it this way. mu comes out of the solve instead of being averaged over the fractional orbitals, and taking an orbital out of the active set is the deletion of a row and a column  which is what makes the bound handling expressible at all. In the transfer parametrisation the reference orbital appears in every coordinate, so pinning _it_ redefines all of them.
+
+
+`types` gives the particle type of each orbital, counted from zero. Every type conserves its own particle number and has its own mu, so it gets its own border; `H` couples them. An empty `types` means that all orbitals are of one type.
 
 
 If the step drives an occupation past zero or past its maximum, the model is telling us that orbital belongs at the bound. Take the step as far as the bound, pin the orbital there, and solve again over what is left  the standard primal active-set walk, which terminates in at most one pass per orbital. Scaling the whole step back instead, so that nothing ever quite pins, would keep an orbital the model wants empty in the active set indefinitely, creeping toward a bound it never reaches. 

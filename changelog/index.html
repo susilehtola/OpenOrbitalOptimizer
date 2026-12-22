@@ -1774,6 +1774,13 @@
       Fock builds against the true 272.
 
 #### Bug Fixes
+* The occupation refinement moves all particle types in one step. It used
+  to move them one at a time, although moving one spin shifts the orbital
+  energies of the other, so with fractional occupations in both it made
+  little progress and could run out of sweeps. On 334 model systems with
+  two coupled particle types, 87 % now reach the target residual instead
+  of 55 %, in about half the Fock builds. Nothing changes when only one
+  particle type has occupations to refine.
 * ``add_entry`` checks a Fock build before storing it. A build with a
   NaN or infinite energy or Fock matrix was refused with an exception but
   stayed in the history, where a caller that caught the exception would

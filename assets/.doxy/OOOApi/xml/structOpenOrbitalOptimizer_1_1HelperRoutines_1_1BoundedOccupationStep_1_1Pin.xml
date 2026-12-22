@@ -41,7 +41,7 @@
         <name>remaining</name>
         <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep::Pin::remaining</qualifiedname>
         <briefdescription>
-<para>orbitals still free afterwards </para>
+<para>orbitals still in play afterwards </para>
         </briefdescription>
         <detaileddescription>
         </detaileddescription>

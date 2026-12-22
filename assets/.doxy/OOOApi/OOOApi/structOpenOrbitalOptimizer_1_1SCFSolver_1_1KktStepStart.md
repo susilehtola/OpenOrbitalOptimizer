@@ -43,6 +43,7 @@
 |  OrbitalOccupations&lt; Tbase &gt; | [**occupations**](#variable-occupations)  <br> |
 |  Tbase | [**residual**](#variable-residual)   = `0`<br> |
 |  [**DensityMatrix**](namespaceOpenOrbitalOptimizer.md#typedef-densitymatrix)&lt; Torb, Tbase &gt; | [**state**](#variable-state)  <br> |
+|  std::vector&lt; [**Index**](namespaceOpenOrbitalOptimizer.md#typedef-index) &gt; | [**types**](#variable-types)  <br>_Particle type of each active orbital._  |
 
 
 
@@ -90,7 +91,7 @@
 ## Detailed Description
 
 
-The iterate one particle type's step starts from, with the orbitals the step may move particles between. 
+The iterate a step starts from, with the orbitals the step may move particles between. 
 
 
     
@@ -196,6 +197,20 @@ Tbase OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::KktStepStart::residual;
 
 ```C++
 DensityMatrix<Torb, Tbase> OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::KktStepStart::state;
+```
+
+
+
+
+<hr>
+
+
+
+### variable types 
+
+_Particle type of each active orbital._ 
+```C++
+std::vector<Index> OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::KktStepStart::types;
 ```
 
 

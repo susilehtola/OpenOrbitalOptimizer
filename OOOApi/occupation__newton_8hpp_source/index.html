@@ -1011,28 +1011,41 @@ namespace OpenOrbitalOptimizer {
   BoundedOccupationStep&lt;Tbase&gt; bounded_occupation_step(
       const Matrix&lt;Tbase&gt; &amp; H, const Vector&lt;Tbase&gt; &amp; energies,
       const Vector&lt;Tbase&gt; &amp; occupations,
-      const Vector&lt;Tbase&gt; &amp; maximum_occupations) {
+      const Vector&lt;Tbase&gt; &amp; maximum_occupations,
+      const std::vector&lt;Index&gt; &amp; types = {}) {
     const Index n = energies.size();
+    const auto type_of = [&amp;](Index k) { return types.empty() ? Index(0) : types[k]; };
+    Index ntypes = 0;
+    for(Index k = 0; k &lt; n; k++) ntypes = std::max(ntypes, type_of(k) + 1);
     std::vector&lt;bool&gt; pinned(n, false);
     BoundedOccupationStep&lt;Tbase&gt; result;
     result.step = Vector&lt;Tbase&gt;::Zero(n);
     Vector&lt;Tbase&gt; eps_model = energies;
     for(Index round = 0; round &lt; n; round++) {
+      // An orbital with no other of its type to exchange with stays put.
+      std::vector&lt;Index&gt; free_of_type(ntypes, 0);
+      for(Index k = 0; k &lt; n; k++)
+        if(!pinned[k]) free_of_type[type_of(k)]++;
+      std::vector&lt;Index&gt; border(ntypes, -1);
+      Index nborder = 0;
+      for(Index t = 0; t &lt; ntypes; t++)
+        if(free_of_type[t] &gt;= 2) border[t] = nborder++;
       std::vector&lt;Index&gt; free_idx;
       for(Index k = 0; k &lt; n; k++)
-        if(!pinned[k]) free_idx.push_back(k);
+        if(!pinned[k] &amp;&amp; border[type_of(k)] &gt;= 0) free_idx.push_back(k);
       const Index nf = (Index) free_idx.size();
-      if(nf &lt; 2) break;
+      if(nf == 0) break;
 
       // [ H  -1 ] [ dn ]   [ -eps ]
-      // [ 1^T 0 ] [ mu ] = [   0  ]
-      Matrix&lt;Tbase&gt; system = Matrix&lt;Tbase&gt;::Zero(nf + 1, nf + 1);
-      Vector&lt;Tbase&gt; rhs = Vector&lt;Tbase&gt;::Zero(nf + 1);
+      // [ 1^T 0 ] [ mu ] = [   0  ]   with one border per type
+      Matrix&lt;Tbase&gt; system = Matrix&lt;Tbase&gt;::Zero(nf + nborder, nf + nborder);
+      Vector&lt;Tbase&gt; rhs = Vector&lt;Tbase&gt;::Zero(nf + nborder);
       for(Index a = 0; a &lt; nf; a++) {
         for(Index b = 0; b &lt; nf; b++)
           system(a, b) = H(free_idx[a], free_idx[b]);
-        system(a, nf) = Tbase(-1);
-        system(nf, a) = Tbase(1);
+        const Index t = nf + border[type_of(free_idx[a])];
+        system(a, t) = Tbase(-1);
+        system(t, a) = Tbase(1);
         rhs(a) = -eps_model(free_idx[a]);
       }
       const Vector&lt;Tbase&gt; solution = system.fullPivLu().solve(rhs);
@@ -1065,7 +1078,9 @@ namespace OpenOrbitalOptimizer {
       if(blocking &lt; 0) break;
 
       pinned[blocking] = true;
-      result.pins.push_back({blocking, direction(blocking) &gt; 0, nf - 1});
+      // The last partner of a pinned orbital goes out of play with it.
+      const Index lost = free_of_type[type_of(blocking)] == 2 ? 2 : 1;
+      result.pins.push_back({blocking, direction(blocking) &gt; 0, nf - lost});
     }
     return result;
   }

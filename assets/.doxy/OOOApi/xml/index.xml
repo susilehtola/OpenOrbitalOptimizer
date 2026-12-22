@@ -61,7 +61,7 @@
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot_1a22300be0b7bd4efaa850a0a1fed544ba" kind="variable"><name>old_energy</name></member>
   </compound>
   <compound refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement" kind="struct"><name>OpenOrbitalOptimizer::SCFSolver::KktRefinement</name>
-    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement_1a57024eac2a133e12303fdb5adfa5f275" kind="variable"><name>curvature</name></member>
+    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement_1aaf08baf17f4e043d3e439148140fa3dc" kind="variable"><name>curvature</name></member>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement_1a0f90af178ab1cd95ec29f9e508431d18" kind="variable"><name>entry_energy</name></member>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement_1ac8e506de29afe09bcb4d1743cf75ba95" kind="variable"><name>trust</name></member>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement_1acccb68f39920e64a27abca0428e4a576" kind="variable"><name>improved</name></member>
@@ -77,6 +77,7 @@
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1afc720f0ab3c724d597b5533ed02d0528" kind="variable"><name>occupations</name></member>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1a8f64d2403be52cb8dc9c5d476ab463ae" kind="variable"><name>active</name></member>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1a3e4ccfbae9d3649c830063a8d58b4178" kind="variable"><name>eps_active</name></member>
+    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1a0e804f161d54cac19f046df71b1d8e46" kind="variable"><name>types</name></member>
   </compound>
   <compound refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1LBFGSState" kind="struct"><name>OpenOrbitalOptimizer::SCFSolver::LBFGSState</name>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1LBFGSState_1a0f017f39ee29788b7f60e5babd8e9a68" kind="variable"><name>s</name></member>
@@ -471,12 +472,12 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a0e8be013e5c0d242c781818dba11580d" kind="function"><name>aufbau_cleanup_step</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a41383a2a312e6d412404febe24b8ec00" kind="function"><name>save_history_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1adf18f45fccdb581562b1fca646ef0460" kind="function"><name>restore_history_</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1adc8639ec31429aaadf31ffc270d49439" kind="function"><name>choose_kkt_active_set_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a52d11452bf2c096aaadd30f3e06c55f5" kind="function"><name>add_kkt_active_set_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a0ff8269a6c1a229836b51d3f9e5ec648" kind="function"><name>active_energies_at_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1acb38ed647e7a7b860ad63c7794258435" kind="function"><name>probe_occupation_curvature_</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a7d7fdf8a38ecb64e3abcf4a4890e151a" kind="function"><name>update_occupation_curvature_</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1afb61cf200d759f97fb678a2caf698c6a" kind="function"><name>try_occupation_step_</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a011381a0acfcf65737657ded69a29552" kind="function"><name>refine_particle_occupations_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a6bf4dd35c9c41f9eb597d2d9a95f0ceb" kind="function"><name>update_occupation_curvature_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a601ebfb22d2f5bd9741e59e387efbdc5" kind="function"><name>try_occupation_step_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a5146fbd1eceec51810f9b84a9966ae1f" kind="function"><name>refine_occupations_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a4737a55559c878cc008637fcfa5faaf8" kind="function"><name>kkt_occupation_refinement_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a2eee17eaafc4a9e013c7e8ea5fc7894a" kind="function"><name>log_occupation_iterate_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a66ddbb3617d91a0e7b973d593e7fa87b" kind="function"><name>start_run_</name></member>
@@ -656,7 +657,7 @@
     <member refid="simplex__weights_8hpp_1acd24a90d4f59dbddfde30402be9cff0ba156ecc15f503372b5497d5150ab68b03" kind="enumvalue"><name>trivial</name></member>
     <member refid="simplex__weights_8hpp_1acd24a90d4f59dbddfde30402be9cff0ba7de33615d7fbc1cb7bc608d12f1993d2" kind="enumvalue"><name>converged</name></member>
     <member refid="simplex__weights_8hpp_1acd24a90d4f59dbddfde30402be9cff0ba62922caac3e1f4285efbc93bcb32b397" kind="enumvalue"><name>iteration_cap</name></member>
-    <member refid="occupation__newton_8hpp_1a4845d4e973399ce0a8d6122b6d57919c" kind="function"><name>bounded_occupation_step</name></member>
+    <member refid="occupation__newton_8hpp_1a762acf888c062462119378e2d00e06e2" kind="function"><name>bounded_occupation_step</name></member>
     <member refid="occupation__newton_8hpp_1a62adea07adde88ccc3297d5778c03b20" kind="function"><name>symmetric_rank_one_update</name></member>
     <member refid="polytope__qp_8hpp_1add41e44a74de472af3b37fee3e361adf" kind="function"><name>solve_polytope_qp</name></member>
     <member refid="scfsolver_8hpp_1a704ae00a02123022e82b83c79c96bfe3" kind="function"><name>fit_cubic_polynomial_with_derivatives</name></member>

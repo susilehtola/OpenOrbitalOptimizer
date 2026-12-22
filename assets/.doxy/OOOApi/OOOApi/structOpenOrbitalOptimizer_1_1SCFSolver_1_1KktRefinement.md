@@ -37,7 +37,7 @@
 | ---: | :--- |
 |  [**DensityMatrix**](namespaceOpenOrbitalOptimizer.md#typedef-densitymatrix)&lt; Torb, Tbase &gt; | [**accepted\_density**](#variable-accepted_density)  <br> |
 |  [**FockBuilderReturn**](namespaceOpenOrbitalOptimizer.md#typedef-fockbuilderreturn)&lt; Torb, Tbase &gt; | [**accepted\_fock**](#variable-accepted_fock)  <br> |
-|  std::vector&lt; OccupationCurvature &gt; | [**curvature**](#variable-curvature)  <br>_One record per particle type._  |
+|  OccupationCurvature | [**curvature**](#variable-curvature)  <br> |
 |  Tbase | [**entry\_energy**](#variable-entry_energy)   = `0`<br> |
 |  bool | [**improved**](#variable-improved)   = `false`<br>_The iterate of the last accepted step, once there is one._  |
 |  Tbase | [**trust**](#variable-trust)   = `0`<br>_Largest change of an occupation in one step._  |
@@ -125,9 +125,8 @@ FockBuilderReturn<Torb, Tbase> OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::K
 
 ### variable curvature 
 
-_One record per particle type._ 
 ```C++
-std::vector<OccupationCurvature> OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::KktRefinement::curvature;
+OccupationCurvature OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::KktRefinement::curvature;
 ```
 
 

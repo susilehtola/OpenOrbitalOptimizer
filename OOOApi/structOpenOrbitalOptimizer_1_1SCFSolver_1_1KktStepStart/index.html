@@ -1084,6 +1084,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#variable-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        variable types
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1150,10 +1161,14 @@
 <td style="text-align: right;"><a href="../namespaceOpenOrbitalOptimizer/#typedef-densitymatrix"><strong>DensityMatrix</strong></a>&lt; Torb, Tbase &gt;</td>
 <td style="text-align: left;"><a href="#variable-state"><strong>state</strong></a>  <br></td>
 </tr>
+<tr>
+<td style="text-align: right;">std::vector&lt; <a href="../namespaceOpenOrbitalOptimizer/#typedef-index"><strong>Index</strong></a> &gt;</td>
+<td style="text-align: left;"><a href="#variable-types"><strong>types</strong></a>  <br><em>Particle type of each active orbital.</em></td>
+</tr>
 </tbody>
 </table>
 <h2 id="detailed-description">Detailed Description</h2>
-<p>The iterate one particle type's step starts from, with the orbitals the step may move particles between. </p>
+<p>The iterate a step starts from, with the orbitals the step may move particles between. </p>
 <h2 id="public-attributes-documentation">Public Attributes Documentation</h2>
 <h3 id="variable-c_pseudo">variable C_pseudo</h3>
 <p><em>Pseudo-canonical orbitals and their energies.</em> </p>
@@ -1194,6 +1209,12 @@
 
 <h3 id="variable-state">variable state</h3>
 <pre><code class="language-C++">DensityMatrix&lt;Torb, Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::KktStepStart::state;
+</code></pre>
+<hr>
+
+<h3 id="variable-types">variable types</h3>
+<p><em>Particle type of each active orbital.</em> </p>
+<pre><code class="language-C++">std::vector&lt;Index&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::KktStepStart::types;
 </code></pre>
 <hr>
 

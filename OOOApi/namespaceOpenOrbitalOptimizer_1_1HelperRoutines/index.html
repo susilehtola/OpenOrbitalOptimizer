@@ -1244,7 +1244,7 @@
 </tr>
 <tr>
 <td style="text-align: right;"><a href="../structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep/"><strong>BoundedOccupationStep</strong></a>&lt; Tbase &gt;</td>
-<td style="text-align: left;"><a href="#function-bounded_occupation_step"><strong>bounded_occupation_step</strong></a> (const <a href="../namespaceOpenOrbitalOptimizer/#typedef-matrix"><strong>Matrix</strong></a>&lt; Tbase &gt; &amp; H, const <a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt; &amp; energies, const <a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt; &amp; occupations, const <a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt; &amp; maximum_occupations) <br></td>
+<td style="text-align: left;"><a href="#function-bounded_occupation_step"><strong>bounded_occupation_step</strong></a> (const <a href="../namespaceOpenOrbitalOptimizer/#typedef-matrix"><strong>Matrix</strong></a>&lt; Tbase &gt; &amp; H, const <a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt; &amp; energies, const <a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt; &amp; occupations, const <a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt; &amp; maximum_occupations, const std::vector&lt; <a href="../namespaceOpenOrbitalOptimizer/#typedef-index"><strong>Index</strong></a> &gt; &amp; types={}) <br></td>
 </tr>
 <tr>
 <td style="text-align: right;">std::pair&lt; T, T &gt;</td>
@@ -1315,13 +1315,15 @@ BoundedOccupationStep &lt; Tbase &gt; OpenOrbitalOptimizer::HelperRoutines::boun
     const Matrix &lt; Tbase &gt; &amp; H,
     const Vector &lt; Tbase &gt; &amp; energies,
     const Vector &lt; Tbase &gt; &amp; occupations,
-    const Vector &lt; Tbase &gt; &amp; maximum_occupations
+    const Vector &lt; Tbase &gt; &amp; maximum_occupations,
+    const std::vector&lt; Index &gt; &amp; types={}
 ) 
 </code></pre>
 <p>Newton step to occupations at which the orbitals share a chemical potential, within the bounds on each occupation. <code>H</code> holds the derivatives of the orbital energies by the occupations.</p>
 <p>The step is expressed in the occupations themselves, with the particle number carried by an explicit multiplier, rather than as transfers against one chosen orbital. What we want is the point where every orbital shares a chemical potential,</p>
 <p>eps_k + sum_l H_kl dn_l = mu, sum_l dn_l = 0,</p>
 <p>which is the bordered system solved here. Two things follow from writing it this way. mu comes out of the solve instead of being averaged over the fractional orbitals, and taking an orbital out of the active set is the deletion of a row and a column  which is what makes the bound handling expressible at all. In the transfer parametrisation the reference orbital appears in every coordinate, so pinning <em>it</em> redefines all of them.</p>
+<p><code>types</code> gives the particle type of each orbital, counted from zero. Every type conserves its own particle number and has its own mu, so it gets its own border; <code>H</code> couples them. An empty <code>types</code> means that all orbitals are of one type.</p>
 <p>If the step drives an occupation past zero or past its maximum, the model is telling us that orbital belongs at the bound. Take the step as far as the bound, pin the orbital there, and solve again over what is left  the standard primal active-set walk, which terminates in at most one pass per orbital. Scaling the whole step back instead, so that nothing ever quite pins, would keep an orbital the model wants empty in the active set indefinitely, creeping toward a bound it never reaches. </p>
 <hr>
 

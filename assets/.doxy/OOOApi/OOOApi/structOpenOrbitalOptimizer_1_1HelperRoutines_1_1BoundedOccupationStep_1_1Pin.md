@@ -37,7 +37,7 @@ _An occupation that reached a bound during the walk._
 | Type | Name |
 | ---: | :--- |
 |  [**Index**](namespaceOpenOrbitalOptimizer.md#typedef-index) | [**orbital**](#variable-orbital)  <br>_which one_  |
-|  [**Index**](namespaceOpenOrbitalOptimizer.md#typedef-index) | [**remaining**](#variable-remaining)  <br>_orbitals still free afterwards_  |
+|  [**Index**](namespaceOpenOrbitalOptimizer.md#typedef-index) | [**remaining**](#variable-remaining)  <br>_orbitals still in play afterwards_  |
 |  bool | [**upper**](#variable-upper)  <br>_full rather than empty_  |
 
 
@@ -104,7 +104,7 @@ Index OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep< Tbase >::Pin:
 
 ### variable remaining 
 
-_orbitals still free afterwards_ 
+_orbitals still in play afterwards_ 
 ```C++
 Index OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep< Tbase >::Pin::remaining;
 ```
