@@ -5784,7 +5784,7 @@ namespace OpenOrbitalOptimizer {
     }
 
     /// List of occupied orbitals
-    std::vector<IndexVector> occupied_orbitals(const OrbitalOccupations<Tbase> & occupations) {
+    std::vector<IndexVector> occupied_orbitals(const OrbitalOccupations<Tbase> & occupations) const {
       std::vector<IndexVector> occ_idx(occupations.size());
       for(size_t l=0;l<occupations.size();l++) {
         occ_idx[l]=find_indices_where(occupations[l], [this](Tbase v){ return v >= occupied_threshold_; });
@@ -8365,6 +8365,634 @@ namespace OpenOrbitalOptimizer {
       }
     }
 
+    /// The three kinds of step ``run()`` moves between.
+    enum class StepKind { DIIS, ODA, OrbitalRotation };
+
+    /// What ``run()`` does after a branch of its loop has been handled.
+    /// ``Proceed`` carries on with the current iteration, ``Resume``
+    /// starts the next one from the current iterate, and ``Stop``
+    /// leaves the loop.
+    enum class LoopAction { Proceed, Resume, Stop };
+
+    /// Snapshot of the pseudo-canonical orbitals,
+    /// canonical-orbital energies, and equal-occupation sub-block
+    /// partition captured at the start of each ODA -> orbital-rotation
+    /// burst. After every rotation step the new pseudo-canonical
+    /// energies are compared against this snapshot to detect events
+    /// the rotation step itself cannot see: (i) a sign flip of
+    /// eps_i - eps_j for two differently-occupied orbitals (level
+    /// crossing across an occupation boundary), or (ii) an orbital
+    /// that has lost majority overlap with its initial equal-
+    /// occupation sub-block (qualitative change of orbital
+    /// character). Either trip ends the burst and hands control back
+    /// through the {DIIS, ODA} preference list so occupations can be
+    /// re-evaluated.
+    struct BurstWatch {
+      Orbitals<Torb> C_pseudo;
+      OrbitalEnergies<Tbase> eps;
+      OrbitalOccupations<Tbase> occ;
+      /// Per block: list of (i, j, eps_i - eps_j at burst start) for
+      /// every differently-occupied (i, j) pair, i < j. A pair trips
+      /// tripwire 1 when |delta_t - delta_0| exceeds
+      /// optimal_damping_degeneracy_threshold_, i.e. the gap has moved
+      /// by more than the energy window ODA uses to cluster orbitals.
+      std::vector<std::vector<std::tuple<Index, Index, Tbase>>> diff_occ_pairs;
+      /// Per block: index map orbital -> equal-occupation sub-block id
+      /// at burst start. Two orbitals share an id iff their occupations
+      /// differ by less than occupation_change_threshold_.
+      std::vector<IndexVector> subblock_id;
+    };
+
+    /// Everything one call of ``run()`` carries between its iterations,
+    /// apart from the iterate itself.
+    struct RunState {
+      /// Methods the caller allows.
+      AllowedMethods allowed;
+      /// Kind of step the next iteration takes.
+      StepKind step = StepKind::DIIS;
+      size_t iteration = 0;
+      /// Consecutive DIIS steps that have not lowered the energy.
+      int failed_iterations = 0;
+      /// Number of orbital-rotation steps still owed by the current
+      /// ODA -> orbital-rotation burst, budgeted by
+      /// orbital_rotation_steps_after_oda_ at the ODA transition.
+      size_t rotation_steps_remaining = 0;
+      BurstWatch burst;
+      /// For termination when DIIS is not in the allowed set: whether
+      /// ODA / the orbital rotation have failed since the most recent
+      /// successful step. The loop exits when every allowed non-DIIS
+      /// method has failed in succession.
+      bool oda_failed = false;
+      bool rotation_failed = false;
+      /// Whether the "gradient converged, occupations have not" notice
+      /// has already been given at full volume this run.
+      bool occupations_blocked_reported = false;
+      /// Whether the loop was left because every method had failed, as
+      /// opposed to running out of iterations.
+      bool stopped_on_stall = false;
+      /// Iterations the stall rescue gave back. The rescue restarts from
+      /// a better history entry instead of taking a step, so the
+      /// iteration it spends buys no SCF progress; charging the caller
+      /// for it would let a rescue on the last iteration end the run on
+      /// an entry whose convergence was never judged. Capped so that
+      /// ``maximum_iterations`` still bounds the work: a rescue needs a
+      /// history of more than one entry, and leaves one behind, so it
+      /// cannot fire again until a step has added one.
+      size_t rescue_iterations = 0;
+      static constexpr size_t maximum_rescue_iterations = 2;
+
+      /// DIIS error of the current iterate, in the norm of
+      /// ``error_norm_`` and as the largest element.
+      Tbase diis_error = 0;
+      Tbase diis_max_error = 0;
+      /// Data to pass to the callback function.
+      std::map<std::string, std::any> callback_data;
+
+      /// First kind of step in ``preferences`` that is allowed.
+      StepKind pick_next(std::initializer_list<StepKind> preferences,
+                         StepKind fallback) const {
+        for(auto k : preferences) {
+          if((k == StepKind::DIIS && allowed.diis) ||
+             (k == StepKind::ODA  && allowed.oda)  ||
+             (k == StepKind::OrbitalRotation && allowed.orbital_rotation()))
+            return k;
+        }
+        return fallback;
+      }
+    };
+
+    /// Validate the settings a run depends on, freeze the noise floor, and
+    /// choose the first kind of step.
+    RunState start_run_() {
+      // Dump the current settings once at the top of run() so a
+      // verbosity 10 trace records exactly what the solver was
+      // configured with. Route through log_stream_ so the message
+      // ends up on the caller's log sink instead of unconditionally
+      // on stdout, and skip the (non-trivial) catalog walk when the
+      // gate is closed.
+      if(auto ls = log_stream_(10); ls.enabled())
+        print_settings(ls.stream());
+
+      RunState rs;
+      rs.allowed = parse_method_string(methods_);
+      if(frozen_occupations_)
+        rs.allowed.oda = false;  // occupations are pinned; ODA cannot move them
+
+      // Freeze the roundoff noise floor of the DIIS residual from the
+      // initial Fock. The basis conditioning is dominated by the
+      // one-electron part so this barely moves during the run.
+      noise_floor_ = compute_noise_floor();
+      if(verbosity_ > 0 && noise_safety_factor_ > 0 &&
+         convergence_threshold_ < noise_safety_factor_ * noise_floor_) {
+        log_(1, "Warning: convergence threshold %e is below %g x arithmetic "
+               "noise floor %e Eh (epsilon=%e); clamping effective "
+               "threshold to %e.\n",
+               (double) convergence_threshold_.get(),
+               (double) noise_safety_factor_.get(),
+               (double) noise_floor_.get(),
+               (double) std::numeric_limits<Tbase>::epsilon(),
+               (double) (noise_safety_factor_ * noise_floor_));
+      }
+
+      // Initial state: prefer DIIS, then ODA, then the orbital-rotation
+      // step (CG or LBFGS). The chosen state is guaranteed to be
+      // allowed by the parser above.
+      rs.step = rs.allowed.diis ? StepKind::DIIS
+              : rs.allowed.oda  ? StepKind::ODA
+                                : StepKind::OrbitalRotation;
+
+      old_energy_ = Tbase(0);
+      return rs;
+    }
+
+    /// Tell the caller which step is about to be taken, or how the run
+    /// ended.
+    void announce_step_(RunState & rs, const std::string & step) const {
+      rs.callback_data["step"] = step;
+      if(callback_function_)
+        callback_function_(rs.callback_data);
+    }
+
+    /// Record the current iterate as the start of an orbital-rotation
+    /// burst.
+    void start_burst_watch_(BurstWatch & burst) const {
+      burst.occ = get_orbital_occupations();
+      pseudo_canonicalise_current_(burst.C_pseudo, burst.eps);
+      size_t nblk = burst.C_pseudo.size();
+      burst.diff_occ_pairs.assign(nblk, {});
+      burst.subblock_id.assign(nblk, IndexVector());
+      for(size_t b = 0; b < nblk; b++) {
+        if(burst.eps[b].size() == 0) continue;
+        Index n_b = burst.eps[b].size();
+        burst.subblock_id[b] = IndexVector::Zero(n_b);
+        // Build sub-block ids by single-pass grouping on occupation.
+        std::vector<bool> used(n_b, false);
+        Index next_id = 0;
+        for(Index i = 0; i < n_b; i++) {
+          if(used[i]) continue;
+          burst.subblock_id[b](i) = next_id;
+          used[i] = true;
+          for(Index j = i + 1; j < n_b; j++)
+            if(!used[j] &&
+               std::abs(burst.occ[b](i) - burst.occ[b](j)) < occupation_change_threshold_) {
+              burst.subblock_id[b](j) = next_id;
+              used[j] = true;
+            }
+          next_id++;
+        }
+        // Differently-occupied pairs.
+        for(Index i = 0; i < n_b; i++)
+          for(Index j = i + 1; j < n_b; j++)
+            if(burst.subblock_id[b](i) != burst.subblock_id[b](j)) {
+              Tbase delta0 = burst.eps[b](i) - burst.eps[b](j);
+              burst.diff_occ_pairs[b].emplace_back(i, j, delta0);
+            }
+      }
+    }
+
+    /// Whether the orbitals have changed enough since the start of the
+    /// burst that the occupations need to be re-evaluated.
+    bool burst_watch_tripped_(const BurstWatch & burst) const {
+      // Minimum allowed sub-block-span overlap; falling below this for
+      // any orbital ends the burst.
+      const Tbase subblock_overlap_floor = Tbase(0.8);
+
+      if(burst.C_pseudo.empty()) return false;
+      const auto occ_now = get_orbital_occupations();
+      // Reuse the cached pseudo-canonicalisation only when the occupations
+      // are bit-for-bit identical to burst.occ (which holds throughout any
+      // fixed-occupation orbital-rotation burst). A looser per-element
+      // tolerance could miss a pairwise difference crossing
+      // occupation_change_threshold_ and split an equal-occupation group.
+      bool same_occ = (occ_now.size() == burst.occ.size());
+      for(size_t b = 0; same_occ && b < occ_now.size(); b++) {
+        if(occ_now[b].size() != burst.occ[b].size() || occ_now[b] != burst.occ[b])
+          same_occ = false;
+      }
+      Orbitals<Torb> C_pseudo_now;
+      OrbitalEnergies<Tbase> eps_now;
+      if(same_occ) {
+        pseudo_canonicalise_current_(C_pseudo_now, eps_now);
+      } else {
+        const auto C_now = get_orbitals();
+        const auto F_now = get_fock_matrix();
+        pseudo_canonicalise_(C_now, F_now, burst.occ, C_pseudo_now, eps_now);
+      }
+
+      // Tripwire 1: any differently-occupied pair's canonical-energy
+      // gap has moved by more than ODA's degeneracy threshold.
+      for(size_t b = 0; b < burst.diff_occ_pairs.size(); b++) {
+        for(const auto & p : burst.diff_occ_pairs[b]) {
+          Index i = std::get<0>(p);
+          Index j = std::get<1>(p);
+          Tbase delta0 = std::get<2>(p);
+          Tbase deltat = eps_now[b](i) - eps_now[b](j);
+          if(std::abs(deltat - delta0) > optimal_damping_degeneracy_threshold_) {
+            log_(5, "Burst exit: block %zu orbitals %u, %u have a "
+                   "canonical-energy gap shift %+e Eh (> threshold %e Eh).\n",
+                   b, (unsigned) i, (unsigned) j,
+                   (double) (deltat - delta0), (double) (optimal_damping_degeneracy_threshold_.get()));
+            return true;
+          }
+        }
+      }
+
+      // Tripwire 2: any orbital has lost majority overlap with its
+      // initial equal-occupation sub-block.
+      for(size_t b = 0; b < burst.C_pseudo.size(); b++) {
+        if(burst.C_pseudo[b].cols() == 0) continue;
+        Matrix<Torb> ovl = C_pseudo_now[b].adjoint() * burst.C_pseudo[b];
+        Index n_b = burst.C_pseudo[b].cols();
+        for(Index i = 0; i < n_b; i++) {
+          Index sid = burst.subblock_id[b](i);
+          Tbase span_w = 0;
+          for(Index j = 0; j < n_b; j++)
+            if(burst.subblock_id[b](j) == sid)
+              span_w += std::norm(ovl(i, j));
+          if(span_w < subblock_overlap_floor) {
+            log_(5, "Burst exit: block %zu orbital %u has sub-block "
+                   "overlap %.3f < %.3f.\n",
+                   b, (unsigned) i, (double) (span_w), (double) (subblock_overlap_floor));
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    /// Measure the current iterate, print the iteration line, and collect
+    /// the callback data.
+    void begin_iteration_(RunState & rs) const {
+      // Compute DIIS error
+      rs.diis_error = diis_error_norm();
+      rs.diis_max_error = diis_error_vector(0).template lpNorm<Eigen::Infinity>();
+      Tbase dE = get_energy() - old_energy_;
+
+      // Data to pass to callback function
+      rs.callback_data.clear();
+      rs.callback_data["iter"] = rs.iteration;
+      rs.callback_data["nfock"] = number_of_fock_evaluations_;
+      rs.callback_data["E"] = get_energy();
+      rs.callback_data["dE"] = get_energy() - old_energy_;
+      rs.callback_data["diis_error"] = rs.diis_error;
+      rs.callback_data["diis_max_error"] = rs.diis_max_error;
+
+      log_(5, "\n\n");
+      log_(1, "Iteration %i: %i Fock evaluations energy % .10f change % e DIIS error vector %s norm %e\n", (int) rs.iteration, (int) number_of_fock_evaluations_, (double) (get_energy()), (double) (dE), error_norm_.get().c_str(), (double) (rs.diis_error));
+      log_(5, "History size %i\n",(int) orbital_history_.size());
+      if(verbosity_>=5)
+        log_(5, "Occupations: particle-number error %e, Aufbau error %e,"
+                " Fermi-level error %e\n",
+             (double) (particle_number_error()), (double) (aufbau_error()),
+             (double) (fermi_level_error()));
+      if(verbosity_>=5) {
+        const auto occupations = get_orbital_occupations();
+        auto occ_idx(occupied_orbitals(occupations));
+        for(size_t l=0;l<occ_idx.size();l++) {
+          if(occ_idx[l].size())
+            log_stream_(5) << block_descriptions_[l] + " occupations: " << occupations[l].head(occ_idx[l].maxCoeff()+1).transpose() << std::endl;
+        }
+      }
+    }
+
+    /// Handle an iterate whose orbital gradient has converged: confirm it
+    /// against the full skeleton set, settle the occupations, and decide
+    /// whether the run is over.
+    LoopAction finish_converged_(RunState & rs) {
+      // When the collapsed skeleton set has been driving descent
+      // for this SCF run, run one full-skeleton ODA step to
+      // confirm the reduced fixed point is also stationary in
+      // the full skeleton set. Skip the check when the last ODA
+      // step already used the full skeletons (nothing new to
+      // verify) or when ODA is disallowed. Sub-noise energy
+      // drops are rejected on the same tolerance the trust-
+      // region refit loop uses -- otherwise a "descent" of a few
+      // times machine epsilon per iteration keeps the SCF
+      // spinning at the arithmetic floor.
+      if(rs.allowed.oda && last_oda_via_collapsed_) {
+        const Tbase E_before = get_energy();
+        const bool descended = optimal_damping_step(/*force_full=*/true);
+        const Tbase actual_descent = E_before - get_energy();
+        const Tbase min_useful_descent = minimum_useful_descent_();
+        if(descended && actual_descent > min_useful_descent) {
+          log_(5, "Full-skeleton ODA found a %e Eh descent after "
+                  "convergence; resuming SCF.\n", (double) (actual_descent));
+          // Same post-ODA transition preference the state
+          // machine uses after a normal ODA step: relax at the
+          // new occupations before revisiting DIIS.
+          rs.step = rs.pick_next({StepKind::OrbitalRotation, StepKind::DIIS},
+                               StepKind::ODA);
+          return LoopAction::Resume;
+        }
+        if(descended)
+          log_(5, "Full-skeleton ODA descent %e below noise threshold %e; "
+                  "treating as converged.\n",
+                  (double) (actual_descent), (double) (min_useful_descent));
+      }
+      // The iterate is a mixed density, whose natural occupations
+      // are only Aufbau up to the residual mixing. Report the
+      // Aufbau filling of the converged Fock matrix instead, when
+      // it does not cost energy.
+      const bool cleanup_adopted =
+        aufbau_cleanup_step(rs.allowed, /*must_stay_converged=*/true);
+
+      // Occupation space is judged after the cleanup, never
+      // before: the cleanup is the step that puts the occupations
+      // right, so testing ahead of it would block on an error
+      // nothing has yet been able to fix.
+      //
+      // A cleanup that ran and was refused is the end of the road:
+      // the same attempt would be made and refused on every
+      // further pass, so blocking on the occupations would spin to
+      // maximum_iterations. Report what is being
+      // handed back and stop.
+      if(!cleanup_adopted && !occupations_converged())
+        log_(0, "Warning: converged occupations carry %e outside the "
+                "Fermi-level window, above the %e threshold, and the "
+                "Aufbau cleanup did not improve on them.\n",
+             (double) (aufbau_error()),
+             (double) (aufbau_convergence_threshold_.get()));
+
+      if(cleanup_adopted && !occupations_converged()) {
+        // Said once at the volume of the iteration line, then
+        // demoted, so the extra iterations read as a stated
+        // reason rather than as a stall.
+        log_(rs.occupations_blocked_reported ? 5 : 1,
+             "Orbital gradient converged, but %e of occupation sits "
+             "outside the Fermi-level window (threshold %e); "
+             "continuing.\n",
+             (double) (aufbau_error()),
+             (double) (aufbau_convergence_threshold_.get()));
+        rs.occupations_blocked_reported = true;
+        // Occupations are ODA's business, so hand it the next step
+        // when it is available.
+        rs.step = rs.pick_next({StepKind::ODA, StepKind::OrbitalRotation},
+                               StepKind::DIIS);
+        return LoopAction::Resume;
+      }
+
+      // Say which it is. The cleanup is adopted on the energy and
+      // does not consult the gradient, so it can settle the
+      // occupations at the cost of the criterion that was met
+      // before it ran. Announcing convergence regardless would
+      // leave the caller holding a state its own converged()
+      // denies, a contradiction the driver sees as an SCF that
+      // both converged and did not.
+      //
+      // Refusing the swap instead is the worse trade, measured:
+      // it is what makes the spin-restricted atom report
+      // occupations 0.13 outside the Fermi-level window as
+      // converged. The settled occupations are worth having; the
+      // claim about the gradient is what gives.
+      if(converged()) {
+        log_(1, "Converged to energy % .10f!\n", (double) (get_energy()));
+      } else {
+        log_(1, "Settled at energy % .10f. The occupation cleanup left"
+                " the gradient at %e, against a threshold of %e: the"
+                " repair costs about g^2/2H, below what the Fock builder"
+                " resolves, so it cannot be recovered by a line"
+                " search.\n",
+             (double) get_energy(), (double) diis_error_norm(),
+             (double) effective_convergence_threshold_());
+      }
+
+      announce_step_(rs, "Converged");
+      return LoopAction::Stop;
+    }
+
+    /// Leave DIIS for another method when it is not getting anywhere.
+    void leave_stalled_diis_(RunState & rs) const {
+      // Pre-step transition: bail out of DIIS if it is stalling or
+      // the DIIS error is so large that A/EDIIS can't be trusted.
+      // Only meaningful when at least one non-DIIS method is allowed.
+      if(rs.step == StepKind::DIIS && (rs.allowed.oda || rs.allowed.orbital_rotation())) {
+        bool stalled =
+          (rs.diis_max_error >= optimal_damping_threshold_) ||
+          (rs.failed_iterations >= oda_restart_steps_);
+        if(stalled) {
+          StepKind next = rs.pick_next({StepKind::ODA, StepKind::OrbitalRotation}, StepKind::DIIS);
+          if(next != rs.step) {
+            if(verbosity_>=5) {
+              const char * nname = next == StepKind::ODA ? "ODA"
+                                 : orbital_rotation_token_(rs.allowed);
+              if(rs.diis_max_error >= optimal_damping_threshold_)
+                log_(5, "Switching DIIS -> %s: DIIS max error %e exceeds threshold %e\n",
+                       nname, (double) (rs.diis_max_error), (double) (optimal_damping_threshold_.get()));
+              else
+                log_(5, "Switching DIIS -> %s: %i consecutive failed DIIS iterations\n",
+                       nname, rs.failed_iterations);
+            }
+            rs.step = next;
+          }
+        }
+      }
+    }
+
+    /// Take an optimal-damping step and choose what follows it.
+    void run_oda_step_(RunState & rs) {
+      log_(5, "Optimal damping step\n");
+      announce_step_(rs, "ODA");
+      bool oda_ok = optimal_damping_step();
+      // Size the orbital-rotation burst: explicit orbital_rotation_steps_after_oda_ if the
+      // user has set it, otherwise the count of orbital-rotation
+      // DOFs at the new iterate that live inside a degenerate
+      // group (sum_p sum_b sum_g N_g (K_g - N_g) at a polytope
+      // vertex; up to K_g (K_g - 1)/2 at an interior point). One
+      // orbital-rotation step is taken as a floor so a trivial polytope still
+      // gets at least the Roothaan relaxation pass after each
+      // ODA call.
+      size_t orbital_rotation_burst = orbital_rotation_steps_after_oda_ > 0
+                          ? orbital_rotation_steps_after_oda_
+                          : std::max<size_t>(last_active_rotation_count_, 1);
+      if(oda_ok) {
+        rs.failed_iterations = 0;
+        rs.oda_failed = rs.rotation_failed = false;
+        if(has_integer_occupations()) {
+          // Polytope optimum sits on a vertex; hand back to DIIS
+          // if available, else fall through the preference list.
+          rs.step = rs.pick_next({StepKind::DIIS, StepKind::OrbitalRotation}, StepKind::ODA);
+        } else {
+          // Fractional polytope-interior optimum; relax the orbital
+          // rotations (CG or L-BFGS) before DIIS gets its turn.
+          rs.step = rs.pick_next({StepKind::OrbitalRotation, StepKind::DIIS}, StepKind::ODA);
+        }
+        rs.rotation_steps_remaining = (rs.step == StepKind::OrbitalRotation) ? orbital_rotation_burst : 0;
+      } else {
+        // Polytope minimum says we can't descend in occupation
+        // space; try orbital rotations next, or DIIS if the
+        // orbital-rotation branch isn't allowed.
+        rs.oda_failed = true;
+        rs.step = rs.pick_next({StepKind::OrbitalRotation, StepKind::DIIS}, StepKind::ODA);
+        rs.rotation_steps_remaining = (rs.step == StepKind::OrbitalRotation) ? orbital_rotation_burst : 0;
+      }
+      if(rs.step == StepKind::OrbitalRotation && rs.rotation_steps_remaining > 1)
+        start_burst_watch_(rs.burst);
+      else
+        rs.burst = BurstWatch();
+    }
+
+    /// Take an orbital-rotation step and choose what follows it.
+    void run_rotation_step_(RunState & rs) {
+      // CG vs L-BFGS vs ARH: exactly one of the three is enabled,
+      // the parser having rejected a request for more than one.
+      log_(5, "%s step (%i remaining in burst)\n",
+           orbital_rotation_name_(rs.allowed),
+           (int) rs.rotation_steps_remaining);
+      announce_step_(rs, orbital_rotation_token_(rs.allowed));
+      bool rotation_ok = orbital_rotation_step_(rs.allowed);
+      if(rotation_ok) {
+        rs.failed_iterations = 0;
+        rs.oda_failed = rs.rotation_failed = false;
+      } else {
+        rs.rotation_failed = true;
+      }
+      if(rs.rotation_steps_remaining > 0)
+        rs.rotation_steps_remaining--;
+      // Stay in the orbital-rotation state only if we still owe
+      // steps from the last ODA AND the line search just succeeded
+      // AND the burst-watch has not flagged a level crossing or
+      // qualitative orbital change. A failed line search means
+      // there is no more descent in the orbital-rotation subspace
+      // at the current occupations, and the next step would just
+      // fail too; a tripped watch means the occupations themselves
+      // are no longer the right Aufbau filling and ODA must be
+      // re-consulted. In either case hand back through the
+      // preference list (DIIS first, then ODA).
+      bool burst_tripped =
+        (rs.rotation_steps_remaining > 0 && rotation_ok)
+          ? burst_watch_tripped_(rs.burst)
+          : false;
+      if(rs.rotation_steps_remaining > 0 && rotation_ok && !burst_tripped) {
+        rs.step = StepKind::OrbitalRotation;
+      } else {
+        rs.rotation_steps_remaining = 0;
+        rs.burst = BurstWatch();
+        rs.step = rs.pick_next({StepKind::DIIS, StepKind::ODA}, StepKind::OrbitalRotation);
+      }
+    }
+
+    /// Take a DIIS extrapolation step.
+    void run_diis_step_(RunState & rs) {
+      // DIIS step. Compute mixing factor (Garza and Scuseria, 2012).
+      Tbase aediis_coeff;
+      if(rs.diis_error < diis_threshold_) {
+        aediis_coeff = Tbase(0);
+      } else if(rs.diis_error < diis_epsilon_) {
+        aediis_coeff = (rs.diis_error-diis_threshold_)/(diis_epsilon_-diis_threshold_);
+      } else {
+        aediis_coeff = Tbase(1);
+      }
+      Vector<Tbase> weights;
+      std::string step;
+      std::tie(weights, step) = minimal_error_sampling_algorithm_weights(aediis_coeff);
+      log_(5, "%s step\n",step.c_str());
+      log_stream_(10) << "Extrapolation weights: " << weights.transpose() << std::endl;
+
+      announce_step_(rs, step);
+
+      if(!attempt_extrapolation(weights)) {
+        log_(10, "Warning: did not go down in energy!\n");
+        rs.failed_iterations++;
+      } else {
+        rs.failed_iterations=0;
+        rs.oda_failed = rs.rotation_failed = false;
+        // The extrapolation moved the iterate, so the recorded
+        // rotation trajectory no longer leads to it.
+        clear_orbital_rotation_history_();
+      }
+      // Stay in DIIS; the pre-step check at the top of the next
+      // iteration will move us to ODA / CG if DIIS keeps stalling.
+      rs.step = StepKind::DIIS;
+    }
+
+    /// Stop the run once every allowed method has failed, unless the
+    /// history holds a converged entry to resume from.
+    LoopAction stop_if_stalled_(RunState & rs) {
+      // Early termination: if DIIS is not in the allowed set, exit
+      // as soon as every allowed non-DIIS method has failed since
+      // the last successful step. With DIIS available, DIIS keeps
+      // retrying until ``maximum_iterations_`` and the loop never
+      // exits early.
+      if(rs.allowed.diis)
+        return LoopAction::Proceed;
+      const bool all_failed =
+        (!rs.allowed.oda || rs.oda_failed) &&
+        (!rs.allowed.orbital_rotation() || rs.rotation_failed);
+      if(!all_failed)
+        return LoopAction::Proceed;
+
+      // Before giving up, stand on the best iterate computed
+      // rather than the cheapest one to reach for.
+      //
+      // The history is ordered by energy and the iterate is its
+      // head, but convergence is judged on the gradient, and the
+      // two part company exactly here: the step stalls because
+      // the energy has gone flat to the arithmetic, and among
+      // iterates whose energies are then indistinguishable the
+      // gradients still differ. A spin-restricted La+ cation
+      // with PBE stalls at a head gradient of 1.06e-6 against a
+      // threshold of 1e-6 while holding an entry at 9.6e-7 --
+      // converged, computed, and passed over because it costs a
+      // fraction of a microhartree.
+      //
+      // Choosing among entries already in hand, and only when
+      // the walk has stopped anyway, so nothing that still had
+      // somewhere to go is affected.
+      if(orbital_history_.size() > 1) {
+        size_t best_index = 0;
+        Tbase best_gradient = diis_error_norm();
+        for(size_t ihist = 1; ihist < orbital_history_.size(); ihist++) {
+          const Tbase gradient = diis_error_norm(ihist);
+          if(gradient < best_gradient) {
+            best_gradient = gradient;
+            best_index = ihist;
+          }
+        }
+        if(best_index != 0) {
+          log_(1, "Stalled at a gradient of %e, but history entry %zu"
+                  " stands at %e; taking that one.\n",
+               (double) rs.diis_error, best_index, (double) best_gradient);
+          const auto density = std::get<0>(orbital_history_[best_index]);
+          const auto fock = std::get<1>(orbital_history_[best_index]);
+          orbital_history_.clear();
+          clear_diis_caches_();
+          add_entry(density, fock);
+          rs.diis_error = best_gradient;
+
+          // The entry taken may be a converged one. Reporting
+          // failure then would throw away the answer the solver
+          // is standing on: measured on a spin-unrestricted La+
+          // cation with PBE, the rescue adopted an entry at
+          // 4.9e-7 against a threshold of 1e-6 and then
+          // announced that every method had failed. Hand it back
+          // to the loop so the convergence path judges it on the
+          // same terms as any other iterate -- cleanup,
+          // occupations and all.
+          //
+          // This terminates. The rescue leaves a one-entry
+          // history, so it cannot fire again until the steps
+          // have added entries, and adding one means they made
+          // progress; if they fail again from here there is
+          // nothing better to find and the report below stands.
+          if(converged()) {
+            log_(1, "The entry taken is converged; resuming.\n");
+            // The methods failed against the iterate the rescue
+            // just replaced, so their verdicts say nothing about
+            // the one it put there.
+            rs.oda_failed = rs.rotation_failed = false;
+            if(rs.rescue_iterations < RunState::maximum_rescue_iterations)
+              rs.rescue_iterations++;
+            return LoopAction::Resume;
+          }
+        }
+      }
+      log_(1, "All allowed SCF methods failed at iteration %i; stopping with DIIS error vector %s norm %e.\n",
+             (int) rs.iteration, error_norm_.get().c_str(), (double) (rs.diis_error));
+      rs.stopped_on_stall = true;
+      announce_step_(rs, "Stalled");
+      return LoopAction::Stop;
+    }
+
   public:
     /// Residual of the conditions the occupations have to satisfy at a
     /// minimum, in energy units.
@@ -8717,583 +9345,30 @@ namespace OpenOrbitalOptimizer {
     /// other subsets terminate early when every allowed method has
     /// failed in succession.
     void run() {
-      // Dump the current settings once at the top of run() so a
-      // verbosity 10 trace records exactly what the solver was
-      // configured with. Route through log_stream_ so the message
-      // ends up on the caller's log sink instead of unconditionally
-      // on stdout, and skip the (non-trivial) catalog walk when the
-      // gate is closed.
-      if(auto ls = log_stream_(10); ls.enabled())
-        print_settings(ls.stream());
-
-      AllowedMethods allowed = parse_method_string(methods_);
-      if(frozen_occupations_)
-        allowed.oda = false;  // occupations are pinned; ODA cannot move them
-
-      // Freeze the roundoff noise floor of the DIIS residual from the
-      // initial Fock. The basis conditioning is dominated by the
-      // one-electron part so this barely moves during the run.
-      noise_floor_ = compute_noise_floor();
-      if(verbosity_ > 0 && noise_safety_factor_ > 0 &&
-         convergence_threshold_ < noise_safety_factor_ * noise_floor_) {
-        log_(1, "Warning: convergence threshold %e is below %g x arithmetic "
-               "noise floor %e Eh (epsilon=%e); clamping effective "
-               "threshold to %e.\n",
-               (double) convergence_threshold_.get(),
-               (double) noise_safety_factor_.get(),
-               (double) noise_floor_.get(),
-               (double) std::numeric_limits<Tbase>::epsilon(),
-               (double) (noise_safety_factor_ * noise_floor_));
-      }
-
-      enum class StepKind { DIIS, ODA, OrbitalRotation };
-
-      // Initial state: prefer DIIS, then ODA, then the orbital-rotation
-      // step (CG or LBFGS). The chosen state is guaranteed to be
-      // allowed by the parser above.
-      StepKind state = allowed.diis ? StepKind::DIIS
-                     : allowed.oda  ? StepKind::ODA
-                                    : StepKind::OrbitalRotation;
-
-      auto pick_next = [&allowed](
-          std::initializer_list<StepKind> preferences, StepKind fallback) {
-        for(auto k : preferences) {
-          if((k == StepKind::DIIS && allowed.diis) ||
-             (k == StepKind::ODA  && allowed.oda)  ||
-             (k == StepKind::OrbitalRotation && allowed.orbital_rotation()))
-            return k;
-        }
-        return fallback;
-      };
-
-      old_energy_ = Tbase(0);
-      int failed_iterations = 0;
-      // Whether the "gradient converged, occupations have not" notice
-      // has already been given at full volume this run.
-      bool occupations_blocked_reported = false;
-      // Whether the loop was left because every method had failed, as
-      // opposed to running out of iterations.
-      bool stopped_on_stall = false;
-      // Number of orbital-rotation steps still owed by the current ODA -> orbital-rotation burst,
-      // budgeted by orbital_rotation_steps_after_oda_ at the ODA transition.
-      size_t orbital_rotation_steps_remaining = 0;
-
-      // Burst-watch state: snapshot of the pseudo-canonical orbitals,
-      // canonical-orbital energies, and equal-occupation sub-block
-      // partition captured at the start of each ODA -> orbital-rotation
-      // burst. After every rotation step the new pseudo-canonical
-      // energies are compared against this snapshot to detect events
-      // the rotation step itself cannot see: (i) a sign flip of
-      // eps_i - eps_j for two differently-occupied orbitals (level
-      // crossing across an occupation boundary), or (ii) an orbital
-      // that has lost majority overlap with its initial equal-
-      // occupation sub-block (qualitative change of orbital
-      // character). Either trip ends the burst and hands control back
-      // through the {DIIS, ODA} preference list so occupations can be
-      // re-evaluated.
-      Orbitals<Torb> burst_C_pseudo;
-      OrbitalEnergies<Tbase> burst_eps;
-      OrbitalOccupations<Tbase> burst_occ;
-      // Per block: list of (i, j, eps_i - eps_j at burst start) for
-      // every differently-occupied (i, j) pair, i < j. A pair trips
-      // tripwire 1 when |delta_t - delta_0| exceeds
-      // optimal_damping_degeneracy_threshold_, i.e. the gap has moved
-      // by more than the energy window ODA uses to cluster orbitals.
-      std::vector<std::vector<std::tuple<Index, Index, Tbase>>>
-        burst_diff_occ_pairs;
-      // Per block: index map orbital -> equal-occupation sub-block id
-      // at burst start. Two orbitals share an id iff their occupations
-      // differ by less than occupation_change_threshold_.
-      std::vector<IndexVector> burst_subblock_id;
-      // Minimum allowed sub-block-span overlap; falling below this for
-      // any orbital ends the burst.
-      const Tbase burst_subblock_overlap_floor = Tbase(0.8);
-
-      auto init_burst_watch = [&]() {
-        burst_occ = get_orbital_occupations();
-        pseudo_canonicalise_current_(burst_C_pseudo, burst_eps);
-        size_t nblk = burst_C_pseudo.size();
-        burst_diff_occ_pairs.assign(nblk, {});
-        burst_subblock_id.assign(nblk, IndexVector());
-        for(size_t b = 0; b < nblk; b++) {
-          if(burst_eps[b].size() == 0) continue;
-          Index n_b = burst_eps[b].size();
-          burst_subblock_id[b] = IndexVector::Zero(n_b);
-          // Build sub-block ids by single-pass grouping on occupation.
-          std::vector<bool> used(n_b, false);
-          Index next_id = 0;
-          for(Index i = 0; i < n_b; i++) {
-            if(used[i]) continue;
-            burst_subblock_id[b](i) = next_id;
-            used[i] = true;
-            for(Index j = i + 1; j < n_b; j++)
-              if(!used[j] &&
-                 std::abs(burst_occ[b](i) - burst_occ[b](j)) < occupation_change_threshold_) {
-                burst_subblock_id[b](j) = next_id;
-                used[j] = true;
-              }
-            next_id++;
-          }
-          // Differently-occupied pairs.
-          for(Index i = 0; i < n_b; i++)
-            for(Index j = i + 1; j < n_b; j++)
-              if(burst_subblock_id[b](i) != burst_subblock_id[b](j)) {
-                Tbase delta0 = burst_eps[b](i) - burst_eps[b](j);
-                burst_diff_occ_pairs[b].emplace_back(i, j, delta0);
-              }
-        }
-      };
-
-      auto burst_watch_tripped = [&]() -> bool {
-        if(burst_C_pseudo.empty()) return false;
-        const auto occ_now = get_orbital_occupations();
-        // Reuse the cached pseudo-canonicalisation only when the occupations
-        // are bit-for-bit identical to burst_occ (which holds throughout any
-        // fixed-occupation orbital-rotation burst). A looser per-element
-        // tolerance could miss a pairwise difference crossing
-        // occupation_change_threshold_ and split an equal-occupation group.
-        bool same_occ = (occ_now.size() == burst_occ.size());
-        for(size_t b = 0; same_occ && b < occ_now.size(); b++) {
-          if(occ_now[b].size() != burst_occ[b].size() || occ_now[b] != burst_occ[b])
-            same_occ = false;
-        }
-        Orbitals<Torb> C_pseudo_now;
-        OrbitalEnergies<Tbase> eps_now;
-        if(same_occ) {
-          pseudo_canonicalise_current_(C_pseudo_now, eps_now);
-        } else {
-          const auto C_now = get_orbitals();
-          const auto F_now = get_fock_matrix();
-          pseudo_canonicalise_(C_now, F_now, burst_occ, C_pseudo_now, eps_now);
-        }
-
-        // Tripwire 1: any differently-occupied pair's canonical-energy
-        // gap has moved by more than ODA's degeneracy threshold.
-        for(size_t b = 0; b < burst_diff_occ_pairs.size(); b++) {
-          for(const auto & p : burst_diff_occ_pairs[b]) {
-            Index i = std::get<0>(p);
-            Index j = std::get<1>(p);
-            Tbase delta0 = std::get<2>(p);
-            Tbase deltat = eps_now[b](i) - eps_now[b](j);
-            if(std::abs(deltat - delta0) > optimal_damping_degeneracy_threshold_) {
-              log_(5, "Burst exit: block %zu orbitals %u, %u have a "
-                     "canonical-energy gap shift %+e Eh (> threshold %e Eh).\n",
-                     b, (unsigned) i, (unsigned) j,
-                     (double) (deltat - delta0), (double) (optimal_damping_degeneracy_threshold_.get()));
-              return true;
-            }
-          }
-        }
-
-        // Tripwire 2: any orbital has lost majority overlap with its
-        // initial equal-occupation sub-block.
-        for(size_t b = 0; b < burst_C_pseudo.size(); b++) {
-          if(burst_C_pseudo[b].cols() == 0) continue;
-          Matrix<Torb> ovl = C_pseudo_now[b].adjoint() * burst_C_pseudo[b];
-          Index n_b = burst_C_pseudo[b].cols();
-          for(Index i = 0; i < n_b; i++) {
-            Index sid = burst_subblock_id[b](i);
-            Tbase span_w = 0;
-            for(Index j = 0; j < n_b; j++)
-              if(burst_subblock_id[b](j) == sid)
-                span_w += std::norm(ovl(i, j));
-            if(span_w < burst_subblock_overlap_floor) {
-              log_(5, "Burst exit: block %zu orbital %u has sub-block "
-                     "overlap %.3f < %.3f.\n",
-                     b, (unsigned) i, (double) (span_w), (double) (burst_subblock_overlap_floor));
-              return true;
-            }
-          }
-        }
-        return false;
-      };
-
-      auto clear_burst_watch = [&]() {
-        burst_C_pseudo.clear();
-        burst_eps.clear();
-        burst_occ.clear();
-        burst_diff_occ_pairs.clear();
-        burst_subblock_id.clear();
-      };
-      // For termination when DIIS is not in the allowed set: track
-      // whether ODA / CG have failed since the most recent successful
-      // step. The loop exits when every allowed non-DIIS method has
-      // failed in succession.
-      bool oda_failed = false, rotation_failed = false;
-      // Iterations the stall rescue gave back. The rescue restarts from
-      // a better history entry instead of taking a step, so the
-      // iteration it spends buys no SCF progress; charging the caller
-      // for it would let a rescue on the last iteration end the run on
-      // an entry whose convergence was never judged. Capped so that
-      // ``maximum_iterations`` still bounds the work: a rescue needs a
-      // history of more than one entry, and leaves one behind, so it
-      // cannot fire again until a step has added one.
-      size_t rescue_iterations = 0;
-      const size_t maximum_rescue_iterations = 2;
-      for(size_t iteration=1;
-          iteration <= maximum_iterations_ + rescue_iterations; iteration++) {
-        // Compute DIIS error
-        Tbase diis_error = diis_error_norm();
-        Tbase diis_max_error = diis_error_vector(0).template lpNorm<Eigen::Infinity>();
-        Tbase dE = get_energy() - old_energy_;
-
-        // Data to pass to callback function
-        std::map<std::string, std::any> callback_data;
-        callback_data["iter"] = iteration;
-        callback_data["nfock"] = number_of_fock_evaluations_;
-        callback_data["E"] = get_energy();
-        callback_data["dE"] = get_energy() - old_energy_;
-        callback_data["diis_error"] = diis_error;
-        callback_data["diis_max_error"] = diis_max_error;
-
-        log_(5, "\n\n");
-        log_(1, "Iteration %i: %i Fock evaluations energy % .10f change % e DIIS error vector %s norm %e\n", (int) iteration, (int) number_of_fock_evaluations_, (double) (get_energy()), (double) (dE), error_norm_.get().c_str(), (double) (diis_error));
-        log_(5, "History size %i\n",(int) orbital_history_.size());
-        if(verbosity_>=5)
-          log_(5, "Occupations: particle-number error %e, Aufbau error %e,"
-                  " Fermi-level error %e\n",
-               (double) (particle_number_error()), (double) (aufbau_error()),
-               (double) (fermi_level_error()));
-        if(verbosity_>=5) {
-          const auto occupations = get_orbital_occupations();
-          auto occ_idx(occupied_orbitals(occupations));
-          for(size_t l=0;l<occ_idx.size();l++) {
-            if(occ_idx[l].size())
-              log_stream_(5) << block_descriptions_[l] + " occupations: " << occupations[l].head(occ_idx[l].maxCoeff()+1).transpose() << std::endl;
-          }
-        }
+      RunState rs = start_run_();
+      for(rs.iteration = 1;
+          rs.iteration <= maximum_iterations_ + rs.rescue_iterations;
+          rs.iteration++) {
+        begin_iteration_(rs);
         if(converged()) {
-          // When the collapsed skeleton set has been driving descent
-          // for this SCF run, run one full-skeleton ODA step to
-          // confirm the reduced fixed point is also stationary in
-          // the full skeleton set. Skip the check when the last ODA
-          // step already used the full skeletons (nothing new to
-          // verify) or when ODA is disallowed. Sub-noise energy
-          // drops are rejected on the same tolerance the trust-
-          // region refit loop uses -- otherwise a "descent" of a few
-          // times machine epsilon per iteration keeps the SCF
-          // spinning at the arithmetic floor.
-          if(allowed.oda && last_oda_via_collapsed_) {
-            const Tbase E_before = get_energy();
-            const bool descended = optimal_damping_step(/*force_full=*/true);
-            const Tbase actual_descent = E_before - get_energy();
-            const Tbase min_useful_descent = minimum_useful_descent_();
-            if(descended && actual_descent > min_useful_descent) {
-              log_(5, "Full-skeleton ODA found a %e Eh descent after "
-                      "convergence; resuming SCF.\n", (double) (actual_descent));
-              // Same post-ODA transition preference the state
-              // machine uses after a normal ODA step: relax at the
-              // new occupations before revisiting DIIS.
-              state = pick_next({StepKind::OrbitalRotation, StepKind::DIIS},
-                                StepKind::ODA);
-              continue;
-            }
-            if(descended)
-              log_(5, "Full-skeleton ODA descent %e below noise threshold %e; "
-                      "treating as converged.\n",
-                      (double) (actual_descent), (double) (min_useful_descent));
-          }
-          // The iterate is a mixed density, whose natural occupations
-          // are only Aufbau up to the residual mixing. Report the
-          // Aufbau filling of the converged Fock matrix instead, when
-          // it does not cost energy.
-          const bool cleanup_adopted =
-            aufbau_cleanup_step(allowed, /*must_stay_converged=*/true);
-
-          // Occupation space is judged after the cleanup, never
-          // before: the cleanup is the step that puts the occupations
-          // right, so testing ahead of it would block on an error
-          // nothing has yet been able to fix.
-          //
-          // A cleanup that ran and was refused is the end of the road:
-          // the same attempt would be made and refused on every
-          // further pass, so blocking on the occupations would spin to
-          // maximum_iterations. Report what is being
-          // handed back and stop.
-          if(!cleanup_adopted && !occupations_converged())
-            log_(0, "Warning: converged occupations carry %e outside the "
-                    "Fermi-level window, above the %e threshold, and the "
-                    "Aufbau cleanup did not improve on them.\n",
-                 (double) (aufbau_error()),
-                 (double) (aufbau_convergence_threshold_.get()));
-
-          if(cleanup_adopted && !occupations_converged()) {
-            // Said once at the volume of the iteration line, then
-            // demoted, so the extra iterations read as a stated
-            // reason rather than as a stall.
-            log_(occupations_blocked_reported ? 5 : 1,
-                 "Orbital gradient converged, but %e of occupation sits "
-                 "outside the Fermi-level window (threshold %e); "
-                 "continuing.\n",
-                 (double) (aufbau_error()),
-                 (double) (aufbau_convergence_threshold_.get()));
-            occupations_blocked_reported = true;
-            // Occupations are ODA's business, so hand it the next step
-            // when it is available.
-            state = pick_next({StepKind::ODA, StepKind::OrbitalRotation},
-                              StepKind::DIIS);
-            continue;
-          }
-
-          // Say which it is. The cleanup is adopted on the energy and
-          // does not consult the gradient, so it can settle the
-          // occupations at the cost of the criterion that was met
-          // before it ran. Announcing convergence regardless would
-          // leave the caller holding a state its own converged()
-          // denies, a contradiction the driver sees as an SCF that
-          // both converged and did not.
-          //
-          // Refusing the swap instead is the worse trade, measured:
-          // it is what makes the spin-restricted atom report
-          // occupations 0.13 outside the Fermi-level window as
-          // converged. The settled occupations are worth having; the
-          // claim about the gradient is what gives.
-          if(converged()) {
-            log_(1, "Converged to energy % .10f!\n", (double) (get_energy()));
-          } else {
-            log_(1, "Settled at energy % .10f. The occupation cleanup left"
-                    " the gradient at %e, against a threshold of %e: the"
-                    " repair costs about g^2/2H, below what the Fock builder"
-                    " resolves, so it cannot be recovered by a line"
-                    " search.\n",
-                 (double) get_energy(), (double) diis_error_norm(),
-                 (double) effective_convergence_threshold_());
-          }
-
-          // Print out info
-          callback_data["step"] = std::string("Converged");
-          if(callback_function_)
-            callback_function_(callback_data);
-          break;
-        }
-
-        // Pre-step transition: bail out of DIIS if it is stalling or
-        // the DIIS error is so large that A/EDIIS can't be trusted.
-        // Only meaningful when at least one non-DIIS method is allowed.
-        if(state == StepKind::DIIS && (allowed.oda || allowed.orbital_rotation())) {
-          bool stalled =
-            (diis_max_error >= optimal_damping_threshold_) ||
-            (failed_iterations >= oda_restart_steps_);
-          if(stalled) {
-            StepKind next = pick_next({StepKind::ODA, StepKind::OrbitalRotation}, StepKind::DIIS);
-            if(next != state) {
-              if(verbosity_>=5) {
-                const char * nname = next == StepKind::ODA ? "ODA"
-                                   : orbital_rotation_token_(allowed);
-                if(diis_max_error >= optimal_damping_threshold_)
-                  log_(5, "Switching DIIS -> %s: DIIS max error %e exceeds threshold %e\n",
-                         nname, (double) (diis_max_error), (double) (optimal_damping_threshold_.get()));
-                else
-                  log_(5, "Switching DIIS -> %s: %i consecutive failed DIIS iterations\n",
-                         nname, failed_iterations);
-              }
-              state = next;
-            }
-          }
-        }
-
-        old_energy_ = get_energy();
-
-        if(state == StepKind::ODA) {
-          log_(5, "Optimal damping step\n");
-          callback_data["step"] = std::string("ODA");
-          if(callback_function_)
-            callback_function_(callback_data);
-          bool oda_ok = optimal_damping_step();
-          // Size the orbital-rotation burst: explicit orbital_rotation_steps_after_oda_ if the
-          // user has set it, otherwise the count of orbital-rotation
-          // DOFs at the new iterate that live inside a degenerate
-          // group (sum_p sum_b sum_g N_g (K_g - N_g) at a polytope
-          // vertex; up to K_g (K_g - 1)/2 at an interior point). One
-          // orbital-rotation step is taken as a floor so a trivial polytope still
-          // gets at least the Roothaan relaxation pass after each
-          // ODA call.
-          size_t orbital_rotation_burst = orbital_rotation_steps_after_oda_ > 0
-                              ? orbital_rotation_steps_after_oda_
-                              : std::max<size_t>(last_active_rotation_count_, 1);
-          if(oda_ok) {
-            failed_iterations = 0;
-            oda_failed = rotation_failed = false;
-            if(has_integer_occupations()) {
-              // Polytope optimum sits on a vertex; hand back to DIIS
-              // if available, else fall through the preference list.
-              state = pick_next({StepKind::DIIS, StepKind::OrbitalRotation}, StepKind::ODA);
-            } else {
-              // Fractional polytope-interior optimum; relax the orbital
-              // rotations (CG or L-BFGS) before DIIS gets its turn.
-              state = pick_next({StepKind::OrbitalRotation, StepKind::DIIS}, StepKind::ODA);
-            }
-            orbital_rotation_steps_remaining = (state == StepKind::OrbitalRotation) ? orbital_rotation_burst : 0;
-          } else {
-            // Polytope minimum says we can't descend in occupation
-            // space; try orbital rotations next, or DIIS if the
-            // orbital-rotation branch isn't allowed.
-            oda_failed = true;
-            state = pick_next({StepKind::OrbitalRotation, StepKind::DIIS}, StepKind::ODA);
-            orbital_rotation_steps_remaining = (state == StepKind::OrbitalRotation) ? orbital_rotation_burst : 0;
-          }
-          if(state == StepKind::OrbitalRotation && orbital_rotation_steps_remaining > 1)
-            init_burst_watch();
-          else
-            clear_burst_watch();
-        } else if(state == StepKind::OrbitalRotation) {
-          // CG vs L-BFGS vs ARH: exactly one of the three is enabled,
-          // the parser having rejected a request for more than one.
-          log_(5, "%s step (%i remaining in burst)\n",
-               orbital_rotation_name_(allowed),
-               (int) orbital_rotation_steps_remaining);
-          callback_data["step"] = std::string(orbital_rotation_token_(allowed));
-          if(callback_function_)
-            callback_function_(callback_data);
-          bool rotation_ok = orbital_rotation_step_(allowed);
-          if(rotation_ok) {
-            failed_iterations = 0;
-            oda_failed = rotation_failed = false;
-          } else {
-            rotation_failed = true;
-          }
-          if(orbital_rotation_steps_remaining > 0)
-            orbital_rotation_steps_remaining--;
-          // Stay in the orbital-rotation state only if we still owe
-          // steps from the last ODA AND the line search just succeeded
-          // AND the burst-watch has not flagged a level crossing or
-          // qualitative orbital change. A failed line search means
-          // there is no more descent in the orbital-rotation subspace
-          // at the current occupations, and the next step would just
-          // fail too; a tripped watch means the occupations themselves
-          // are no longer the right Aufbau filling and ODA must be
-          // re-consulted. In either case hand back through the
-          // preference list (DIIS first, then ODA).
-          bool burst_tripped =
-            (orbital_rotation_steps_remaining > 0 && rotation_ok)
-              ? burst_watch_tripped()
-              : false;
-          if(orbital_rotation_steps_remaining > 0 && rotation_ok && !burst_tripped) {
-            state = StepKind::OrbitalRotation;
-          } else {
-            orbital_rotation_steps_remaining = 0;
-            clear_burst_watch();
-            state = pick_next({StepKind::DIIS, StepKind::ODA}, StepKind::OrbitalRotation);
-          }
-        } else {
-          // DIIS step. Compute mixing factor (Garza and Scuseria, 2012).
-          Tbase aediis_coeff;
-          if(diis_error < diis_threshold_) {
-            aediis_coeff = Tbase(0);
-          } else if(diis_error < diis_epsilon_) {
-            aediis_coeff = (diis_error-diis_threshold_)/(diis_epsilon_-diis_threshold_);
-          } else {
-            aediis_coeff = Tbase(1);
-          }
-          Vector<Tbase> weights;
-          std::string step;
-          std::tie(weights, step) = minimal_error_sampling_algorithm_weights(aediis_coeff);
-          log_(5, "%s step\n",step.c_str());
-          log_stream_(10) << "Extrapolation weights: " << weights.transpose() << std::endl;
-
-          callback_data["step"] = step;
-          if(callback_function_)
-            callback_function_(callback_data);
-
-          if(!attempt_extrapolation(weights)) {
-            log_(10, "Warning: did not go down in energy!\n");
-            failed_iterations++;
-          } else {
-            failed_iterations=0;
-            oda_failed = rotation_failed = false;
-            // The extrapolation moved the iterate, so the recorded
-            // rotation trajectory no longer leads to it.
-            clear_orbital_rotation_history_();
-          }
-          // Stay in DIIS; the pre-step check at the top of the next
-          // iteration will move us to ODA / CG if DIIS keeps stalling.
-          state = StepKind::DIIS;
-        }
-
-        // Early termination: if DIIS is not in the allowed set, exit
-        // as soon as every allowed non-DIIS method has failed since
-        // the last successful step. With DIIS available, DIIS keeps
-        // retrying until ``maximum_iterations_`` and the loop never
-        // exits early.
-        if(!allowed.diis) {
-          bool all_failed =
-            (!allowed.oda || oda_failed) &&
-            (!allowed.orbital_rotation() || rotation_failed);
-          if(all_failed) {
-            // Before giving up, stand on the best iterate computed
-            // rather than the cheapest one to reach for.
-            //
-            // The history is ordered by energy and the iterate is its
-            // head, but convergence is judged on the gradient, and the
-            // two part company exactly here: the step stalls because
-            // the energy has gone flat to the arithmetic, and among
-            // iterates whose energies are then indistinguishable the
-            // gradients still differ. A spin-restricted La+ cation
-            // with PBE stalls at a head gradient of 1.06e-6 against a
-            // threshold of 1e-6 while holding an entry at 9.6e-7 --
-            // converged, computed, and passed over because it costs a
-            // fraction of a microhartree.
-            //
-            // Choosing among entries already in hand, and only when
-            // the walk has stopped anyway, so nothing that still had
-            // somewhere to go is affected.
-            if(orbital_history_.size() > 1) {
-              size_t best_index = 0;
-              Tbase best_gradient = diis_error_norm();
-              for(size_t ihist = 1; ihist < orbital_history_.size(); ihist++) {
-                const Tbase gradient = diis_error_norm(ihist);
-                if(gradient < best_gradient) {
-                  best_gradient = gradient;
-                  best_index = ihist;
-                }
-              }
-              if(best_index != 0) {
-                log_(1, "Stalled at a gradient of %e, but history entry %zu"
-                        " stands at %e; taking that one.\n",
-                     (double) diis_error, best_index, (double) best_gradient);
-                const auto density = std::get<0>(orbital_history_[best_index]);
-                const auto fock = std::get<1>(orbital_history_[best_index]);
-                orbital_history_.clear();
-                clear_diis_caches_();
-                add_entry(density, fock);
-                diis_error = best_gradient;
-
-                // The entry taken may be a converged one. Reporting
-                // failure then would throw away the answer the solver
-                // is standing on: measured on a spin-unrestricted La+
-                // cation with PBE, the rescue adopted an entry at
-                // 4.9e-7 against a threshold of 1e-6 and then
-                // announced that every method had failed. Hand it back
-                // to the loop so the convergence path judges it on the
-                // same terms as any other iterate -- cleanup,
-                // occupations and all.
-                //
-                // This terminates. The rescue leaves a one-entry
-                // history, so it cannot fire again until the steps
-                // have added entries, and adding one means they made
-                // progress; if they fail again from here there is
-                // nothing better to find and the report below stands.
-                if(converged()) {
-                  log_(1, "The entry taken is converged; resuming.\n");
-                  // The methods failed against the iterate the rescue
-                  // just replaced, so their verdicts say nothing about
-                  // the one it put there.
-                  oda_failed = rotation_failed = false;
-                  if(rescue_iterations < maximum_rescue_iterations)
-                    rescue_iterations++;
-                  continue;
-                }
-              }
-            }
-            log_(1, "All allowed SCF methods failed at iteration %i; stopping with DIIS error vector %s norm %e.\n",
-                   (int) iteration, error_norm_.get().c_str(), (double) (diis_error));
-            stopped_on_stall = true;
-            callback_data["step"] = std::string("Stalled");
-            if(callback_function_)
-              callback_function_(callback_data);
+          if(finish_converged_(rs) == LoopAction::Stop)
             break;
-          }
+          continue;
         }
+
+        leave_stalled_diis_(rs);
+        old_energy_ = get_energy();
+        switch(rs.step) {
+          case StepKind::ODA:             run_oda_step_(rs);      break;
+          case StepKind::OrbitalRotation: run_rotation_step_(rs); break;
+          case StepKind::DIIS:            run_diis_step_(rs);     break;
+        }
+
+        const LoopAction action = stop_if_stalled_(rs);
+        if(action == LoopAction::Stop)
+          break;
+        if(action == LoopAction::Resume)
+          continue;
         cleanup();
       }
 
@@ -9317,8 +9392,8 @@ namespace OpenOrbitalOptimizer {
       // and the occupations still want settling either way. The guard
       // is set to whatever we are now claiming, so an accepted swap
       // cannot cost a convergence just recovered.
-      if(stopped_on_stall)
-        aufbau_cleanup_step(allowed, /*must_stay_converged=*/converged());
+      if(rs.stopped_on_stall)
+        aufbau_cleanup_step(rs.allowed, /*must_stay_converged=*/converged());
     }
 
     /// Get the SCF solution
