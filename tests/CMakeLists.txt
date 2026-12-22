@@ -215,6 +215,21 @@ endif()
     COMMAND $<TARGET_FILE:openorbopt-unit-skeletons>
   )
 
+  add_executable(
+    openorbopt-unit-occupation-newton
+    unit_occupation_newton.cpp
+  )
+  target_link_libraries(
+    openorbopt-unit-occupation-newton
+    PRIVATE
+    ${ooo}::OpenOrbitalOptimizer
+  )
+  ooo_apply_test_options(openorbopt-unit-occupation-newton)
+  add_test(
+    NAME openorbopt/unit/occupation-newton
+    COMMAND $<TARGET_FILE:openorbopt-unit-occupation-newton>
+  )
+
   # Contracts the solver can only break through the caller: the
   # occupation vectors it hands the Fock builder, and the Fock count it
   # reports against the builds it asked for.
@@ -614,6 +629,7 @@ ooo_label_tests(unit
   openorbopt/unit/polytope-qp
   openorbopt/unit/simplex-weights
   openorbopt/unit/skeletons
+  openorbopt/unit/occupation-newton
 )
 ooo_label_tests(integration
   openorbopt/settings/roundtrip

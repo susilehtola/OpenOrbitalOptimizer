@@ -16,6 +16,7 @@ The library is templated on two types: `SCFSolver<Torb, Tbase>` where `Torb` is 
 - `openorbitaloptimizer/polytope_qp.hpp` — the product-of-simplices QP (`HelperRoutines::solve_polytope_qp`) used by the ODA step and the relaxed occupation search. Depends on nothing but `types.hpp`, so it can be included and tested on its own.
 - `openorbitaloptimizer/simplex_weights.hpp` — the A/EDIIS weight minimisation (`HelperRoutines::aediis_weights`) over the probability simplex. Returns how it finished rather than logging it, so the solver prints the diagnostics and the routine stays free of the log sink.
 - `openorbitaloptimizer/skeletons.hpp` — the occupations the ODA step searches over: `AufbauFilling` (closed orbitals plus open degenerate clusters), the extremal fillings of a cluster (`enumerate_cluster_vertices`, `vertex_skeletons`), and the single skeletons that stand in for them. Filling up to the Fermi level stays in the solver, which owns the thresholds and the log.
+- `openorbitaloptimizer/occupation_newton.hpp` — the linear algebra of the KKT occupation refinement: the Newton step to a common chemical potential within the occupation bounds (`bounded_occupation_step`), and the secant correction of its curvature (`symmetric_rank_one_update`).
 - `openorbitaloptimizer/quad_support.hpp` — opt-in `_Float128` glue: `numeric_limits`, math overloads and `Eigen::NumTraits`. Only include it if you want quad precision.
 - `openorbitaloptimizer/armadillo_compat.hpp` — opt-in compatibility shim exposing the pre-Eigen Armadillo-typed API, kept so downstream Armadillo-only codes (e.g. ERKALE) need not migrate. The core library does not depend on Armadillo.
 - `tests/atomtest.cpp` — the main functional test: an atomic SCF/DFT driver using a radial grid (IntegratorXX), Libxc functionals, and BSE-format JSON or ADF-format STO basis sets. Has restricted, unrestricted, and nuclear-electronic-orbital (NEO) drivers. CLI parsed via `tests/cmdline.h`.
@@ -29,6 +30,7 @@ The library is templated on two types: `SCFSolver<Torb, Tbase>` where `Torb` is 
 - `tests/unit_polytope_qp.cpp` — unit tests for `solve_polytope_qp` that include only `polytope_qp.hpp`: feasibility and model value on every case, the exact interior minimum, binding and independent sum caps, indefinite curvature, and the zero-axis polytope.
 - `tests/unit_simplex_weights.cpp` — unit tests for `aediis_weights`: the simplex property on the returned weights, the trivial one-entry exit, an interior minimum, a corner-seeking form, a singular quadratic form whose step divides by zero, and the zero-norm trailing matrix.
 - `tests/unit_skeletons.cpp` — unit tests for the skeleton occupations: cluster vertices against a brute-force enumeration, more orbitals than a 64-bit mask holds, the product over per-block clusters, and a particle number on the tolerance boundary.
+- `tests/unit_occupation_newton.cpp` — unit tests for the bounded occupation step (common chemical potential, orbitals pinned at either bound or starting there, non-finite curvature) and for the rank-one update and its safeguard.
 - `tests/armadillo_storage_order.cpp` — built with `-DEIGEN_DEFAULT_TO_ROW_MAJOR` and run, checking each one-way Armadillo conversion. The shim passes buffers, so it is correct only while `Matrix` stays column-major, and a round trip transposes twice and hides the error.
 - `tests/occupation_probe_bounds.cpp` — checks from inside the Fock builder that every occupation vector the solver hands a caller is inside `[0, max_occ]` and conserves particle number up to `kkt_occupation_probe`, and that the reported Fock-evaluation count never exceeds the builds actually requested.
 - `tests/parallel_determinism.cpp` — verifies that `#ifdef _OPENMP` block-level parallel loops produce bit-identical results against a single-threaded run across real and complex coupled multi-block SCF models.
@@ -50,7 +52,7 @@ ctest --output-on-failure --test-dir objdir
 
 A pre-existing `objdir/` is checked into the working tree and is the conventional build directory.
 
-Test dependencies (only when `OpenOrbitalOptimizer_BUILD_TESTING=ON`, the default for top-level builds): Armadillo for the compatibility shim, and Libxc, IntegratorXX and nlohmann_json for the atomic driver only. The last three are found quietly: without them the driver and its four runs are skipped and the remaining 19 tests still configure, build and pass. CI installs them via conda-forge.
+Test dependencies (only when `OpenOrbitalOptimizer_BUILD_TESTING=ON`, the default for top-level builds): Armadillo for the compatibility shim, and Libxc, IntegratorXX and nlohmann_json for the atomic driver only. The last three are found quietly: without them the driver and its four runs are skipped and the remaining 20 tests still configure, build and pass. CI installs them via conda-forge.
 
 Tests are labelled by tier, so a subset can be run on its own:
 ```bash
@@ -66,7 +68,7 @@ CTest targets defined in `tests/CMakeLists.txt`:
 - `openorbopt/atomtest/run2` — open-shell oxygen (M=3) with PBE/cc-pVDZ.
 - `openorbopt/atomtest/iron-unrestricted`, `openorbopt/atomtest/iron-restricted` — transition-metal fractional-occupation tests with `ODA + ARH`.
 - `openorbopt/settings/roundtrip`, `openorbopt/degenerate-occupations`, `openorbopt/occupation-probe-bounds`, `openorbopt/polytope-and-weight-bounds`, `openorbopt/configuration-search-and-filling`, `openorbopt/arh-hessian`, `openorbopt/fixed-block-counts`, `openorbopt/lowrank-eig`, `openorbopt/parallel-determinism` — standalone solver unit and determinism tests.
-- `openorbopt/unit/polytope-qp`, `openorbopt/unit/simplex-weights`, `openorbopt/unit/skeletons` — kernel unit tests, each compiled against a single stateless header.
+- `openorbopt/unit/polytope-qp`, `openorbopt/unit/simplex-weights`, `openorbopt/unit/skeletons`, `openorbopt/unit/occupation-newton` — kernel unit tests, each compiled against a single stateless header.
 - `openorbopt/armadillo-storage-order` — the shim's storage-order contract, compiled with `EIGEN_DEFAULT_TO_ROW_MAJOR`.
 - `openorbopt/{float-real,float-complex,double-complex,quad-real,quad-complex}/build` and `openorbopt/armadillo-compat/build` — compile-only checks for alternate template instantiations and the Armadillo shim (these targets are `EXCLUDE_FROM_ALL`).
 

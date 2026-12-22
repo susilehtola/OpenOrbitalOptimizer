@@ -1,0 +1,192 @@
+/*
+ Copyright (C) 2023- Susi Lehtola
+
+ This Source Code Form is subject to the terms of the Mozilla Public
+ License, v. 2.0. If a copy of the MPL was not distributed with this
+ file, You can obtain one at http://mozilla.org/MPL/2.0/.
+*/
+
+// Unit tests for the linear algebra of the KKT occupation refinement:
+// the Newton step to a common chemical potential within the bounds on
+// each occupation, and the secant update of its curvature.
+
+#include <openorbitaloptimizer/occupation_newton.hpp>
+
+#include <cmath>
+#include <cstdio>
+#include <limits>
+
+#include "test_common.hpp"
+
+namespace {
+
+using OpenOrbitalOptimizer::Index;
+using OpenOrbitalOptimizer::Matrix;
+using OpenOrbitalOptimizer::Vector;
+using OpenOrbitalOptimizer::HelperRoutines::bounded_occupation_step;
+using OpenOrbitalOptimizer::HelperRoutines::symmetric_rank_one_update;
+
+template <class T> T tolerance() {
+  return T(1e3) * std::numeric_limits<T>::epsilon();
+}
+
+/// Coupled curvature, positive definite.
+template <class T> Matrix<T> curvature() {
+  Matrix<T> H(3, 3);
+  H << T(1.0), T(0.2), T(0.1),
+       T(0.2), T(1.5), T(0.3),
+       T(0.1), T(0.3), T(0.8);
+  return H;
+}
+
+template <class T, class Step>
+void check_feasible(const Step & result, const Vector<T> & n,
+                    const Vector<T> & n_max) {
+  REQUIRE(result.found);
+  REQUIRE(std::abs(result.step.sum()) <= tolerance<T>());
+  for (Index k = 0; k < n.size(); ++k) {
+    REQUIRE(n(k) + result.step(k) >= -tolerance<T>());
+    REQUIRE(n(k) + result.step(k) <= n_max(k) + tolerance<T>());
+  }
+}
+
+/// No bound in the way: one solve, after which the model gives every
+/// orbital the same energy.
+template <class T> void check_interior() {
+  const Matrix<T> H = curvature<T>();
+  Vector<T> eps(3), n(3), n_max(3);
+  eps << T(-0.10), T(-0.12), T(-0.05);
+  n << T(1), T(1), T(1);
+  n_max << T(2), T(2), T(2);
+  const auto result = bounded_occupation_step<T>(H, eps, n, n_max);
+  check_feasible<T>(result, n, n_max);
+  REQUIRE(result.pins.empty());
+  const Vector<T> after = eps + H * result.step;
+  REQUIRE(after.maxCoeff() - after.minCoeff() <= tolerance<T>());
+  REQUIRE(result.step.cwiseAbs().maxCoeff() > T(0.01));
+}
+
+/// The third orbital wants to empty. It stops at zero, and the other two
+/// share what it gave up so that they end level, below it.
+template <class T> void check_lower_bound() {
+  const Matrix<T> H = Matrix<T>::Identity(3, 3);
+  Vector<T> eps(3), n(3), n_max(3);
+  eps << T(0), T(0), T(1);
+  n << T(0.5), T(0.5), T(0.1);
+  n_max << T(1), T(1), T(1);
+  const auto result = bounded_occupation_step<T>(H, eps, n, n_max);
+  check_feasible<T>(result, n, n_max);
+  REQUIRE(result.pins.size() == 1);
+  if (result.pins.size() == 1) {
+    REQUIRE(result.pins[0].orbital == 2);
+    REQUIRE(!result.pins[0].upper);
+    REQUIRE(result.pins[0].remaining == 2);
+  }
+  REQUIRE(std::abs(result.step(0) - T(0.05)) <= tolerance<T>());
+  REQUIRE(std::abs(result.step(1) - T(0.05)) <= tolerance<T>());
+  REQUIRE(std::abs(result.step(2) + T(0.1)) <= tolerance<T>());
+}
+
+/// The first orbital wants to fill beyond what it can hold, with a
+/// different limit from the others.
+template <class T> void check_upper_bound() {
+  const Matrix<T> H = Matrix<T>::Identity(3, 3);
+  Vector<T> eps(3), n(3), n_max(3);
+  eps << T(-1), T(0), T(0);
+  n << T(1.8), T(3), T(3);
+  n_max << T(2), T(6), T(6);
+  const auto result = bounded_occupation_step<T>(H, eps, n, n_max);
+  check_feasible<T>(result, n, n_max);
+  REQUIRE(result.pins.size() == 1);
+  if (result.pins.size() == 1) {
+    REQUIRE(result.pins[0].orbital == 0);
+    REQUIRE(result.pins[0].upper);
+  }
+  REQUIRE(std::abs(result.step(0) - T(0.2)) <= tolerance<T>());
+  REQUIRE(std::abs(result.step(1) + T(0.1)) <= tolerance<T>());
+  REQUIRE(std::abs(result.step(2) + T(0.1)) <= tolerance<T>());
+}
+
+/// An orbital that already sits at the bound it is pushed against does
+/// not move, and does not keep the others from moving.
+template <class T> void check_start_at_bound() {
+  const Matrix<T> H = Matrix<T>::Identity(3, 3);
+  Vector<T> eps(3), n(3), n_max(3);
+  eps << T(0), T(0.2), T(1);
+  n << T(0.5), T(0.5), T(0);
+  n_max << T(1), T(1), T(1);
+  const auto result = bounded_occupation_step<T>(H, eps, n, n_max);
+  check_feasible<T>(result, n, n_max);
+  REQUIRE(result.pins.size() == 1);
+  REQUIRE(result.step(2) == T(0));
+  REQUIRE(std::abs(result.step(0) - T(0.1)) <= tolerance<T>());
+}
+
+/// Nothing to transfer between, or input that is not finite. Whatever is
+/// returned must not carry a NaN into the occupations.
+template <class T> void check_no_step() {
+  Vector<T> one = Vector<T>::Ones(1);
+  Matrix<T> H1 = Matrix<T>::Identity(1, 1);
+  REQUIRE(!bounded_occupation_step<T>(H1, one, one, one).found);
+
+  Matrix<T> H = curvature<T>();
+  H(1, 1) = std::numeric_limits<T>::quiet_NaN();
+  const Vector<T> eps = Vector<T>::LinSpaced(3, T(0), T(1));
+  const Vector<T> n = Vector<T>::Ones(3);
+  const Vector<T> n_max = Vector<T>::Constant(3, T(2));
+  REQUIRE(bounded_occupation_step<T>(H, eps, n, n_max).step.allFinite());
+
+  Vector<T> bad = eps;
+  bad(1) = std::numeric_limits<T>::quiet_NaN();
+  const auto result = bounded_occupation_step<T>(curvature<T>(), bad, n, n_max);
+  REQUIRE(!result.found);
+  REQUIRE(result.step.allFinite());
+}
+
+template <class T> void check_rank_one() {
+  // One update makes the curvature reproduce the pair and stay symmetric.
+  Matrix<T> H = Matrix<T>::Identity(3, 3);
+  Vector<T> step(3);
+  step << T(0.3), T(-0.1), T(-0.2);
+  const Vector<T> change = curvature<T>() * step;
+  REQUIRE(symmetric_rank_one_update<T>(H, step, change));
+  REQUIRE((H * step - change).cwiseAbs().maxCoeff() <= tolerance<T>());
+  REQUIRE((H - H.transpose()).cwiseAbs().maxCoeff() <= tolerance<T>());
+
+  // A pair the curvature already satisfies, and one whose correction is
+  // orthogonal to the step, say nothing along it: H is left alone.
+  H = Matrix<T>::Identity(2, 2);
+  const Matrix<T> before = H;
+  Vector<T> s(2), y(2);
+  s << T(1), T(0);
+  y << T(1), T(0);
+  REQUIRE(!symmetric_rank_one_update<T>(H, s, y));
+  REQUIRE(H == before);
+  y << T(1), T(1);
+  REQUIRE(!symmetric_rank_one_update<T>(H, s, y));
+  REQUIRE(H == before);
+}
+
+template <class T> void check_all(const char * label) {
+  std::printf("Occupation step and curvature update, %s\n", label);
+  check_interior<T>();
+  check_lower_bound<T>();
+  check_upper_bound<T>();
+  check_start_at_bound<T>();
+  check_no_step<T>();
+  check_rank_one<T>();
+}
+
+}  // namespace
+
+int main() {
+  check_all<double>("double");
+  check_all<float>("float");
+
+  if (ooo_test::failures) {
+    std::printf("%d check(s) failed\n", ooo_test::failures);
+    return 1;
+  }
+  std::printf("All checks passed\n");
+  return 0;
+}
