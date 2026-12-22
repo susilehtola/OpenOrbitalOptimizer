@@ -11,6 +11,7 @@
 #include "eigen_compat.hpp"
 #include "polytope_qp.hpp"
 #include "simplex_weights.hpp"
+#include "skeletons.hpp"
 
 #include <algorithm>
 #include <array>
@@ -33,7 +34,6 @@
 #include <string>
 #include <tuple>
 #include <type_traits>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -2565,6 +2565,142 @@ namespace OpenOrbitalOptimizer {
                                         enumerate_only);
     }
 
+    /// Whether a count of particles still to be placed is more than
+    /// roundoff.
+    static bool particles_left_(Tbase n) {
+      return n >= 10*std::numeric_limits<Tbase>::epsilon();
+    }
+
+    /// Fill the orbitals of every particle type in order of energy,
+    /// leaving open the degenerate clusters that are only partly
+    /// filled.
+    std::vector<HelperRoutines::AufbauFilling<Tbase>>
+    aufbau_fillings_(const OrbitalEnergies<Tbase> & orbital_energies) const {
+      std::vector<HelperRoutines::AufbauFilling<Tbase>> fillings;
+      for(Index iparticle = 0;
+          iparticle < number_of_blocks_per_particle_type_.size(); iparticle++)
+        fillings.push_back(block_counts_fixed_()
+                             ? fill_pinned_blocks_(orbital_energies, iparticle)
+                             : fill_shared_blocks_(orbital_energies, iparticle));
+      return fillings;
+    }
+
+    /// Fill each block of a particle type independently with its pinned
+    /// particle count, in order of energy. A cluster never extends
+    /// beyond one block, so ODA cannot transfer charge between blocks.
+    HelperRoutines::AufbauFilling<Tbase>
+    fill_pinned_blocks_(const OrbitalEnergies<Tbase> & orbital_energies,
+                        size_t iparticle) const {
+      const size_t iblock_start = particle_block_offset(iparticle);
+      const size_t nblocks = number_of_blocks_per_particle_type_(iparticle);
+      HelperRoutines::AufbauFilling<Tbase> filling;
+      bool has_particles = false;
+      for(size_t iblock_local = 0; iblock_local < nblocks; iblock_local++) {
+        const size_t iblock = iblock_start + iblock_local;
+        const auto & energies = orbital_energies[iblock];
+        const size_t n_orb = (size_t) energies.size();
+        const Tbase cap = maximum_occupation_(iblock);
+        filling.closed.push_back(Vector<Tbase>::Zero(n_orb));
+        auto & occupations = filling.closed.back();
+        Tbase num_left = fixed_number_of_particles_per_block_(iblock);
+        if(particles_left_(num_left) && n_orb > 0)
+          has_particles = true;
+
+        size_t ifill = 0;
+        while(particles_left_(num_left) && ifill < n_orb) {
+          const size_t jfill = degenerate_cluster_end_(
+              ifill, n_orb, [&](size_t k) { return energies(k); });
+          const Tbase maximum_capacity = Tbase(jfill - ifill) * cap;
+          if(num_left >= maximum_capacity || jfill - ifill == 1) {
+            for(size_t iorb = ifill; iorb < jfill; iorb++) {
+              const Tbase fill = std::min(cap, num_left);
+              occupations(iorb) = fill;
+              num_left -= fill;
+              if(!particles_left_(num_left))
+                break;
+            }
+          } else {
+            typename HelperRoutines::AufbauFilling<Tbase>::Cluster cluster;
+            cluster.particles = num_left;
+            cluster.total_capacity = maximum_capacity;
+            log_(5, "Degenerate orbitals: iblock iorb E\n");
+            for(size_t iorb = ifill; iorb < jfill; iorb++) {
+              log_(5, "%s %3i % .9f\n", block_descriptions_[iblock].c_str(),
+                   (int) iorb, (double) energies(iorb));
+              cluster.orbitals.push_back({iblock_local, (Index) iorb, cap});
+            }
+            filling.clusters.push_back(std::move(cluster));
+            num_left = Tbase(0);
+          }
+          ifill = jfill;
+        }
+      }
+      if(!has_particles)
+        filling.closed.clear();
+      return filling;
+    }
+
+    /// Fill the blocks of a particle type from its common pool of
+    /// particles, in order of energy across the blocks.
+    HelperRoutines::AufbauFilling<Tbase>
+    fill_shared_blocks_(const OrbitalEnergies<Tbase> & orbital_energies,
+                        size_t iparticle) const {
+      const size_t iblock_start = particle_block_offset(iparticle);
+      const size_t nblocks = number_of_blocks_per_particle_type_(iparticle);
+      HelperRoutines::AufbauFilling<Tbase> filling;
+      Tbase num_left = number_of_particles_(iparticle);
+      if(!particles_left_(num_left))
+        return filling;
+      for(size_t iblock = 0; iblock < nblocks; iblock++)
+        filling.closed.push_back(
+            Vector<Tbase>::Zero(orbital_energies[iblock_start + iblock].size()));
+      // Next orbital to fill in each block
+      IndexVector orbital_index = IndexVector::Zero(nblocks);
+
+      const auto all_energies = order_orbitals_by_energy(orbital_energies, iparticle);
+      size_t ifill = 0;
+      while(particles_left_(num_left)) {
+        const size_t jfill = degenerate_cluster_end_(
+            ifill, all_energies.size(),
+            [&](size_t k) { return std::get<0>(all_energies[k]); });
+
+        Tbase maximum_capacity = Tbase(0);
+        for(size_t iorb = ifill; iorb < jfill; iorb++)
+          maximum_capacity += maximum_occupation_(std::get<1>(all_energies[iorb]));
+
+        if(num_left >= maximum_capacity || jfill - ifill == 1) {
+          for(size_t iorb = ifill; iorb < jfill; iorb++) {
+            const size_t iblock = std::get<1>(all_energies[iorb]);
+            const size_t iblock_local = iblock - iblock_start;
+            const Tbase fill = std::min(maximum_occupation_(iblock), num_left);
+            filling.closed[iblock_local](orbital_index(iblock_local)++) = fill;
+            num_left -= fill;
+            if(!particles_left_(num_left))
+              break;
+          }
+        } else {
+          typename HelperRoutines::AufbauFilling<Tbase>::Cluster cluster;
+          cluster.particles = num_left;
+          cluster.total_capacity = maximum_capacity;
+          log_(5, "Degenerate orbitals: iblock iorb E\n");
+          for(size_t iorb = ifill; iorb < jfill; iorb++) {
+            const size_t iblock = std::get<1>(all_energies[iorb]);
+            const size_t iblock_local = iblock - iblock_start;
+            log_(5, "%s %3i % .9f\n", block_descriptions_[iblock].c_str(),
+                 (int) std::get<2>(all_energies[iorb]),
+                 (double) std::get<0>(all_energies[iorb]));
+            cluster.orbitals.push_back({iblock_local,
+                                        orbital_index(iblock_local)++,
+                                        maximum_occupation_(iblock)});
+          }
+          filling.clusters.push_back(std::move(cluster));
+          num_left = Tbase(0);
+        }
+        ifill = jfill;
+      }
+      return filling;
+    }
+
     bool optimal_damping_step_impl_(bool force_full,
                                     bool exclude_reference,
                                     std::pair<DensityMatrix<Torb, Tbase>,
@@ -2573,10 +2709,6 @@ namespace OpenOrbitalOptimizer {
                                     SkeletonOccupations & skeletons,
                                     bool keep_skeletons,
                                     bool enumerate_only) {
-      auto particles_left = [](Tbase n) {
-        return n >= 10*std::numeric_limits<Tbase>::epsilon();
-      };
-
       auto reference_orbitals = get_orbitals();
       auto reference_occupations = get_orbital_occupations();
       auto reference_fock = get_fock_matrix();
@@ -2593,261 +2725,14 @@ namespace OpenOrbitalOptimizer {
       // Skeleton occupations per particle type: [iparticle][itrial][iblock_within_particle]
       const size_t n_particle_types = number_of_blocks_per_particle_type_.size();
       SkeletonOccupations full_skeletons(n_particle_types);
-      SkeletonOccupations single_skeletons(n_particle_types);
-
-      struct GroupOrb {
-        size_t local_block;     // block_index - iblock_start
-        size_t slot_offset;     // position among this block's group orbitals
-        Tbase capacity;
-      };
-      struct BlockGroup {
-        size_t local_block;
-        size_t ifill;
-        size_t n_group;
-        Tbase capacity;
-        Tbase num_left;
-      };
-      struct DegenerateGroupInfo {
-        bool has_group = false;
-        bool is_per_block = false;
-        std::vector<Vector<Tbase>> base_occupations;
-        IndexVector orbital_index;
-        std::vector<GroupOrb> group_orbs;
-        std::vector<BlockGroup> block_groups;
-        Tbase num_left = Tbase(0);
-        Tbase maximum_capacity = Tbase(0);
-      };
-      std::vector<DegenerateGroupInfo> group_info(n_particle_types);
-      bool any_degenerate_group = false;
 
       const bool reuse_skeletons = keep_skeletons && !skeletons.empty();
       const bool caller_wants_skeletons = keep_skeletons && skeletons.empty();
+      std::vector<HelperRoutines::AufbauFilling<Tbase>> fillings;
       if(reuse_skeletons)
         full_skeletons = skeletons;
-
-      // Enumerate the extremal vertices of a single degenerate cluster's
-      // filling polytope V = { n in R^N : 0 <= n_k <= c_k, sum_k n_k = m }
-      // via branch-and-bound DFS with O(K * N_group) compact-key
-      // deduplication (no 63-orbital bitmask ceiling, no O(K^2) full-block
-      // comparisons). Each vertex has a subset S fully filled (n_k = c_k)
-      // and at most one residual index carrying m - sum_{k in S} c_k.
-      auto enumerate_cluster_vertices = [&](const std::vector<Tbase> & capacities,
-                                            Tbase cluster_particles,
-                                            Tbase max_cap,
-                                            auto && emit) {
-        const size_t N_group = capacities.size();
-        const Tbase tol = occupation_change_threshold_;
-        const Tbase qstep = std::max(
-            tol, Tbase(1e-12) * std::max(Tbase(1), max_cap));
-
-        struct VecLongHash {
-          size_t operator()(const std::vector<long long> & v) const noexcept {
-            size_t h = 1469598103934665603ULL;
-            for(long long x : v)
-              h ^= static_cast<size_t>(x) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
-            return h;
-          }
-        };
-        std::unordered_set<std::vector<long long>, VecLongHash> seen_fills;
-        std::vector<long long> qkey(N_group);
-
-        auto try_emit = [&](const std::vector<Tbase> & fills) {
-          for(size_t k = 0; k < N_group; k++)
-            qkey[k] = std::llround(static_cast<double>(fills[k] / qstep));
-          if(!seen_fills.insert(qkey).second)
-            return;
-          emit(fills);
-        };
-
-        std::vector<Tbase> prefix_cap(N_group + 1, Tbase(0));
-        for(size_t k = 0; k < N_group; k++)
-          prefix_cap[k + 1] = prefix_cap[k] + capacities[k];
-
-        std::vector<Tbase> fills(N_group, Tbase(0));
-        std::vector<uint8_t> in_S(N_group, 0);
-
-        auto dfs = [&](auto && self, size_t idx, Tbase filled,
-                       Tbase max_excl_cap) -> void {
-          if(idx == 0) {
-            const Tbase residual = cluster_particles - filled;
-            if(std::abs(residual) < tol) {
-              try_emit(fills);
-            } else if(residual >= tol) {
-              // residual > 0: pick one orbital not in S to take it.
-              // residual >= c_k is equivalent to flipping k into S, which is
-              // visited by another branch, so skip it here.
-              for(size_t k = 0; k < N_group; k++) {
-                if(in_S[k]) continue;
-                const Tbase cap_k = capacities[k];
-                if(residual < cap_k - tol) {
-                  fills[k] = residual;
-                  try_emit(fills);
-                  fills[k] = Tbase(0);
-                }
-              }
-            }
-            return;
-          }
-          // Lower-bound prune: remaining capacities plus the largest already-
-          // excluded orbital cannot reach cluster_particles - tol.
-          if(filled + prefix_cap[idx] + max_excl_cap < cluster_particles - tol)
-            return;
-
-          const size_t cur = idx - 1;
-          const Tbase cap_cur = capacities[cur];
-
-          // Branch 1: exclude cur
-          self(self, cur, filled, std::max(max_excl_cap, cap_cur));
-
-          // Branch 2: include cur (upper-bound prune if overfills)
-          const Tbase next_filled = filled + cap_cur;
-          if(next_filled <= cluster_particles + tol) {
-            in_S[cur] = 1;
-            fills[cur] = cap_cur;
-            self(self, cur, next_filled, max_excl_cap);
-            fills[cur] = Tbase(0);
-            in_S[cur] = 0;
-          }
-        };
-        dfs(dfs, N_group, Tbase(0), Tbase(0));
-      };
-
-      for(Index iparticle=0; !reuse_skeletons && iparticle<number_of_blocks_per_particle_type_.size(); iparticle++) {
-        size_t iblock_start = particle_block_offset(iparticle);
-        size_t nblocks_iparticle = number_of_blocks_per_particle_type_(iparticle);
-
-        if(block_counts_fixed_()) {
-          // Fill each block of this particle type independently with its
-          // pinned particle count in ascending orbital-energy order. Only a
-          // partially filled degenerate cluster inside a single block
-          // produces more than one skeleton for that block, so ODA never
-          // transfers charge between blocks. Degenerate clusters are recorded
-          // lazily so the collapsed pass fills each block proportionally in
-          // O(N_group) without enumerating vertices unless the full pass runs.
-          bool has_particles = false;
-          std::vector<Vector<Tbase>> base_occupations(nblocks_iparticle);
-          auto & ginfo = group_info[iparticle];
-          for(size_t iblock_local = 0; iblock_local < nblocks_iparticle; iblock_local++) {
-            const size_t iblock = iblock_start + iblock_local;
-            const size_t n_orb = (size_t) new_orbital_energies[iblock].size();
-            Vector<Tbase> base_occ = Vector<Tbase>::Zero(n_orb);
-            Tbase num_left = fixed_number_of_particles_per_block_(iblock);
-            if(!particles_left(num_left) || n_orb == 0) {
-              base_occupations[iblock_local] = std::move(base_occ);
-              continue;
-            }
-            has_particles = true;
-            const Tbase cap = maximum_occupation_(iblock);
-            size_t ifill = 0;
-            while(particles_left(num_left) && ifill < n_orb) {
-              const size_t jfill = degenerate_cluster_end_(
-                  ifill, n_orb,
-                  [&](size_t k) { return new_orbital_energies[iblock](k); });
-              const Tbase maximum_capacity = Tbase(jfill - ifill) * cap;
-              if(num_left >= maximum_capacity || jfill - ifill == 1) {
-                for(size_t iorb = ifill; iorb < jfill; iorb++) {
-                  const Tbase fill = std::min(cap, num_left);
-                  base_occ(iorb) = fill;
-                  num_left -= fill;
-                  if(!particles_left(num_left))
-                    break;
-                }
-              } else {
-                if(verbosity_ >= 5) {
-                  log_(5, "Degenerate orbitals: iblock iorb E\n");
-                  for(size_t iorb = ifill; iorb < jfill; iorb++)
-                    log_(5, "%s %3i % .9f\n",
-                         block_descriptions_[iblock].c_str(),
-                         (int) iorb,
-                         (double) (new_orbital_energies[iblock](iorb)));
-                }
-                ginfo.has_group = true;
-                ginfo.is_per_block = true;
-                ginfo.block_groups.push_back(
-                    {iblock_local, ifill, jfill - ifill, cap, num_left});
-                any_degenerate_group = true;
-                num_left = Tbase(0);
-              }
-              ifill = jfill;
-            }
-            base_occupations[iblock_local] = std::move(base_occ);
-          }
-          if(has_particles) {
-            if(ginfo.has_group)
-              ginfo.base_occupations = std::move(base_occupations);
-            else
-              single_skeletons[iparticle].push_back(std::move(base_occupations));
-          }
-          continue;
-        }
-
-        std::vector<Vector<Tbase>> particle_occupations(nblocks_iparticle);
-        for(size_t iblock=0; iblock<nblocks_iparticle; iblock++)
-          particle_occupations[iblock] = Vector<Tbase>::Zero(new_orbital_energies[iblock_start+iblock].size());
-        IndexVector orbital_index = IndexVector::Zero(nblocks_iparticle);
-
-        Tbase num_left = number_of_particles_(iparticle);
-        auto all_energies = order_orbitals_by_energy(new_orbital_energies, iparticle);
-
-        size_t ifill=0;
-        while(particles_left(num_left)) {
-          // Find end of this degenerate group
-          const size_t jfill = degenerate_cluster_end_(
-              ifill, all_energies.size(),
-              [&](size_t k) { return std::get<0>(all_energies[k]); });
-
-          // Total capacity of the degenerate group
-          Tbase maximum_capacity = Tbase(0);
-          for(size_t iorb=ifill; iorb<jfill; iorb++)
-            maximum_capacity += maximum_occupation_(std::get<1>(all_energies[iorb]));
-
-          if(num_left >= maximum_capacity or jfill-ifill==1) {
-            // Group is fully filled or only one orbital — single skeleton
-            for(size_t iorb=ifill; iorb<jfill; iorb++) {
-              auto block_index = std::get<1>(all_energies[iorb]);
-              auto capacity = maximum_occupation_(block_index);
-              auto fill = std::min(capacity, num_left);
-              particle_occupations[block_index-iblock_start](orbital_index(block_index-iblock_start)++) = fill;
-              num_left -= fill;
-              if(not particles_left(num_left))
-                break;
-            }
-            if(not particles_left(num_left))
-              single_skeletons[iparticle].push_back(particle_occupations);
-          } else {
-            if(verbosity_>=5) {
-              log_(5, "Degenerate orbitals: iblock iorb E\n");
-              for(size_t iorb=ifill; iorb<jfill; iorb++)
-                log_(5, "%s %3i % .9f\n",
-                       block_descriptions_[std::get<1>(all_energies[iorb])].c_str(),
-                       (int) std::get<2>(all_energies[iorb]),
-                       (double) (std::get<0>(all_energies[iorb])));
-            }
-
-            // Record the degenerate cluster so the collapsed attempt can build
-            // a single proportional filling in O(N_group) without enumerating
-            // all extremal vertices unless the full-polytope pass is needed.
-            auto & ginfo = group_info[iparticle];
-            ginfo.has_group = true;
-            ginfo.base_occupations = std::move(particle_occupations);
-            ginfo.orbital_index = orbital_index;
-            ginfo.num_left = num_left;
-            ginfo.maximum_capacity = maximum_capacity;
-            std::map<size_t, size_t> next_offset_per_block;
-            for(size_t iorb_idx=ifill; iorb_idx<jfill; iorb_idx++) {
-              auto block_index = std::get<1>(all_energies[iorb_idx]);
-              size_t local_block = block_index - iblock_start;
-              size_t offset = next_offset_per_block[local_block]++;
-              ginfo.group_orbs.push_back({local_block, offset,
-                                          maximum_occupation_(block_index)});
-            }
-            any_degenerate_group = true;
-            num_left = Tbase(0);
-          }
-
-          ifill = jfill;
-        }
-      }
+      else
+        fillings = aufbau_fillings_(new_orbital_energies);
 
       // Lazy full-vertex enumeration, invoked only when force_full,
       // enumerate_only, or after the collapsed attempt fails to descend.
@@ -2855,67 +2740,9 @@ namespace OpenOrbitalOptimizer {
       auto enumerate_full_skeletons = [&]() {
         if(full_enumerated) return;
         full_enumerated = true;
-        for(size_t iparticle = 0; iparticle < n_particle_types; iparticle++) {
-          const auto & ginfo = group_info[iparticle];
-          if(!ginfo.has_group) {
-            full_skeletons[iparticle] = single_skeletons[iparticle];
-            continue;
-          }
-          if(ginfo.is_per_block) {
-            const size_t nblocks_iparticle = ginfo.base_occupations.size();
-            std::vector<std::vector<Vector<Tbase>>> per_block_trials(nblocks_iparticle);
-            for(size_t b = 0; b < nblocks_iparticle; b++)
-              per_block_trials[b].push_back(ginfo.base_occupations[b]);
-            for(const auto & bg : ginfo.block_groups) {
-              per_block_trials[bg.local_block].clear();
-              std::vector<Tbase> capacities(bg.n_group, bg.capacity);
-              const Tbase max_cap = Tbase(bg.n_group) * bg.capacity;
-              enumerate_cluster_vertices(
-                  capacities, bg.num_left, max_cap,
-                  [&](const std::vector<Tbase> & fills) {
-                    Vector<Tbase> cand = ginfo.base_occupations[bg.local_block];
-                    for(size_t k = 0; k < bg.n_group; k++)
-                      cand(bg.ifill + k) = fills[k];
-                    per_block_trials[bg.local_block].push_back(std::move(cand));
-                  });
-              if(per_block_trials[bg.local_block].empty())
-                per_block_trials[bg.local_block].push_back(
-                    ginfo.base_occupations[bg.local_block]);
-            }
-            std::vector<std::vector<Vector<Tbase>>> combined(1);
-            combined[0].reserve(nblocks_iparticle);
-            for(size_t b = 0; b < nblocks_iparticle; b++) {
-              std::vector<std::vector<Vector<Tbase>>> next;
-              next.reserve(combined.size() * per_block_trials[b].size());
-              for(const auto & prefix : combined) {
-                for(const auto & blk_occ : per_block_trials[b]) {
-                  auto extended = prefix;
-                  extended.push_back(blk_occ);
-                  next.push_back(std::move(extended));
-                }
-              }
-              combined = std::move(next);
-            }
-            full_skeletons[iparticle] = std::move(combined);
-            continue;
-          }
-
-          const size_t N_group = ginfo.group_orbs.size();
-          std::vector<Tbase> capacities(N_group);
-          for(size_t k = 0; k < N_group; k++)
-            capacities[k] = ginfo.group_orbs[k].capacity;
-          enumerate_cluster_vertices(
-              capacities, ginfo.num_left, ginfo.maximum_capacity,
-              [&](const std::vector<Tbase> & fills) {
-                auto iter_occupations = ginfo.base_occupations;
-                for(size_t k = 0; k < N_group; k++) {
-                  const auto & g = ginfo.group_orbs[k];
-                  iter_occupations[g.local_block](
-                      ginfo.orbital_index(g.local_block) + g.slot_offset) = fills[k];
-                }
-                full_skeletons[iparticle].push_back(std::move(iter_occupations));
-              });
-        }
+        for(size_t iparticle = 0; iparticle < n_particle_types; iparticle++)
+          full_skeletons[iparticle] = HelperRoutines::vertex_skeletons<Tbase>(
+              fillings[iparticle], occupation_change_threshold_);
       };
 
       // Everything past this point evaluates densities. A caller that
@@ -2944,7 +2771,8 @@ namespace OpenOrbitalOptimizer {
             full_npars += trial.size();
           try_collapsed = (full_npars > n_particle_types);
         } else {
-          try_collapsed = any_degenerate_group;
+          for(const auto & filling : fillings)
+            try_collapsed = try_collapsed || !filling.clusters.empty();
         }
       }
       const size_t n_attempts = try_collapsed ? 2 : 1;
@@ -2959,48 +2787,15 @@ namespace OpenOrbitalOptimizer {
         if(this_attempt_is_collapsed) {
           if(reuse_skeletons) {
             trial_occupations_per_particle = full_skeletons;
-            for(auto & particle : trial_occupations_per_particle) {
-              if(particle.size() < 2) continue;
-              auto avg = particle[0];
-              for(size_t s = 1; s < particle.size(); s++)
-                for(size_t b = 0; b < avg.size(); b++)
-                  avg[b] += particle[s][b];
-              for(size_t b = 0; b < avg.size(); b++)
-                avg[b] /= Tbase(particle.size());
-              particle = { std::move(avg) };
-            }
+            for(auto & trials : trial_occupations_per_particle)
+              if(trials.size() >= 2)
+                trials = { HelperRoutines::mean_skeleton<Tbase>(trials) };
           } else {
             trial_occupations_per_particle.assign(n_particle_types, {});
-            for(size_t iparticle = 0; iparticle < n_particle_types; iparticle++) {
-              const auto & ginfo = group_info[iparticle];
-              if(!ginfo.has_group) {
-                trial_occupations_per_particle[iparticle] = single_skeletons[iparticle];
-              } else if(ginfo.is_per_block) {
-                // Proportional interior filling within each block's own
-                // degenerate cluster: preserves every block's pinned count
-                // exactly while avoiding full vertex enumeration.
-                auto smudged = ginfo.base_occupations;
-                for(const auto & bg : ginfo.block_groups) {
-                  const Tbase occ_each = bg.num_left / Tbase(bg.n_group);
-                  for(size_t k = 0; k < bg.n_group; k++)
-                    smudged[bg.local_block](bg.ifill + k) = occ_each;
-                }
-                trial_occupations_per_particle[iparticle].push_back(std::move(smudged));
-              } else {
-                // Proportional interior filling n_k = c_k * num_left / max_cap:
-                // strictly inside the polytope, exact particle conservation,
-                // and identical to the vertex centroid for equal capacities.
-                auto smudged = ginfo.base_occupations;
-                const Tbase frac = ginfo.num_left / ginfo.maximum_capacity;
-                for(size_t k = 0; k < ginfo.group_orbs.size(); k++) {
-                  const auto & g = ginfo.group_orbs[k];
-                  smudged[g.local_block](
-                      ginfo.orbital_index(g.local_block) + g.slot_offset) =
-                      g.capacity * frac;
-                }
-                trial_occupations_per_particle[iparticle].push_back(std::move(smudged));
-              }
-            }
+            for(size_t iparticle = 0; iparticle < n_particle_types; iparticle++)
+              if(!fillings[iparticle].closed.empty())
+                trial_occupations_per_particle[iparticle].push_back(
+                    HelperRoutines::proportional_skeleton<Tbase>(fillings[iparticle]));
           }
         } else {
           enumerate_full_skeletons();
@@ -5790,15 +5585,6 @@ namespace OpenOrbitalOptimizer {
         occ_idx[l]=find_indices_where(occupations[l], [this](Tbase v){ return v >= occupied_threshold_; });
       }
       return occ_idx;
-    }
-
-    /// List of occupied orbitals
-    std::vector<IndexVector> unoccupied_orbitals(const OrbitalOccupations<Tbase> & occupations) {
-      std::vector<IndexVector> virt_idx(occupations.size());
-      for(size_t l=0;l<occupations.size();l++) {
-        virt_idx[l]=find_indices_where(occupations[l], [this](Tbase v){ return v < occupied_threshold_; });
-      }
-      return virt_idx;
     }
 
     /// True iff every occupation in the current iterate is within
