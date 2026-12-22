@@ -165,6 +165,12 @@ template <class T> void check_rank_one() {
   y << T(1), T(1);
   REQUIRE(!symmetric_rank_one_update<T>(H, s, y));
   REQUIRE(H == before);
+
+  // The same with the overlap at the level of roundoff instead of zero.
+  s << T(1), T(1);
+  y << T(2), std::numeric_limits<T>::epsilon();
+  REQUIRE(!symmetric_rank_one_update<T>(H, s, y));
+  REQUIRE(H == before);
 }
 
 template <class T> void check_all(const char * label) {
