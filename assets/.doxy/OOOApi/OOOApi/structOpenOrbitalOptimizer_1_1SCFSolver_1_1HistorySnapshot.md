@@ -41,7 +41,6 @@
 |  OrbitalHistory&lt; Torb, Tbase &gt; | [**history**](#variable-history)  <br> |
 |  bool | [**last\_oda\_collapsed**](#variable-last_oda_collapsed)   = `false`<br> |
 |  LBFGSState | [**lbfgs**](#variable-lbfgs)  <br> |
-|  size\_t | [**next\_index**](#variable-next_index)   = `0`<br> |
 |  Tbase | [**old\_energy**](#variable-old_energy)   = `0`<br> |
 |  [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; | [**previous\_direction**](#variable-previous_direction)  <br> |
 |  std::vector&lt; [**OrbitalRotation**](namespaceOpenOrbitalOptimizer.md#typedef-orbitalrotation) &gt; | [**previous\_dofs**](#variable-previous_dofs)  <br> |
@@ -175,19 +174,6 @@ bool OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::HistorySnapshot::last_oda_c
 
 ```C++
 LBFGSState OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::HistorySnapshot::lbfgs;
-```
-
-
-
-
-<hr>
-
-
-
-### variable next\_index 
-
-```C++
-size_t OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::HistorySnapshot::next_index;
 ```
 
 

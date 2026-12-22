@@ -6160,7 +6160,6 @@ namespace OpenOrbitalOptimizer {
     // the class calls them.
     struct HistorySnapshot {
       OrbitalHistory<Torb, Tbase> history;
-      size_t next_index = 0;
       std::map<size_t, std::vector<Matrix<Torb>>> commutators;
       std::map<std::pair<size_t, size_t>, Tbase> trace_DF;
       std::map<std::pair<size_t, size_t>, Tbase> diis_matrix;
@@ -6176,7 +6175,6 @@ namespace OpenOrbitalOptimizer {
     HistorySnapshot save_history_() const {
       HistorySnapshot snapshot;
       snapshot.history = orbital_history_;
-      snapshot.next_index = next_history_index_;
       snapshot.commutators = diis_commutator_cache_;
       snapshot.trace_DF = trace_DF_cache_;
       snapshot.diis_matrix = diis_matrix_cache_;
@@ -6192,13 +6190,19 @@ namespace OpenOrbitalOptimizer {
 
     void restore_history_(const HistorySnapshot & snapshot) {
       orbital_history_ = snapshot.history;
-      // Rewinding the index counter puts indices back into circulation,
-      // so the cache keyed on them cannot survive the rollback. The
-      // snapshot does not carry it: it is derived from entry zero and
-      // costs one pseudo-canonicalisation to rebuild, which is cheaper
-      // than carrying a copy through every speculative step that is then
-      // thrown away.
-      next_history_index_ = snapshot.next_index;
+      // next_history_index_ is deliberately left where it is. Rewinding
+      // it would put the discarded branch's stamps back into
+      // circulation, and a later entry drawing a stamp that a cache is
+      // still holding would be handed another state's orbitals under a
+      // key that matches. Carrying it forward costs nothing -- the
+      // restored entries keep the stamps they were issued -- and makes
+      // comparing the stamp a sufficient staleness test rather than one
+      // that holds only while every rollback remembers to invalidate.
+      //
+      // The pseudo-canonical cache is still dropped here: it is keyed on
+      // entry zero, the rollback usually changes which entry that is,
+      // and it is not worth carrying a copy through every speculative
+      // step that is then thrown away.
       invalidate_pseudo_canon_cache_();
       diis_commutator_cache_ = snapshot.commutators;
       trace_DF_cache_ = snapshot.trace_DF;
