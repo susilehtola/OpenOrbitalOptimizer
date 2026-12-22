@@ -15,11 +15,13 @@ Here are the classes, structs, unions and interfaces with brief descriptions:
         * **struct** [**OptionInfo**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1OptionInfo.md) _Descriptor for a single option in the catalog._     
 * **struct** [**ARHModel**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel.md)     
 * **struct** [**AllowedMethods**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1AllowedMethods.md)     
+* **struct** [**BurstWatch**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch.md)     
 * **struct** [**HistorySnapshot**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot.md)     
 * **struct** [**LBFGSState**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1LBFGSState.md)     
 * **class** [**LogStream**](classOpenOrbitalOptimizer_1_1SCFSolver_1_1LogStream.md)     
 * **struct** [**PseudoCanonCache**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache.md)     
 * **struct** [**RotationStepContext**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext.md)     
+* **struct** [**RunState**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState.md)     
 * **class** [**Setting**](classOpenOrbitalOptimizer_1_1SCFSolver_1_1Setting.md)     
 * **class** [**SettingBase**](classOpenOrbitalOptimizer_1_1SCFSolver_1_1SettingBase.md) _Everything about a setting that does not depend on its type._     
 * **class** [**SettingRegistry**](classOpenOrbitalOptimizer_1_1SCFSolver_1_1SettingRegistry.md)     

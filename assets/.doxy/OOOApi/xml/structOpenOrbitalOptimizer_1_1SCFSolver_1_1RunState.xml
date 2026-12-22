@@ -1,0 +1,308 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.18.0" xml:lang="en-US">
+  <compounddef id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState" kind="struct" language="C++" prot="private">
+    <compoundname>OpenOrbitalOptimizer::SCFSolver::RunState</compoundname>
+    <sectiondef kind="public-attrib">
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1ab8be7a426e8d8e0149aaa4d61c5c04ac" prot="public" static="no" mutable="no">
+        <type>AllowedMethods</type>
+        <definition>AllowedMethods OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RunState::allowed</definition>
+        <argsstring></argsstring>
+        <name>allowed</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RunState::allowed</qualifiedname>
+        <briefdescription>
+<para>Methods the caller allows. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8410" column="22" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8410" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a0861d3f50cfe733ea520f2499abdafc7" prot="public" static="no" mutable="no">
+        <type>StepKind</type>
+        <definition>StepKind OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RunState::step</definition>
+        <argsstring></argsstring>
+        <name>step</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RunState::step</qualifiedname>
+        <initializer>= StepKind::DIIS</initializer>
+        <briefdescription>
+<para>Kind of step the next iteration takes. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8412" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8412" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1aa2c930d1195daba7dd49bafab9036d37" prot="public" static="no" mutable="no">
+        <type>size_t</type>
+        <definition>size_t OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RunState::iteration</definition>
+        <argsstring></argsstring>
+        <name>iteration</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RunState::iteration</qualifiedname>
+        <initializer>= 0</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8413" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8413" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a8b2e7660e43e9042aa8e313d85785607" prot="public" static="no" mutable="no">
+        <type>int</type>
+        <definition>int OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RunState::failed_iterations</definition>
+        <argsstring></argsstring>
+        <name>failed_iterations</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RunState::failed_iterations</qualifiedname>
+        <initializer>= 0</initializer>
+        <briefdescription>
+<para>Consecutive DIIS steps that have not lowered the energy. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8415" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8415" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a7b09c71ecf5c8a7f8f546c7de529681b" prot="public" static="no" mutable="no">
+        <type>size_t</type>
+        <definition>size_t OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RunState::rotation_steps_remaining</definition>
+        <argsstring></argsstring>
+        <name>rotation_steps_remaining</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RunState::rotation_steps_remaining</qualifiedname>
+        <initializer>= 0</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>Number of orbital-rotation steps still owed by the current ODA -&gt; orbital-rotation burst, budgeted by orbital_rotation_steps_after_oda_ at the ODA transition. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8419" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8419" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1ab21ad23ee5a5261203164e204305efe7" prot="public" static="no" mutable="no">
+        <type>BurstWatch</type>
+        <definition>BurstWatch OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RunState::burst</definition>
+        <argsstring></argsstring>
+        <name>burst</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RunState::burst</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8420" column="18" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8420" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a5bba776e90fcda55e1a71b37eece2bc2" prot="public" static="no" mutable="no">
+        <type>bool</type>
+        <definition>bool OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RunState::oda_failed</definition>
+        <argsstring></argsstring>
+        <name>oda_failed</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RunState::oda_failed</qualifiedname>
+        <initializer>= false</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>For termination when DIIS is not in the allowed set: whether ODA / the orbital rotation have failed since the most recent successful step. The loop exits when every allowed non-DIIS method has failed in succession. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8425" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8425" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1ac5884df79545c0233c7721ebf880ba42" prot="public" static="no" mutable="no">
+        <type>bool</type>
+        <definition>bool OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RunState::rotation_failed</definition>
+        <argsstring></argsstring>
+        <name>rotation_failed</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RunState::rotation_failed</qualifiedname>
+        <initializer>= false</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8426" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8426" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1aeef507447291275ea47c88ee6b0fa679" prot="public" static="no" mutable="no">
+        <type>bool</type>
+        <definition>bool OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RunState::occupations_blocked_reported</definition>
+        <argsstring></argsstring>
+        <name>occupations_blocked_reported</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RunState::occupations_blocked_reported</qualifiedname>
+        <initializer>= false</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>Whether the &quot;gradient converged, occupations have not&quot; notice has already been given at full volume this run. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8429" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8429" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a2effb15c1c925482cae50af2cda47a65" prot="public" static="no" mutable="no">
+        <type>bool</type>
+        <definition>bool OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RunState::stopped_on_stall</definition>
+        <argsstring></argsstring>
+        <name>stopped_on_stall</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RunState::stopped_on_stall</qualifiedname>
+        <initializer>= false</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>Whether the loop was left because every method had failed, as opposed to running out of iterations. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8432" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8432" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1ada3760a6e6fcd30191ff01c39d90a5bb" prot="public" static="no" mutable="no">
+        <type>size_t</type>
+        <definition>size_t OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RunState::rescue_iterations</definition>
+        <argsstring></argsstring>
+        <name>rescue_iterations</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RunState::rescue_iterations</qualifiedname>
+        <initializer>= 0</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>Iterations the stall rescue gave back. The rescue restarts from a better history entry instead of taking a step, so the iteration it spends buys no SCF progress; charging the caller for it would let a rescue on the last iteration end the run on an entry whose convergence was never judged. Capped so that <computeroutput>maximum_iterations</computeroutput> still bounds the work: a rescue needs a history of more than one entry, and leaves one behind, so it cannot fire again until a step has added one. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8441" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8441" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a06a11e99b2daf86f2604a0f2c4f8b50b" prot="public" static="no" mutable="no">
+        <type>Tbase</type>
+        <definition>Tbase OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RunState::diis_error</definition>
+        <argsstring></argsstring>
+        <name>diis_error</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RunState::diis_error</qualifiedname>
+        <initializer>= 0</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>DIIS error of the current iterate, in the norm of <computeroutput>error_norm_</computeroutput> and as the largest element. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8446" column="13" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8446" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1ae57fb1bcb9802997c00df6e7b9eb74ca" prot="public" static="no" mutable="no">
+        <type>Tbase</type>
+        <definition>Tbase OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RunState::diis_max_error</definition>
+        <argsstring></argsstring>
+        <name>diis_max_error</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RunState::diis_max_error</qualifiedname>
+        <initializer>= 0</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8447" column="13" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8447" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a729a9c9e0bdd8381668a5f08857bb34a" prot="public" static="no" mutable="no">
+        <type>std::map&lt; std::string, std::any &gt;</type>
+        <definition>std::map&lt;std::string, std::any&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RunState::callback_data</definition>
+        <argsstring></argsstring>
+        <name>callback_data</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RunState::callback_data</qualifiedname>
+        <briefdescription>
+<para>Data to pass to the callback function. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8449" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8449" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="public-static-attrib">
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1ab1b0d8b231626339e22fd79175b770fd" prot="public" static="yes" constexpr="yes" mutable="no">
+        <type>size_t</type>
+        <definition>size_t OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RunState::maximum_rescue_iterations</definition>
+        <argsstring></argsstring>
+        <name>maximum_rescue_iterations</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RunState::maximum_rescue_iterations</qualifiedname>
+        <initializer>= 2</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8442" column="31" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8442" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="public-func">
+      <memberdef kind="function" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a22132fe0ed8726f26a61fc67ef37b372" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
+        <type>StepKind</type>
+        <definition>StepKind OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RunState::pick_next</definition>
+        <argsstring>(std::initializer_list&lt; StepKind &gt; preferences, StepKind fallback) const</argsstring>
+        <name>pick_next</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RunState::pick_next</qualifiedname>
+        <param>
+          <type>std::initializer_list&lt; StepKind &gt;</type>
+          <declname>preferences</declname>
+        </param>
+        <param>
+          <type>StepKind</type>
+          <declname>fallback</declname>
+        </param>
+        <briefdescription>
+<para>First kind of step in <computeroutput>preferences</computeroutput> that is allowed. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8452" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8452" bodyend="8461"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+    </briefdescription>
+    <detaileddescription>
+<para>Everything one call of <computeroutput><ref refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a0e46cd54304afa2a530f4ef787fb2335" kindref="member">run()</ref></computeroutput> carries between its iterations, apart from the iterate itself. </para>
+    </detaileddescription>
+    <collaborationgraph>
+      <node id="2">
+        <label>OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::AllowedMethods</label>
+      </node>
+      <node id="3">
+        <label>OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::BurstWatch</label>
+      </node>
+      <node id="1">
+        <label>OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RunState</label>
+        <childnode refid="2" relation="usage">
+          <edgelabel>allowed</edgelabel>
+        </childnode>
+        <childnode refid="3" relation="usage">
+          <edgelabel>burst</edgelabel>
+        </childnode>
+      </node>
+    </collaborationgraph>
+    <location file="openorbitaloptimizer/scfsolver.hpp" line="8408" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8408" bodyend="8462"/>
+    <listofallmembers>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1ab8be7a426e8d8e0149aaa4d61c5c04ac" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RunState</scope><name>allowed</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1ab21ad23ee5a5261203164e204305efe7" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RunState</scope><name>burst</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a729a9c9e0bdd8381668a5f08857bb34a" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RunState</scope><name>callback_data</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a06a11e99b2daf86f2604a0f2c4f8b50b" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RunState</scope><name>diis_error</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1ae57fb1bcb9802997c00df6e7b9eb74ca" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RunState</scope><name>diis_max_error</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a8b2e7660e43e9042aa8e313d85785607" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RunState</scope><name>failed_iterations</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1aa2c930d1195daba7dd49bafab9036d37" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RunState</scope><name>iteration</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1ab1b0d8b231626339e22fd79175b770fd" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RunState</scope><name>maximum_rescue_iterations</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1aeef507447291275ea47c88ee6b0fa679" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RunState</scope><name>occupations_blocked_reported</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a5bba776e90fcda55e1a71b37eece2bc2" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RunState</scope><name>oda_failed</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a22132fe0ed8726f26a61fc67ef37b372" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RunState</scope><name>pick_next</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1ada3760a6e6fcd30191ff01c39d90a5bb" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RunState</scope><name>rescue_iterations</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1ac5884df79545c0233c7721ebf880ba42" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RunState</scope><name>rotation_failed</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a7b09c71ecf5c8a7f8f546c7de529681b" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RunState</scope><name>rotation_steps_remaining</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a0861d3f50cfe733ea520f2499abdafc7" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RunState</scope><name>step</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a2effb15c1c925482cae50af2cda47a65" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RunState</scope><name>stopped_on_stall</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

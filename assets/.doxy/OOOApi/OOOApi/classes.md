@@ -10,6 +10,11 @@
 * [**ARHModel**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel.md)
 
 
+## b
+
+* [**BurstWatch**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch.md)
+
+
 ## h
 
 * [**HistorySnapshot**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot.md)
@@ -41,6 +46,7 @@
 ## r
 
 * [**RotationStepContext**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext.md)
+* [**RunState**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState.md)
 
 
 ## s

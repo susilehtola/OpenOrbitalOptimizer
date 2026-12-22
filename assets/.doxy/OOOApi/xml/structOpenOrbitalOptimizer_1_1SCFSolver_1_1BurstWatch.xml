@@ -1,0 +1,93 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.18.0" xml:lang="en-US">
+  <compounddef id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch" kind="struct" language="C++" prot="private">
+    <compoundname>OpenOrbitalOptimizer::SCFSolver::BurstWatch</compoundname>
+    <sectiondef kind="public-attrib">
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch_1a557edbb035e3f06761ad483904861d55" prot="public" static="no" mutable="no">
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1ad8356304bd9645dc06f25e08486b3209" kindref="member">Orbitals</ref>&lt; Torb &gt;</type>
+        <definition>Orbitals&lt;Torb&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::BurstWatch::C_pseudo</definition>
+        <argsstring></argsstring>
+        <name>C_pseudo</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::BurstWatch::C_pseudo</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8391" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8391" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch_1ab58aaa2b8cf99402dc950fc49dbfee1c" prot="public" static="no" mutable="no">
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1a3be1e7605fcf4cff97e0c1e4ffe5a488" kindref="member">OrbitalEnergies</ref>&lt; Tbase &gt;</type>
+        <definition>OrbitalEnergies&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::BurstWatch::eps</definition>
+        <argsstring></argsstring>
+        <name>eps</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::BurstWatch::eps</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8392" column="23" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8392" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch_1aefa8469026422aa73916fb5542a1c1f9" prot="public" static="no" mutable="no">
+        <type>OrbitalOccupations&lt; Tbase &gt;</type>
+        <definition>OrbitalOccupations&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::BurstWatch::occ</definition>
+        <argsstring></argsstring>
+        <name>occ</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::BurstWatch::occ</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8393" column="26" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8393" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch_1a3a4935e230bc78da425eabd53427ba15" prot="public" static="no" mutable="no">
+        <type>std::vector&lt; std::vector&lt; std::tuple&lt; <ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref>, <ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref>, Tbase &gt; &gt; &gt;</type>
+        <definition>std::vector&lt;std::vector&lt;std::tuple&lt;Index, Index, Tbase&gt; &gt; &gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::BurstWatch::diff_occ_pairs</definition>
+        <argsstring></argsstring>
+        <name>diff_occ_pairs</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::BurstWatch::diff_occ_pairs</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>Per block: list of (i, j, eps_i - eps_j at burst start) for every differently-occupied (i, j) pair, i &lt; j. A pair trips tripwire 1 when |delta_t - delta_0| exceeds optimal_damping_degeneracy_threshold_, i.e. the gap has moved by more than the energy window ODA uses to cluster orbitals. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8399" column="19" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8399" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch_1acb7a2275b000fa9b8a88a0f91af34a10" prot="public" static="no" mutable="no">
+        <type>std::vector&lt; <ref refid="namespaceOpenOrbitalOptimizer_1a654aeaf2c63cbcfb783b2f3c7ea53d49" kindref="member">IndexVector</ref> &gt;</type>
+        <definition>std::vector&lt;IndexVector&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::BurstWatch::subblock_id</definition>
+        <argsstring></argsstring>
+        <name>subblock_id</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::BurstWatch::subblock_id</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>Per block: index map orbital -&gt; equal-occupation sub-block id at burst start. Two orbitals share an id iff their occupations differ by less than occupation_change_threshold_. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8403" column="19" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8403" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+    </briefdescription>
+    <detaileddescription>
+<para>Snapshot of the pseudo-canonical orbitals, canonical-orbital energies, and equal-occupation sub-block partition captured at the start of each ODA -&gt; orbital-rotation burst. After every rotation step the new pseudo-canonical energies are compared against this snapshot to detect events the rotation step itself cannot see: (i) a sign flip of eps_i - eps_j for two differently-occupied orbitals (level crossing across an occupation boundary), or (ii) an orbital that has lost majority overlap with its initial equal- occupation sub-block (qualitative change of orbital character). Either trip ends the burst and hands control back through the {DIIS, ODA} preference list so occupations can be re-evaluated. </para>
+    </detaileddescription>
+    <location file="openorbitaloptimizer/scfsolver.hpp" line="8390" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8390" bodyend="8404"/>
+    <listofallmembers>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch_1a557edbb035e3f06761ad483904861d55" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::BurstWatch</scope><name>C_pseudo</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch_1a3a4935e230bc78da425eabd53427ba15" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::BurstWatch</scope><name>diff_occ_pairs</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch_1ab58aaa2b8cf99402dc950fc49dbfee1c" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::BurstWatch</scope><name>eps</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch_1aefa8469026422aa73916fb5542a1c1f9" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::BurstWatch</scope><name>occ</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch_1acb7a2275b000fa9b8a88a0f91af34a10" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::BurstWatch</scope><name>subblock_id</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

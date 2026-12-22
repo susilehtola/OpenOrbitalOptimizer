@@ -14,6 +14,8 @@
     <innerclass refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel" prot="private">OpenOrbitalOptimizer::SCFSolver::ARHModel</innerclass>
     <innerclass refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1OptionInfo" prot="public">OpenOrbitalOptimizer::SCFSolver::OptionInfo</innerclass>
     <innerclass refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot" prot="private">OpenOrbitalOptimizer::SCFSolver::HistorySnapshot</innerclass>
+    <innerclass refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch" prot="private">OpenOrbitalOptimizer::SCFSolver::BurstWatch</innerclass>
+    <innerclass refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState" prot="private">OpenOrbitalOptimizer::SCFSolver::RunState</innerclass>
     <templateparamlist>
       <param>
         <type>typename Torb</type>
@@ -56,6 +58,74 @@
         <inbodydescription>
         </inbodydescription>
         <location file="openorbitaloptimizer/scfsolver.hpp" line="5143" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="5143" bodyend="5143"/>
+      </memberdef>
+      <memberdef kind="enum" id="classOpenOrbitalOptimizer_1_1SCFSolver_1adddc35829ab33003d642490f81811329" prot="private" static="no" strong="yes">
+        <type></type>
+        <name>StepKind</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::StepKind</qualifiedname>
+        <enumvalue id="classOpenOrbitalOptimizer_1_1SCFSolver_1adddc35829ab33003d642490f81811329a7cc1a5ea82d31379675fc42c3b59066d" prot="private">
+          <name>DIIS</name>
+          <briefdescription>
+          </briefdescription>
+          <detaileddescription>
+          </detaileddescription>
+        </enumvalue>
+        <enumvalue id="classOpenOrbitalOptimizer_1_1SCFSolver_1adddc35829ab33003d642490f81811329ab297a3016bbd6b5283ad5ab902ead6cb" prot="private">
+          <name>ODA</name>
+          <briefdescription>
+          </briefdescription>
+          <detaileddescription>
+          </detaileddescription>
+        </enumvalue>
+        <enumvalue id="classOpenOrbitalOptimizer_1_1SCFSolver_1adddc35829ab33003d642490f81811329a3cffa8ad27aa9bdb29913509a35df525" prot="private">
+          <name>OrbitalRotation</name>
+          <briefdescription>
+          </briefdescription>
+          <detaileddescription>
+          </detaileddescription>
+        </enumvalue>
+        <briefdescription>
+<para>The three kinds of step <computeroutput><ref refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a0e46cd54304afa2a530f4ef787fb2335" kindref="member">run()</ref></computeroutput> moves between. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8369" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8369" bodyend="8369"/>
+      </memberdef>
+      <memberdef kind="enum" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a6822edfb2350fda9d286fc1acb5cd55b" prot="private" static="no" strong="yes">
+        <type></type>
+        <name>LoopAction</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::LoopAction</qualifiedname>
+        <enumvalue id="classOpenOrbitalOptimizer_1_1SCFSolver_1a6822edfb2350fda9d286fc1acb5cd55baf262fae0a2f17e8c1eb4e9eddb0160e4" prot="private">
+          <name>Proceed</name>
+          <briefdescription>
+          </briefdescription>
+          <detaileddescription>
+          </detaileddescription>
+        </enumvalue>
+        <enumvalue id="classOpenOrbitalOptimizer_1_1SCFSolver_1a6822edfb2350fda9d286fc1acb5cd55baf1cefec9e2196c672a622347f1fbc325" prot="private">
+          <name>Resume</name>
+          <briefdescription>
+          </briefdescription>
+          <detaileddescription>
+          </detaileddescription>
+        </enumvalue>
+        <enumvalue id="classOpenOrbitalOptimizer_1_1SCFSolver_1a6822edfb2350fda9d286fc1acb5cd55ba11a755d598c0c417f9a36758c3da7481" prot="private">
+          <name>Stop</name>
+          <briefdescription>
+          </briefdescription>
+          <detaileddescription>
+          </detaileddescription>
+        </enumvalue>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>What <computeroutput><ref refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a0e46cd54304afa2a530f4ef787fb2335" kindref="member">run()</ref></computeroutput> does after a branch of its loop has been handled. <computeroutput>Proceed</computeroutput> carries on with the current iteration, <computeroutput>Resume</computeroutput> starts the next one from the current iterate, and <computeroutput>Stop</computeroutput> leaves the loop. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8375" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8375" bodyend="8375"/>
       </memberdef>
       <memberdef kind="typedef" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a4775320c866547b9c39a705062be5920" prot="private" static="no">
         <type>std::vector&lt; std::vector&lt; std::vector&lt; <ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt; &gt; &gt; &gt;</type>
@@ -3734,10 +3804,10 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </inbodydescription>
         <location file="openorbitaloptimizer/scfsolver.hpp" line="5763" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="5763" bodyend="5784"/>
       </memberdef>
-      <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1afd971a5d244fd2f948153a521456775b" prot="private" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
+      <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a8e3d6d93069c4fa51bca6afae4bc6bf7" prot="private" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>std::vector&lt; <ref refid="namespaceOpenOrbitalOptimizer_1a654aeaf2c63cbcfb783b2f3c7ea53d49" kindref="member">IndexVector</ref> &gt;</type>
         <definition>std::vector&lt; IndexVector &gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::occupied_orbitals</definition>
-        <argsstring>(const OrbitalOccupations&lt; Tbase &gt; &amp;occupations)</argsstring>
+        <argsstring>(const OrbitalOccupations&lt; Tbase &gt; &amp;occupations) const</argsstring>
         <name>occupied_orbitals</name>
         <qualifiedname>OpenOrbitalOptimizer::SCFSolver::occupied_orbitals</qualifiedname>
         <param>
@@ -4460,6 +4530,215 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         <inbodydescription>
         </inbodydescription>
         <location file="openorbitaloptimizer/scfsolver.hpp" line="8325" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8325" bodyend="8366"/>
+      </memberdef>
+      <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a66ddbb3617d91a0e7b973d593e7fa87b" prot="private" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
+        <type>RunState</type>
+        <definition>RunState OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::start_run_</definition>
+        <argsstring>()</argsstring>
+        <name>start_run_</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::start_run_</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>Validate the settings a run depends on, freeze the noise floor, and choose the first kind of step. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8466" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8466" bodyend="8506"/>
+      </memberdef>
+      <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1ae899167ff7b79877ef9e01e32f676d05" prot="private" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
+        <type>void</type>
+        <definition>void OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::announce_step_</definition>
+        <argsstring>(RunState &amp;rs, const std::string &amp;step) const</argsstring>
+        <name>announce_step_</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::announce_step_</qualifiedname>
+        <param>
+          <type>RunState &amp;</type>
+          <declname>rs</declname>
+        </param>
+        <param>
+          <type>const std::string &amp;</type>
+          <declname>step</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>Tell the caller which step is about to be taken, or how the run ended. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8510" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8510" bodyend="8514"/>
+      </memberdef>
+      <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a47948373bf8cc88f9c73308a66be952e" prot="private" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
+        <type>void</type>
+        <definition>void OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::start_burst_watch_</definition>
+        <argsstring>(BurstWatch &amp;burst) const</argsstring>
+        <name>start_burst_watch_</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::start_burst_watch_</qualifiedname>
+        <param>
+          <type>BurstWatch &amp;</type>
+          <declname>burst</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>Record the current iterate as the start of an orbital-rotation burst. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8518" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8518" bodyend="8551"/>
+      </memberdef>
+      <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a7f67cacd5121058ed7f3448db07891ef" prot="private" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
+        <type>bool</type>
+        <definition>bool OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::burst_watch_tripped_</definition>
+        <argsstring>(const BurstWatch &amp;burst) const</argsstring>
+        <name>burst_watch_tripped_</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::burst_watch_tripped_</qualifiedname>
+        <param>
+          <type>const BurstWatch &amp;</type>
+          <declname>burst</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>Whether the orbitals have changed enough since the start of the burst that the occupations need to be re-evaluated. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8555" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8555" bodyend="8621"/>
+      </memberdef>
+      <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1ae1b59e485c49e8ab7eea82f948f5b279" prot="private" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
+        <type>void</type>
+        <definition>void OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::begin_iteration_</definition>
+        <argsstring>(RunState &amp;rs) const</argsstring>
+        <name>begin_iteration_</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::begin_iteration_</qualifiedname>
+        <param>
+          <type>RunState &amp;</type>
+          <declname>rs</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>Measure the current iterate, print the iteration line, and collect the callback data. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8625" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8625" bodyend="8656"/>
+      </memberdef>
+      <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a17735a74759a8b36b5c5cdfefba3eaa2" prot="private" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
+        <type>LoopAction</type>
+        <definition>LoopAction OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::finish_converged_</definition>
+        <argsstring>(RunState &amp;rs)</argsstring>
+        <name>finish_converged_</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::finish_converged_</qualifiedname>
+        <param>
+          <type>RunState &amp;</type>
+          <declname>rs</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>Handle an iterate whose orbital gradient has converged: confirm it against the full skeleton set, settle the occupations, and decide whether the run is over. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8661" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8661" bodyend="8761"/>
+      </memberdef>
+      <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1ac0b5f3a6641c711342a8aee1b09c2607" prot="private" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
+        <type>void</type>
+        <definition>void OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::leave_stalled_diis_</definition>
+        <argsstring>(RunState &amp;rs) const</argsstring>
+        <name>leave_stalled_diis_</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::leave_stalled_diis_</qualifiedname>
+        <param>
+          <type>RunState &amp;</type>
+          <declname>rs</declname>
+        </param>
+        <briefdescription>
+<para>Leave DIIS for another method when it is not getting anywhere. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8764" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8764" bodyend="8789"/>
+      </memberdef>
+      <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a7c23c58a1bc209e029751adf726cdaf3" prot="private" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
+        <type>void</type>
+        <definition>void OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::run_oda_step_</definition>
+        <argsstring>(RunState &amp;rs)</argsstring>
+        <name>run_oda_step_</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::run_oda_step_</qualifiedname>
+        <param>
+          <type>RunState &amp;</type>
+          <declname>rs</declname>
+        </param>
+        <briefdescription>
+<para>Take an optimal-damping step and choose what follows it. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8792" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8792" bodyend="8832"/>
+      </memberdef>
+      <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a900f14fb56ae82c03aa48d212bdb39c4" prot="private" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
+        <type>void</type>
+        <definition>void OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::run_rotation_step_</definition>
+        <argsstring>(RunState &amp;rs)</argsstring>
+        <name>run_rotation_step_</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::run_rotation_step_</qualifiedname>
+        <param>
+          <type>RunState &amp;</type>
+          <declname>rs</declname>
+        </param>
+        <briefdescription>
+<para>Take an orbital-rotation step and choose what follows it. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8835" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8835" bodyend="8872"/>
+      </memberdef>
+      <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a7d1c9535d88a89dae131463d6e71298f" prot="private" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
+        <type>void</type>
+        <definition>void OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::run_diis_step_</definition>
+        <argsstring>(RunState &amp;rs)</argsstring>
+        <name>run_diis_step_</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::run_diis_step_</qualifiedname>
+        <param>
+          <type>RunState &amp;</type>
+          <declname>rs</declname>
+        </param>
+        <briefdescription>
+<para>Take a DIIS extrapolation step. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8875" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8875" bodyend="8906"/>
+      </memberdef>
+      <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1aaa173d87518c1268cc6096ec8b99b2d0" prot="private" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
+        <type>LoopAction</type>
+        <definition>LoopAction OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::stop_if_stalled_</definition>
+        <argsstring>(RunState &amp;rs)</argsstring>
+        <name>stop_if_stalled_</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::stop_if_stalled_</qualifiedname>
+        <param>
+          <type>RunState &amp;</type>
+          <declname>rs</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>Stop the run once every allowed method has failed, unless the history holds a converged entry to resume from. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8910" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8910" bodyend="8994"/>
       </memberdef>
     </sectiondef>
     <sectiondef kind="friend">
@@ -5300,7 +5579,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8401" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8401" bodyend="8475"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9029" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9029" bodyend="9103"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1aa524238ecd40fa2b0a164d5a85db3570" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>Tbase</type>
@@ -5317,7 +5596,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8496" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8496" bodyend="8580"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9124" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9124" bodyend="9208"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a58a06e07f31e735df58658be2e00cbef" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>Tbase</type>
@@ -5338,7 +5617,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8594" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8594" bodyend="8642"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9222" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9222" bodyend="9270"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a05e8fd7e915665580418ab47e44629e5" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>bool</type>
@@ -5353,7 +5632,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8645" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8645" bodyend="8663"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9273" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9273" bodyend="9291"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a36dce86c316e6604bbe28235135c7392" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>bool</type>
@@ -5369,7 +5648,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8678" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8678" bodyend="8681"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9306" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9306" bodyend="9309"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a0e46cd54304afa2a530f4ef787fb2335" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -5387,7 +5666,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8719" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8719" bodyend="9322"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9347" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9347" bodyend="9397"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1ac6c5ba9873cbd926433d1d7827eaedd4" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type><ref refid="namespaceOpenOrbitalOptimizer_1af8ece4fcb196c317d23632712f94e07d" kindref="member">DensityMatrix</ref>&lt; Torb, Tbase &gt;</type>
@@ -5407,7 +5686,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9325" column="19" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9325" bodyend="9327"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9400" column="19" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9400" bodyend="9402"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a31954e994daecb7c8ac07ef063a3508a" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type><ref refid="namespaceOpenOrbitalOptimizer_1ad8356304bd9645dc06f25e08486b3209" kindref="member">Orbitals</ref>&lt; Torb &gt;</type>
@@ -5427,7 +5706,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9330" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9330" bodyend="9332"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9405" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9405" bodyend="9407"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a419a31b06513b66c3d9836c24d9c561f" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>OrbitalOccupations&lt; Tbase &gt;</type>
@@ -5447,7 +5726,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9335" column="24" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9335" bodyend="9337"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9410" column="24" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9410" bodyend="9412"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a43bdad00e9e22b7b40a377480857f8d4" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type><ref refid="namespaceOpenOrbitalOptimizer_1aa53c0be96b15a930c3b932ff060b3b63" kindref="member">FockBuilderReturn</ref>&lt; Torb, Tbase &gt;</type>
@@ -5467,7 +5746,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9340" column="23" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9340" bodyend="9342"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9415" column="23" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9415" bodyend="9417"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a325f1538e5fc350c13e66838cef13b64" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>FockMatrix&lt; Torb &gt;</type>
@@ -5487,7 +5766,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9345" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9345" bodyend="9347"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9420" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9420" bodyend="9422"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a1c8c9606adb3ddef58c791a6ccf028a0" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -5502,7 +5781,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9355" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9355" bodyend="9592"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9430" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9430" bodyend="9667"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a7f4222276dfeecdd45be72ef733df016" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -5521,7 +5800,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9594" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9594" bodyend="9596"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9669" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9669" bodyend="9671"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1ae140f5487bbff0063dadaa15739c1c77" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -5540,7 +5819,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9598" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9598" bodyend="9600"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9673" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9673" bodyend="9675"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a701beeb8dc0a2626462e26a6fb44f350" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -5560,7 +5839,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9607" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9607" bodyend="9609"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9682" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9682" bodyend="9684"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1adc9044ebe68a1635474376262983c313" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>bool</type>
@@ -5575,7 +5854,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9612" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9612" bodyend="9614"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9687" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9687" bodyend="9689"/>
       </memberdef>
     </sectiondef>
     <sectiondef kind="public-static-func">
@@ -5637,7 +5916,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
 <para>SCF solver class.</para>
 <para>Parallelism: when compiled with OpenMP enabled (<computeroutput>-fopenmp</computeroutput> / <computeroutput>_OPENMP</computeroutput> defined), per-block linear-algebra loops across symmetry blocks execute in parallel via <computeroutput>#pragma omp parallel for</computeroutput> with serial fixed-order reductions so floating-point summation order stays bit-reproducible across thread counts. The library takes no position on OpenMP nesting: a caller that already parallelises over outer work should set <computeroutput>omp_set_max_active_levels(1)</computeroutput> (or <computeroutput>OMP_MAX_ACTIVE_LEVELS=1</computeroutput>) or accept oversubscription. </para>
     </detaileddescription>
-    <location file="openorbitaloptimizer/scfsolver.hpp" line="127" column="15" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="127" bodyend="9615"/>
+    <location file="openorbitaloptimizer/scfsolver.hpp" line="127" column="15" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="127" bodyend="9690"/>
     <listofallmembers>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a59f508d422edcad40076da952b2131e6" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>active_natural_orbitals_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a947e5a5cc12070b4f441424c85d574c5" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>add_entry</name></member>
@@ -5648,6 +5927,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a8f83cc725b770c9f4c2c03c7b570539f" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>aediis_weights</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1abdc5a91226f5f14a6446af4d1a246b52" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>all_settings_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1af8af9d5558286d84cc29599dd11e06f8" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>all_settings_</name></member>
+      <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ae899167ff7b79877ef9e01e32f676d05" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>announce_step_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a378047669a815b66aaf4f03e14424e37" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>apply_arh_correction_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a83ae810f0ea7bea2f00b99b0cd9e7f1d" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>apply_joint_occupation_correction_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a2840c06ace7f5342639c143a825bbc95" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>apply_lbfgs_correction_</name></member>
@@ -5670,6 +5950,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aa524238ecd40fa2b0a164d5a85db3570" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>aufbau_error</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aed9b17f4f4f33ba8c5334db9b4587771" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>aufbau_error_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aa3549e330f95f585ff22d8067e9127b8" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>batched_fock_builder_</name></member>
+      <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ae1b59e485c49e8ab7eea82f948f5b279" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>begin_iteration_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a13e4275459fd9c6413544c0f4d9fe8de" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>block_counts_fixed_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a0cede4d600343c7980f81fb966c4b367" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>block_descriptions_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a1c8c9606adb3ddef58c791a6ccf028a0" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>brute_force_search_for_lowest_configuration</name></member>
@@ -5678,6 +5959,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a111542ea8631a554f5347e746818264f" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>build_density_blocks_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a49e6799ce5b2694f2f38d1aa4371846b" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>build_K_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a881f1a75d6711847f1b8e14a73ed7099" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>build_rotation_step_context_</name></member>
+      <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a7f67cacd5121058ed7f3448db07891ef" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>burst_watch_tripped_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ae140f5487bbff0063dadaa15739c1c77" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>callback_convergence_function</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a28438eab082298439a172ab3a1051795" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>callback_convergence_function_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a7f4222276dfeecdd45be72ef733df016" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>callback_function</name></member>
@@ -5738,6 +6020,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a18bafab674587576b108a38b1713cd83" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>fermi_level_error_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a6d0c944c96f5bfcb399a3160b71de092" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>find_setting_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1adc065e646319add5f1f413e79ce4bb09" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>find_setting_</name></member>
+      <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a17735a74759a8b36b5c5cdfefba3eaa2" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>finish_converged_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a36031fe09b3d0985bddf5fe60faa7ee2" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>fixed_number_of_particles_per_block</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a1ff508b95f43356b1538831d90d6f561" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>fixed_number_of_particles_per_block_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a178704c06de01f31c6cce3c5871fb4aa" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>fock_builder_</name></member>
@@ -5786,6 +6069,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a4071a38a30ebb9a52b758692da1d14dd" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>lciis_subspace_size_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a3652413cea7c5f5d37da702e33d50b34" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>lciis_tensor_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a17f86dcb6463f25d378e3ee2d59e8050" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>lciis_weights</name></member>
+      <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ac0b5f3a6641c711342a8aee1b09c2607" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>leave_stalled_diis_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a695f15f2d050117cd718903626d33b36" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>level_shift_factor_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1af5b879c174d486dd3011d3d46380ed63" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>log_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ae075d852573e58c5688f07769a29d7c3" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>log_flush_</name></member>
@@ -5793,6 +6077,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a1eb6e425f08babe3cb94e1218913c702" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>log_stream_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a701beeb8dc0a2626462e26a6fb44f350" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>logger</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ab26ed3e060eb947df67afc815834c5e4" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>logger_</name></member>
+      <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a6822edfb2350fda9d286fc1acb5cd55b" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>LoopAction</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a268ea9ddb743a9ba6fdb46d71812c498" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>make_history_entry</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a70a59d94d512947ce11e63d3d5b3b4cd" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>matricise</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a4fa89d8c1c293b3965f4a306986296b3" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>matricise</name></member>
@@ -5821,7 +6106,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1abb8d82ae66a4202c791a22568b7d2a10" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>occupations_at_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a36dce86c316e6604bbe28235135c7392" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>occupations_converged</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a553bfaf1d9611f0011470e62134bf5c7" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>occupations_from_lambda_</name></member>
-      <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1afd971a5d244fd2f948153a521456775b" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>occupied_orbitals</name></member>
+      <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a8e3d6d93069c4fa51bca6afae4bc6bf7" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>occupied_orbitals</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1af2cc17765349e9e36e14bc5dcd94a404" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>occupied_threshold_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1accfbd05b9634041fcd7e030b3080ae02" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>oda_restart_steps_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a14aab923ec277fcbf781ffd1a04fe3b9" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>old_energy_</name></member>
@@ -5876,6 +6161,9 @@ eps_k &lt;= mu      where n_k = n_max       (full)
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1adf18f45fccdb581562b1fca646ef0460" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>restore_history_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a5bb31c56ceef2041f35357c27449d00b" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>rotation_diagonal_inverse_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a0e46cd54304afa2a530f4ef787fb2335" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>run</name></member>
+      <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a7d1c9535d88a89dae131463d6e71298f" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>run_diis_step_</name></member>
+      <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a7c23c58a1bc209e029751adf726cdaf3" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>run_oda_step_</name></member>
+      <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a900f14fb56ae82c03aa48d212bdb39c4" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>run_rotation_step_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a41383a2a312e6d412404febe24b8ec00" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>save_history_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a8fe8fbc285ab6767a66571fbc15eccb3" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>scaled_steepest_descent_step</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ae03b19d7a077afa3206d698fe83e6b37" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>SCFSolver</name></member>
@@ -5895,6 +6183,10 @@ eps_k &lt;= mu      where n_k = n_max       (full)
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a4542632d6fd13b27e7100ce5c6c3011c" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>solve_arh_model_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a2d622a19ebd6ebbc155412e96b484719" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>sort_natural_orbitals_descending_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aec9b9800421ec04c7142fdb76e3f2759" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>sorted_pair_</name></member>
+      <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a47948373bf8cc88f9c73308a66be952e" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>start_burst_watch_</name></member>
+      <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a66ddbb3617d91a0e7b973d593e7fa87b" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>start_run_</name></member>
+      <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1adddc35829ab33003d642490f81811329" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>StepKind</name></member>
+      <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aaa173d87518c1268cc6096ec8b99b2d0" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>stop_if_stalled_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a9a9bdea77dcfa1fd5726e43ba44bb5ab" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>t_max_for_K_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a4f823c519535f05664fcdb0a5007ab8b" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>to_upper_copy</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a7bb649d48096899adcf507b161d42ffc" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>tr_of_adjoint_product_</name></member>
