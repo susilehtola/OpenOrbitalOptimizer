@@ -6910,8 +6910,8 @@ namespace OpenOrbitalOptimizer {
       old_energy_ = snapshot.old_energy;
     }
 
-    /// Curvature carried between sweeps, one record per particle
-    /// type. ``probe_occupation_curvature_`` measures the curvature at *fixed*
+    /// Curvature carried between sweeps, over the active orbitals of all
+    /// particle types. ``probe_occupation_curvature_`` measures the curvature at *fixed*
     /// orbitals, but every step is judged after the orbitals have
     /// relaxed, and relaxation screens the occupation curvature --
     /// the fixed-orbital value is an upper bound on the one that
@@ -6945,8 +6945,7 @@ namespace OpenOrbitalOptimizer {
     /// Everything ``kkt_occupation_refinement_`` carries between its
     /// steps, apart from the iterate itself.
     struct KktRefinement {
-      /// One record per particle type.
-      std::vector<OccupationCurvature> curvature;
+      OccupationCurvature curvature;
       /// Where the refinement started, so that the climb it is allowed
       /// is bounded over the whole of it rather than per step.
       Tbase entry_energy = 0;
@@ -6958,8 +6957,8 @@ namespace OpenOrbitalOptimizer {
       FockBuilderReturn<Torb, Tbase> accepted_fock;
     };
 
-    /// The iterate one particle type's step starts from, with the
-    /// orbitals the step may move particles between.
+    /// The iterate a step starts from, with the orbitals the step may move
+    /// particles between.
     struct KktStepStart {
       Tbase residual = 0;
       Tbase energy = 0;
@@ -6971,13 +6970,16 @@ namespace OpenOrbitalOptimizer {
       /// Block and orbital index of each active orbital, and its energy
       std::vector<std::pair<size_t, size_t>> active;
       Vector<Tbase> eps_active;
+      /// Particle type of each active orbital
+      std::vector<Index> types;
     };
 
-    /// Choose the active set of a step: the fractional orbitals, plus any
-    /// pinned orbital whose energy puts it on the wrong side of the
-    /// chemical potential. Returns whether there is anything to transfer
-    /// between.
-    bool choose_kkt_active_set_(Index iparticle, KktStepStart & start) const {
+    /// Add the active orbitals of a particle type to a step: the
+    /// fractional orbitals, plus any pinned orbital whose energy puts it on
+    /// the wrong side of the chemical potential. Adds none if there is
+    /// nothing to transfer between.
+    void add_kkt_active_set_(Index iparticle, KktStepStart & start) const {
+      std::vector<std::pair<size_t, size_t>> active;
       std::vector<Tbase> active_eps;
       std::vector<Tbase> fractional_eps;
       for(const auto & level : order_orbitals_by_energy(start.eps, iparticle)) {
@@ -6991,7 +6993,7 @@ namespace OpenOrbitalOptimizer {
       if(fractional_eps.empty()) {
         log_(5, "KKT refinement: particle %i has no fractional"
                 " occupations.\n", (int) iparticle);
-        return false;
+        return;
       }
       Tbase mu = 0;
       for(Tbase e : fractional_eps) mu += e;
@@ -7008,19 +7010,23 @@ namespace OpenOrbitalOptimizer {
         const bool wrong_side =
           (is_empty && energy < mu) || (is_full && energy > mu);
         if((!is_empty && !is_full) || wrong_side) {
-          start.active.emplace_back(iblock, iorb);
+          active.emplace_back(iblock, iorb);
           active_eps.push_back(energy);
         }
       }
-      if(start.active.size() < 2) {
+      if(active.size() < 2) {
         log_(5, "KKT refinement: particle %i has %zu active orbitals,"
                 " nothing to transfer between.\n", (int) iparticle,
-             start.active.size());
-        return false;
+             active.size());
+        return;
       }
-      start.eps_active = Eigen::Map<const Vector<Tbase>>(
-          active_eps.data(), (Index) active_eps.size());
-      return true;
+      const Index offset = start.eps_active.size();
+      start.eps_active.conservativeResize(offset + (Index) active.size());
+      for(size_t k = 0; k < active.size(); k++) {
+        start.eps_active(offset + (Index) k) = active_eps[k];
+        start.active.push_back(active[k]);
+        start.types.push_back(iparticle);
+      }
     }
 
     /// Orbital energies of the active orbitals after a Fock build at the
@@ -7116,9 +7122,9 @@ namespace OpenOrbitalOptimizer {
       return true;
     }
 
-    /// Bring the curvature record of a particle type up to date with the
-    /// start of its next step. Returns whether there is a curvature to use.
-    bool update_occupation_curvature_(Index iparticle, const KktStepStart & start,
+    /// Bring the curvature record up to date with the start of the next
+    /// step. Returns whether there is a curvature to use.
+    bool update_occupation_curvature_(const KktStepStart & start,
                                       OccupationCurvature & memory) {
       if(memory.has_curvature && memory.active == start.active) {
         // Carry the curvature and correct it with what the last step
@@ -7130,9 +7136,9 @@ namespace OpenOrbitalOptimizer {
            && HelperRoutines::symmetric_rank_one_update<Tbase>(
                 memory.H, memory.step_previous,
                 start.eps_active - memory.eps_previous))
-          log_(5, "KKT refinement: particle %i curvature updated on the"
-                  " secant pair, diagonal now %e (was %e).\n",
-               (int) iparticle, (double) memory.H(0, 0), (double) previous);
+          log_(5, "KKT refinement: curvature updated on the secant pair,"
+                  " diagonal now %e (was %e).\n",
+               (double) memory.H(0, 0), (double) previous);
       } else {
         Matrix<Tbase> H;
         if(!probe_occupation_curvature_(start, H))
@@ -7151,8 +7157,7 @@ namespace OpenOrbitalOptimizer {
     bool try_occupation_step_(const AllowedMethods & allowed, int sweep,
                               const KktStepStart & start,
                               const Vector<Tbase> & dn,
-                              KktRefinement & refinement,
-                              OccupationCurvature & curvature) {
+                              KktRefinement & refinement) {
       // The trust radius remains as a guard on the model, not on
       // the bounds: bounded_occupation_step handles those exactly.
       Tbase scale = 1;
@@ -7251,8 +7256,8 @@ namespace OpenOrbitalOptimizer {
         // The half of the secant pair that the next sweep will
         // complete, once it has read the orbital energies this
         // step's relaxation produced.
-        curvature.step_previous = scale * dn;
-        curvature.has_pair = true;
+        refinement.curvature.step_previous = scale * dn;
+        refinement.curvature.has_pair = true;
         log_occupation_iterate_("Occupation refinement", sweep,
                                 E_after - start.energy);
         return true;
@@ -7289,32 +7294,30 @@ namespace OpenOrbitalOptimizer {
       return false;
     }
 
-    /// One step of ``kkt_occupation_refinement_`` for one particle type.
-    /// Returns whether another sweep is worthwhile.
-    bool refine_particle_occupations_(const AllowedMethods & allowed, int sweep,
-                                      Index iparticle,
-                                      KktRefinement & refinement) {
-      // The state this particle's step starts from, read once per
-      // particle. Reading it once per sweep instead pairs every
-      // particle after the first with the state as it stood before
-      // the sweep began: its trial occupations are built from
-      // occupations an earlier particle has already moved, so
-      // accepting it discards that particle's step, and rejecting
-      // it restores a state from before that step as well. Either
-      // way the sweep keeps only its last particle's work, and a
-      // rejection can throw away the best iterate the refinement
-      // has reached.
+    /// One step of ``kkt_occupation_refinement_``. Returns whether another
+    /// sweep is worthwhile.
+    ///
+    /// All particle types move together. Moving one shifts the orbital
+    /// energies of the others -- for the two spins of an electronic system
+    /// by about as much as its own -- so a step that treats them one at a
+    /// time undoes in each what it gained in the last. The curvature probes
+    /// see the coupling at no extra cost.
+    bool refine_occupations_(const AllowedMethods & allowed, int sweep,
+                             KktRefinement & refinement) {
       KktStepStart start;
       start.residual = fermi_level_error();
       start.occupations = get_orbital_occupations();
       pseudo_canonicalise_current_(start.C_pseudo, start.eps);
       start.energy = get_energy();
       start.state = get_solution();
-      if(!choose_kkt_active_set_(iparticle, start))
+      for(Index iparticle = 0;
+          iparticle < number_of_blocks_per_particle_type_.size(); iparticle++)
+        add_kkt_active_set_(iparticle, start);
+      if(start.active.empty())
         return false;
 
-      auto & curvature = refinement.curvature[iparticle];
-      if(!update_occupation_curvature_(iparticle, start, curvature))
+      auto & curvature = refinement.curvature;
+      if(!update_occupation_curvature_(start, curvature))
         return false;
 
       const Index m_active = (Index) start.active.size();
@@ -7324,18 +7327,18 @@ namespace OpenOrbitalOptimizer {
         n_max(k) = maximum_occupation_(start.active[k].first);
       }
       const auto newton = HelperRoutines::bounded_occupation_step<Tbase>(
-          curvature.H, start.eps_active, n, n_max);
+          curvature.H, start.eps_active, n, n_max, start.types);
       for(const auto & pin : newton.pins)
         log_(5, "KKT refinement: particle %i pins %s orbital %zu at its"
                 " %s bound; re-solving over the %i that remain.\n",
-             (int) iparticle,
+             (int) start.types[pin.orbital],
              block_descriptions_[start.active[pin.orbital].first].c_str(),
              start.active[pin.orbital].second,
              pin.upper ? "upper" : "lower", (int) pin.remaining);
       if(!newton.found || !newton.step.allFinite())
         return false;
       return try_occupation_step_(allowed, sweep, start, newton.step,
-                                  refinement, curvature);
+                                  refinement);
     }
 
     /// Drive the occupations onto the conditions fermi_level_error
@@ -7388,7 +7391,6 @@ namespace OpenOrbitalOptimizer {
       const RelocationGuard relocation(relocating_iterate_);
 
       KktRefinement refinement;
-      refinement.curvature.resize(number_of_blocks_per_particle_type_.size());
       refinement.entry_energy = get_energy();
       refinement.trust = kkt_occupation_trust_radius_;
       for(int sweep = 0; sweep < kkt_occupation_refinement_steps_; sweep++) {
@@ -7397,13 +7399,7 @@ namespace OpenOrbitalOptimizer {
              (double) sweep_residual);
         if(sweep_residual <= kkt_occupation_threshold_) break;
 
-        bool any_step = false;
-        for(Index iparticle = 0;
-            iparticle < number_of_blocks_per_particle_type_.size();
-            iparticle++)
-          if(refine_particle_occupations_(allowed, sweep, iparticle, refinement))
-            any_step = true;
-        if(!any_step) break;
+        if(!refine_occupations_(allowed, sweep, refinement)) break;
       }
 
       if(refinement.improved) {

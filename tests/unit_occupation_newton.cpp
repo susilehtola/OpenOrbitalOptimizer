@@ -107,6 +107,42 @@ template <class T> void check_upper_bound() {
   REQUIRE(std::abs(result.step(2) + T(0.1)) <= tolerance<T>());
 }
 
+/// Two particle types: each conserves its own particle number and has its
+/// own chemical potential, and the step accounts for the coupling.
+template <class T> void check_two_types() {
+  Matrix<T> H = Matrix<T>::Zero(4, 4);
+  H.diagonal() << T(1.0), T(1.2), T(0.9), T(1.1);
+  H(0, 2) = H(2, 0) = T(0.8);
+  H(1, 3) = H(3, 1) = T(0.7);
+  Vector<T> eps(4), n(4), n_max(4);
+  eps << T(0.1), T(0), T(5.0), T(5.2);
+  n << T(0.5), T(0.5), T(0.4), T(0.6);
+  n_max << T(1), T(1), T(1), T(1);
+  const std::vector<OpenOrbitalOptimizer::Index> types{0, 0, 1, 1};
+  const auto result = bounded_occupation_step<T>(H, eps, n, n_max, types);
+  REQUIRE(result.found);
+  REQUIRE(result.pins.empty());
+  REQUIRE(std::abs(result.step(0) + result.step(1)) <= tolerance<T>());
+  REQUIRE(std::abs(result.step(2) + result.step(3)) <= tolerance<T>());
+  const Vector<T> after = eps + H * result.step;
+  REQUIRE(std::abs(after(0) - after(1)) <= T(10) * tolerance<T>());
+  REQUIRE(std::abs(after(2) - after(3)) <= T(10) * tolerance<T>());
+
+  // Once one of a pair is pinned the other has nothing to exchange with,
+  // and the other type goes on alone.
+  n << T(0.95), T(0.5), T(0.4), T(0.6);
+  eps << T(-3), T(0), T(5.0), T(5.2);
+  const auto pinned = bounded_occupation_step<T>(H, eps, n, n_max, types);
+  REQUIRE(pinned.found);
+  REQUIRE(!pinned.pins.empty() && pinned.pins[0].orbital == 0);
+  REQUIRE(!pinned.pins.empty() && pinned.pins[0].remaining == 2);
+  REQUIRE(std::abs(pinned.step(0) - T(0.05)) <= tolerance<T>());
+  REQUIRE(std::abs(pinned.step(1) + T(0.05)) <= tolerance<T>());
+  REQUIRE(std::abs(pinned.step(2) + pinned.step(3)) <= tolerance<T>());
+  const Vector<T> rest = eps + H * pinned.step;
+  REQUIRE(std::abs(rest(2) - rest(3)) <= T(10) * tolerance<T>());
+}
+
 /// An orbital that already sits at the bound it is pushed against does
 /// not move, and does not keep the others from moving.
 template <class T> void check_start_at_bound() {
@@ -179,6 +215,7 @@ template <class T> void check_all(const char * label) {
   check_lower_bound<T>();
   check_upper_bound<T>();
   check_start_at_bound<T>();
+  check_two_types<T>();
   check_no_step<T>();
   check_rank_one<T>();
 }
