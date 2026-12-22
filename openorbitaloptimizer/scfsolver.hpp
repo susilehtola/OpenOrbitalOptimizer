@@ -301,9 +301,10 @@ namespace OpenOrbitalOptimizer {
       Source source_;
     };
 
-    /// Postfix increment for the Fock-evaluation counter, so the two
-    /// places that count a build -- evaluate_fock_ and the batched path
-    /// of evaluate_batch_ -- read as ``number_of_fock_evaluations_++``.
+    /// Postfix increment for the Fock-evaluation counter, so that
+    /// evaluate_fock_ reads as ``number_of_fock_evaluations_++``. The
+    /// batched path of evaluate_batch_ adds a whole batch at once
+    /// instead, through the setting's compound assignment.
     friend int operator++(Setting<int> & s, int) {
       int old = s.get();
       s = old + 1;
@@ -5752,8 +5753,10 @@ namespace OpenOrbitalOptimizer {
 
     /// Evaluate the Fock builder on a batch of densities. Dispatches
     /// to batched_fock_builder_ when set, otherwise loops over
-    /// fock_builder_. Either way, number_of_fock_evaluations_ is
-    /// incremented once per density.
+    /// evaluate_fock_. Either way the occupations are validated before
+    /// the builder sees them and number_of_fock_evaluations_ rises by
+    /// one per density -- the batched branch has to do both for itself,
+    /// since it does not go through evaluate_fock_.
     std::vector<FockBuilderReturn<Torb, Tbase>>
     evaluate_batch_(const std::vector<DensityMatrix<Torb, Tbase>> & densities) {
       if(batched_fock_builder_) {

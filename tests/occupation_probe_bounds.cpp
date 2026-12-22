@@ -64,24 +64,25 @@ struct BuilderWitness {
 // n_particles, with an on-site repulsion that couples the occupations
 // to the orbitals. Lifted from degenerate_occupations.cpp so the two
 // tests exercise the same polytope.
-SCFSolver<double, double> make_solver(int n_orbital, double n_particles,
-                                      double u, double max_occ,
-                                      BuilderWitness & witness) {
-  IndexVector blocks_per_particle(1);
-  blocks_per_particle(0) = 1;
-  Vector<double> maxocc(1);
-  maxocc(0) = max_occ;
-  Vector<double> nparticles(1);
-  nparticles(0) = n_particles;
-
+Matrix<double> make_core_hamiltonian(int n_orbital) {
   Matrix<double> h = Matrix<double>::Zero(n_orbital, n_orbital);
   for (int p = 0; p < n_orbital; ++p)
     for (int q = 0; q < n_orbital; ++q)
       if (p != q) h(p, q) = -1.0;
   for (int p = 1; p < n_orbital; ++p)
     h(p, p) = 1e-3 * p;
+  return h;
+}
 
-  FockBuilder<double, double> fb =
+/// The model's Fock builder, carrying the contract check. Built apart
+/// from the solver so that the batched-builder test can serve a batch
+/// by calling it once per density, rather than standing a second copy
+/// of the physics next to it.
+FockBuilder<double, double>
+make_fock_builder(int n_orbital, const Matrix<double> & h, double u,
+                  double max_occ, double n_particles,
+                  BuilderWitness & witness) {
+  return
     [n_orbital, h, u, max_occ, n_particles, &witness]
     (const DensityMatrix<double, double> & dm) {
       const auto & C = dm.first[0];
@@ -128,7 +129,21 @@ SCFSolver<double, double> make_solver(int n_orbital, double n_particles,
       }
       return FockBuilderReturn<double, double>{energy, {F}};
     };
+}
 
+SCFSolver<double, double> make_solver(int n_orbital, double n_particles,
+                                      double u, double max_occ,
+                                      BuilderWitness & witness) {
+  IndexVector blocks_per_particle(1);
+  blocks_per_particle(0) = 1;
+  Vector<double> maxocc(1);
+  maxocc(0) = max_occ;
+  Vector<double> nparticles(1);
+  nparticles(0) = n_particles;
+
+  FockBuilder<double, double> fb =
+    make_fock_builder(n_orbital, make_core_hamiltonian(n_orbital), u,
+                      max_occ, n_particles, witness);
   return SCFSolver<double, double>(blocks_per_particle, maxocc, nparticles,
                                    fb, {"level"});
 }
@@ -354,9 +369,95 @@ void check_add_entry_rejects_unphysical_occupations() {
   }
 }
 
+/// The batched Fock builder. evaluate_batch_ dispatches to it for the
+/// damping step's skeleton axes, and nothing under tests/ ever
+/// installed one -- every caller was in python/ -- so that branch of
+/// evaluate_batch_ went unrun by ctest: its size check, its own
+/// counter, and the occupation validation it has to perform for itself
+/// because it does not pass through evaluate_fock_.
+///
+/// The batch is served by calling the same builder once per density, so
+/// the energies match the unbatched run exactly and the two can be
+/// compared.
+void check_batched_builder() {
+  const int n_orbital = 5;
+  const double n_particles = 2.0, u = 0.3, max_occ = 1.0;
+
+  // The same run twice: once as the solver would do it, once with every
+  // batch served through the batched entry point.
+  double energy[2] = {0.0, 0.0};
+  int builds[2] = {0, 0};
+  int batches = 0, densities_in_batches = 0;
+
+  for (int batched = 0; batched < 2; ++batched) {
+    BuilderWitness witness;
+    auto s = make_solver(n_orbital, n_particles, u, max_occ, witness);
+    witness.probe_bound = s.get_real("kkt_occupation_probe") + 1e-10;
+
+    const Matrix<double> h = make_core_hamiltonian(n_orbital);
+    FockBuilder<double, double> one =
+      make_fock_builder(n_orbital, h, u, max_occ, n_particles, witness);
+    if (batched) {
+      s.set_batched_fock_builder(
+        [one, &batches, &densities_in_batches]
+        (const std::vector<DensityMatrix<double, double>> & dms) {
+          ++batches;
+          densities_in_batches += (int) dms.size();
+          std::vector<FockBuilderReturn<double, double>> out;
+          out.reserve(dms.size());
+          for (const auto & dm : dms) out.push_back(one(dm));
+          return out;
+        });
+      REQUIRE(s.has_batched_fock_builder());
+    } else {
+      REQUIRE(!s.has_batched_fock_builder());
+    }
+
+    FockMatrix<double> guess(1);
+    guess[0] = Matrix<double>::Zero(n_orbital, n_orbital);
+    for (int p = 0; p < n_orbital; ++p)
+      for (int q = 0; q < n_orbital; ++q)
+        if (p != q) guess[0](p, q) = -1.0;
+    s.set(std::string("verbosity"), 0);
+    s.set(std::string("methods"), std::string("ODA + ARH"));
+    s.set(std::string("maximum_iterations"), 200);
+    s.initialize_with_fock(guess);
+    s.run();
+
+    REQUIRE(s.converged());
+    REQUIRE(witness.out_of_range == 0);
+    REQUIRE(witness.particle_mismatch == 0);
+    // Counted per density on both paths, so the reported figure has to
+    // be the number of builds either way -- the batched branch adds a
+    // whole batch at once and is the easier of the two to get wrong.
+    REQUIRE(s.get_int("number_of_fock_evaluations") == witness.calls);
+
+    energy[batched] = s.get_energy();
+    builds[batched] = witness.calls;
+  }
+
+  // The premise: the batched run actually went through the batched
+  // branch. Without this the rest of the checks would pass on a run
+  // that never left the unbatched path.
+  REQUIRE(batches > 0);
+  REQUIRE(densities_in_batches >= batches);
+
+  std::printf("  batched builder: %d batches, %d densities in them, "
+              "%d vs %d builds, dE = %.3e\n",
+              batches, densities_in_batches, builds[0], builds[1],
+              energy[1] - energy[0]);
+
+  // Serving a batch one density at a time is the same arithmetic in the
+  // same order, so this is an equality up to roundoff, not a tolerance
+  // on a physical agreement.
+  REQUIRE(std::abs(energy[1] - energy[0]) <= 1e-12 * std::abs(energy[0]));
+  REQUIRE(builds[1] == builds[0]);
+}
+
 int main() {
   std::printf("Running occupation probe bound checks\n");
   check_add_entry_rejects_unphysical_occupations();
+  check_batched_builder();
   check_probe_near_full_occupancy();
   // Two and three polytope parameters, across the rotation steps. The
   // joint ARH occupation step moves occupations itself, so it is worth
