@@ -349,6 +349,7 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aee27871e81d973c3aebf02853ecfdaf8" kind="function"><name>arh_step</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a9f6b3b8309df43e956030b1604b6eac7" kind="function"><name>perturbative_relaxation_energy_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a56ba9411413ff53f7c9e7707605f5d0c" kind="function"><name>orbital_rotation_step_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a3b40c06e85ebccf35d4cfb69617df0c9" kind="function"><name>evaluate_fock_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a37154d63bf4fa846a9772b3954b17488" kind="function"><name>evaluate_batch_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1afd971a5d244fd2f948153a521456775b" kind="function"><name>occupied_orbitals</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a4bd3a92278f4a726520d3cbd58b86e8f" kind="function"><name>unoccupied_orbitals</name></member>
