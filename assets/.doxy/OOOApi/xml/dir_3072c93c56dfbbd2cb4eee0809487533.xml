@@ -8,6 +8,7 @@
     <innerfile refid="quad__support_8hpp">quad_support.hpp</innerfile>
     <innerfile refid="scfsolver_8hpp">scfsolver.hpp</innerfile>
     <innerfile refid="simplex__weights_8hpp">simplex_weights.hpp</innerfile>
+    <innerfile refid="skeletons_8hpp">skeletons.hpp</innerfile>
     <innerfile refid="types_8hpp">types.hpp</innerfile>
     <briefdescription>
     </briefdescription>

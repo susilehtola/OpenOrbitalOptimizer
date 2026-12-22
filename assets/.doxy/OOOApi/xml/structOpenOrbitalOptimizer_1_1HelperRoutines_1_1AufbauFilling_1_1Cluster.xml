@@ -1,0 +1,64 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.18.0" xml:lang="en-US">
+  <compounddef id="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Cluster" kind="struct" language="C++" prot="public">
+    <compoundname>OpenOrbitalOptimizer::HelperRoutines::AufbauFilling::Cluster</compoundname>
+    <sectiondef kind="public-attrib">
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Cluster_1aa9428a8f24cd5e266aead73d1b07108e" prot="public" static="no" mutable="no">
+        <type>std::vector&lt; <ref refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Orbital" kindref="compound">Orbital</ref> &gt;</type>
+        <definition>std::vector&lt;Orbital&gt; OpenOrbitalOptimizer::HelperRoutines::AufbauFilling&lt; Tbase &gt;::Cluster::orbitals</definition>
+        <argsstring></argsstring>
+        <name>orbitals</name>
+        <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::AufbauFilling::Cluster::orbitals</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/skeletons.hpp" line="41" column="19" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="41" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Cluster_1aa1a86bc962ee12e56137662e194ea72b" prot="public" static="no" mutable="no">
+        <type>Tbase</type>
+        <definition>Tbase OpenOrbitalOptimizer::HelperRoutines::AufbauFilling&lt; Tbase &gt;::Cluster::particles</definition>
+        <argsstring></argsstring>
+        <name>particles</name>
+        <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::AufbauFilling::Cluster::particles</qualifiedname>
+        <initializer>= Tbase(0)</initializer>
+        <briefdescription>
+<para>to be shared by the orbitals </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/skeletons.hpp" line="42" column="13" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="42" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Cluster_1a67e1340ede49f530d1214bb58d65891c" prot="public" static="no" mutable="no">
+        <type>Tbase</type>
+        <definition>Tbase OpenOrbitalOptimizer::HelperRoutines::AufbauFilling&lt; Tbase &gt;::Cluster::total_capacity</definition>
+        <argsstring></argsstring>
+        <name>total_capacity</name>
+        <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::AufbauFilling::Cluster::total_capacity</qualifiedname>
+        <initializer>= Tbase(0)</initializer>
+        <briefdescription>
+<para>sum of the orbital capacities </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/skeletons.hpp" line="43" column="13" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="43" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+    </briefdescription>
+    <detaileddescription>
+    </detaileddescription>
+    <location file="openorbitaloptimizer/skeletons.hpp" line="40" column="5" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="40" bodyend="44"/>
+    <listofallmembers>
+      <member refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Cluster_1aa9428a8f24cd5e266aead73d1b07108e" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::HelperRoutines::AufbauFilling::Cluster</scope><name>orbitals</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Cluster_1aa1a86bc962ee12e56137662e194ea72b" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::HelperRoutines::AufbauFilling::Cluster</scope><name>particles</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Cluster_1a67e1340ede49f530d1214bb58d65891c" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::HelperRoutines::AufbauFilling::Cluster</scope><name>total_capacity</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

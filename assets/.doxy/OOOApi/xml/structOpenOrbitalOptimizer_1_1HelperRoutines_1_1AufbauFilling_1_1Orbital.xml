@@ -1,0 +1,63 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.18.0" xml:lang="en-US">
+  <compounddef id="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Orbital" kind="struct" language="C++" prot="public">
+    <compoundname>OpenOrbitalOptimizer::HelperRoutines::AufbauFilling::Orbital</compoundname>
+    <sectiondef kind="public-attrib">
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Orbital_1aa0e41667b7a00ecf0dc7e463f33d7712" prot="public" static="no" mutable="no">
+        <type>size_t</type>
+        <definition>size_t OpenOrbitalOptimizer::HelperRoutines::AufbauFilling&lt; Tbase &gt;::Orbital::block</definition>
+        <argsstring></argsstring>
+        <name>block</name>
+        <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::AufbauFilling::Orbital::block</qualifiedname>
+        <briefdescription>
+<para>position among this particle type&apos;s blocks </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/skeletons.hpp" line="36" column="14" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="36" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Orbital_1a2d8e720134a219230f55d490d79da7cb" prot="public" static="no" mutable="no">
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref></type>
+        <definition>Index OpenOrbitalOptimizer::HelperRoutines::AufbauFilling&lt; Tbase &gt;::Orbital::index</definition>
+        <argsstring></argsstring>
+        <name>index</name>
+        <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::AufbauFilling::Orbital::index</qualifiedname>
+        <briefdescription>
+<para>position within the block </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/skeletons.hpp" line="37" column="13" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="37" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Orbital_1aa38718eb7ec09080ff7130785f1180cc" prot="public" static="no" mutable="no">
+        <type>Tbase</type>
+        <definition>Tbase OpenOrbitalOptimizer::HelperRoutines::AufbauFilling&lt; Tbase &gt;::Orbital::capacity</definition>
+        <argsstring></argsstring>
+        <name>capacity</name>
+        <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::AufbauFilling::Orbital::capacity</qualifiedname>
+        <briefdescription>
+<para>largest occupation the orbital can take </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/skeletons.hpp" line="38" column="13" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="38" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+    </briefdescription>
+    <detaileddescription>
+    </detaileddescription>
+    <location file="openorbitaloptimizer/skeletons.hpp" line="35" column="5" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="35" bodyend="39"/>
+    <listofallmembers>
+      <member refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Orbital_1aa0e41667b7a00ecf0dc7e463f33d7712" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::HelperRoutines::AufbauFilling::Orbital</scope><name>block</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Orbital_1aa38718eb7ec09080ff7130785f1180cc" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::HelperRoutines::AufbauFilling::Orbital</scope><name>capacity</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Orbital_1a2d8e720134a219230f55d490d79da7cb" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::HelperRoutines::AufbauFilling::Orbital</scope><name>index</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

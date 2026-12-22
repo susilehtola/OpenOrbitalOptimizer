@@ -14,6 +14,7 @@
 * `#include "eigen_compat.hpp"`
 * `#include "polytope_qp.hpp"`
 * `#include "simplex_weights.hpp"`
+* `#include "skeletons.hpp"`
 * `#include <algorithm>`
 * `#include <array>`
 * `#include <any>`
@@ -35,7 +36,6 @@
 * `#include <string>`
 * `#include <tuple>`
 * `#include <type_traits>`
-* `#include <unordered_set>`
 * `#include <utility>`
 * `#include <vector>`
 

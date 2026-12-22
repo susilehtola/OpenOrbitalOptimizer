@@ -8,11 +8,19 @@
 ([**OpenOrbitalOptimizer::HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md))
 * [**AllowedMethods**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1AllowedMethods.md)
 * [**ARHModel**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel.md)
+* [**AufbauFilling**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling.md)
+([**OpenOrbitalOptimizer::HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md))
 
 
 ## b
 
 * [**BurstWatch**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch.md)
+
+
+## c
+
+* [**Cluster**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Cluster.md)
+([**OpenOrbitalOptimizer::HelperRoutines::AufbauFilling**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling.md))
 
 
 ## h
@@ -36,6 +44,8 @@
 
 * [**OptionInfo**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1OptionInfo.md)
 ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
+* [**Orbital**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Orbital.md)
+([**OpenOrbitalOptimizer::HelperRoutines::AufbauFilling**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling.md))
 
 
 ## p

@@ -11,6 +11,9 @@ Here are the classes, structs, unions and interfaces with brief descriptions:
         * **class** [**SCFSolver**](classOpenOrbitalOptimizer_1_1Armadillo_1_1SCFSolver.md)     
     * **namespace** [**HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md)     
         * **struct** [**AEDIISResult**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult.md) _Minimised weights plus how the minimisation ended._     
+        * **struct** [**AufbauFilling**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling.md)     
+            * **struct** [**Cluster**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Cluster.md)     
+            * **struct** [**Orbital**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Orbital.md)     
     * **class** [**SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md)     
         * **struct** [**OptionInfo**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1OptionInfo.md) _Descriptor for a single option in the catalog._     
 * **struct** [**ARHModel**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel.md)     

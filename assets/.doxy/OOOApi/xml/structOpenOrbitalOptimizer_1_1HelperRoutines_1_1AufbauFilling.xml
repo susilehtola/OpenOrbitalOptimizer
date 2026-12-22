@@ -1,0 +1,57 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.18.0" xml:lang="en-US">
+  <compounddef id="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling" kind="struct" language="C++" prot="public">
+    <compoundname>OpenOrbitalOptimizer::HelperRoutines::AufbauFilling</compoundname>
+    <includes refid="skeletons_8hpp" local="no">skeletons.hpp</includes>
+    <innerclass refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Orbital" prot="public">OpenOrbitalOptimizer::HelperRoutines::AufbauFilling::Orbital</innerclass>
+    <innerclass refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Cluster" prot="public">OpenOrbitalOptimizer::HelperRoutines::AufbauFilling::Cluster</innerclass>
+    <templateparamlist>
+      <param>
+        <type>class Tbase</type>
+      </param>
+    </templateparamlist>
+    <sectiondef kind="public-attrib">
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1a5ae53218f6275adfe186d6d2a15ce3a5" prot="public" static="no" mutable="no">
+        <type>std::vector&lt; <ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt; &gt;</type>
+        <definition>std::vector&lt;Vector&lt;Tbase&gt; &gt; OpenOrbitalOptimizer::HelperRoutines::AufbauFilling&lt; Tbase &gt;::closed</definition>
+        <argsstring></argsstring>
+        <name>closed</name>
+        <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::AufbauFilling::closed</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>Occupations of each block, zero on the orbitals of a cluster. Empty when the particle type has no particles to place. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/skeletons.hpp" line="47" column="17" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="47" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1a2e6a391fb6e5f51f205e85d3e0f01f24" prot="public" static="no" mutable="no">
+        <type>std::vector&lt; <ref refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Cluster" kindref="compound">Cluster</ref> &gt;</type>
+        <definition>std::vector&lt;Cluster&gt; OpenOrbitalOptimizer::HelperRoutines::AufbauFilling&lt; Tbase &gt;::clusters</definition>
+        <argsstring></argsstring>
+        <name>clusters</name>
+        <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::AufbauFilling::clusters</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>At most one cluster when the blocks share the particles; at most one per block when each block has its own particle count. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/skeletons.hpp" line="50" column="17" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="50" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+    </briefdescription>
+    <detaileddescription>
+<para>The Aufbau filling of one particle type, with the degenerate clusters the Fermi level lands in left open.</para>
+<para>How the particles of a cluster are shared among its orbitals is what the optimal-damping step searches over, so this records the cluster rather than a choice: <computeroutput>vertex_skeletons</computeroutput> lists every extremal way to fill it, <computeroutput>proportional_skeleton</computeroutput> spreads the particles evenly. </para>
+    </detaileddescription>
+    <location file="openorbitaloptimizer/skeletons.hpp" line="34" column="3" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="34" bodyend="51"/>
+    <listofallmembers>
+      <member refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1a5ae53218f6275adfe186d6d2a15ce3a5" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::HelperRoutines::AufbauFilling</scope><name>closed</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1a2e6a391fb6e5f51f205e85d3e0f01f24" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::HelperRoutines::AufbauFilling</scope><name>clusters</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

@@ -30,6 +30,7 @@
 
 ## e
 
+* **enumerate\_cluster\_vertices** ([**OpenOrbitalOptimizer::HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md))
 * **evaluate\_polynomial** ([**OpenOrbitalOptimizer::HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md))
 * **expm\_antihermitian** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))
 * **expm\_antihermitian\_by\_eigendecomposition** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))
@@ -65,6 +66,7 @@
 ## m
 
 * **Matrix** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))
+* **mean\_skeleton** ([**OpenOrbitalOptimizer::HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md))
 
 
 ## o
@@ -85,6 +87,7 @@
 ## p
 
 * **project\_onto\_unit\_simplex** ([**OpenOrbitalOptimizer::HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md))
+* **proportional\_skeleton** ([**OpenOrbitalOptimizer::HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md))
 
 
 ## r
@@ -108,6 +111,7 @@
 
 ## v
 
+* **vertex\_skeletons** ([**OpenOrbitalOptimizer::HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md))
 * **Vector** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))
 * **vectorise\_real\_imag** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))
 

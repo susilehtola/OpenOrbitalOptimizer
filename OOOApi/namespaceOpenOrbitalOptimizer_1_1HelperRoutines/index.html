@@ -1058,6 +1058,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#function-enumerate_cluster_vertices" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        function enumerate_cluster_vertices
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#function-evaluate_polynomial" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1080,6 +1091,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#function-mean_skeleton" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        function mean_skeleton
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#function-project_onto_unit_simplex" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1091,10 +1113,32 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#function-proportional_skeleton" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        function proportional_skeleton
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#function-solve_polytope_qp" class="md-nav__link">
     <span class="md-ellipsis">
       
         function solve_polytope_qp
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#function-vertex_skeletons" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        function vertex_skeletons
       
     </span>
   </a>
@@ -1138,6 +1182,10 @@
 <td style="text-align: right;">struct</td>
 <td style="text-align: left;"><a href="../structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult/"><strong>AEDIISResult</strong></a> &lt;class Tbase&gt;<br><em>Minimised weights plus how the minimisation ended.</em></td>
 </tr>
+<tr>
+<td style="text-align: right;">struct</td>
+<td style="text-align: left;"><a href="../structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling/"><strong>AufbauFilling</strong></a> &lt;class Tbase&gt;<br></td>
+</tr>
 </tbody>
 </table>
 <h2 id="public-types">Public Types</h2>
@@ -1173,6 +1221,10 @@
 <td style="text-align: left;"><a href="#function-cubic_polynomial_zeros"><strong>cubic_polynomial_zeros</strong></a> (T a0, T a1, T a2, T a3) <br></td>
 </tr>
 <tr>
+<td style="text-align: right;">void</td>
+<td style="text-align: left;"><a href="#function-enumerate_cluster_vertices"><strong>enumerate_cluster_vertices</strong></a> (const std::vector&lt; Tbase &gt; &amp; capacities, Tbase particles, Tbase total_capacity, Tbase tol, Emit &amp;&amp; emit) <br></td>
+</tr>
+<tr>
 <td style="text-align: right;">T</td>
 <td style="text-align: left;"><a href="#function-evaluate_polynomial"><strong>evaluate_polynomial</strong></a> (const std::array&lt; T, N &gt; &amp; coeffs, T x) <br></td>
 </tr>
@@ -1181,12 +1233,24 @@
 <td style="text-align: left;"><a href="#function-fit_cubic_polynomial_with_derivatives"><strong>fit_cubic_polynomial_with_derivatives</strong></a> (T E0, T dE0, T x1, T E1, T dE1) <br></td>
 </tr>
 <tr>
+<td style="text-align: right;">std::vector&lt; <a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt; &gt;</td>
+<td style="text-align: left;"><a href="#function-mean_skeleton"><strong>mean_skeleton</strong></a> (const std::vector&lt; std::vector&lt; <a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt; &gt; &gt; &amp; skeletons) <br><em>Mean of a non-empty set of skeletons.</em></td>
+</tr>
+<tr>
 <td style="text-align: right;">void</td>
 <td style="text-align: left;"><a href="#function-project_onto_unit_simplex"><strong>project_onto_unit_simplex</strong></a> (<a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; T &gt; &amp; v) <br></td>
 </tr>
 <tr>
+<td style="text-align: right;">std::vector&lt; <a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt; &gt;</td>
+<td style="text-align: left;"><a href="#function-proportional_skeleton"><strong>proportional_skeleton</strong></a> (const <a href="../structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling/"><strong>AufbauFilling</strong></a>&lt; Tbase &gt; &amp; filling) <br></td>
+</tr>
+<tr>
 <td style="text-align: right;">std::pair&lt; <a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt;, Tbase &gt;</td>
 <td style="text-align: left;"><a href="#function-solve_polytope_qp"><strong>solve_polytope_qp</strong></a> (const <a href="../namespaceOpenOrbitalOptimizer/#typedef-matrix"><strong>Matrix</strong></a>&lt; Tbase &gt; &amp; H, const <a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt; &amp; g, Tbase E_orig, const std::vector&lt; size_t &gt; &amp; particle_off, const std::vector&lt; size_t &gt; &amp; particle_len) <br></td>
+</tr>
+<tr>
+<td style="text-align: right;">std::vector&lt; std::vector&lt; <a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt; &gt; &gt;</td>
+<td style="text-align: left;"><a href="#function-vertex_skeletons"><strong>vertex_skeletons</strong></a> (const <a href="../structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling/"><strong>AufbauFilling</strong></a>&lt; Tbase &gt; &amp; filling, Tbase tol) <br></td>
 </tr>
 </tbody>
 </table>
@@ -1223,6 +1287,20 @@ std::pair&lt; T, T &gt; OpenOrbitalOptimizer::HelperRoutines::cubic_polynomial_z
 <p>Return the (real) zeros of the derivative f'(x) = a1 + 2*a2*x + 3*a3*x^2 of the cubic polynomial f(x) = a0 + a1*x + a2*x^2 + a3*x^3, i.e. the candidate extrema of f. Throws if no real roots exist. </p>
 <hr>
 
+<h3 id="function-enumerate_cluster_vertices">function enumerate_cluster_vertices</h3>
+<pre><code class="language-C++">template&lt;class Tbase, class Emit&gt;
+void OpenOrbitalOptimizer::HelperRoutines::enumerate_cluster_vertices (
+    const std::vector&lt; Tbase &gt; &amp; capacities,
+    Tbase particles,
+    Tbase total_capacity,
+    Tbase tol,
+    Emit &amp;&amp; emit
+) 
+</code></pre>
+<p>Enumerate the extremal vertices of a single degenerate cluster's filling polytope V = { n in R^N : 0 &lt;= n_k &lt;= c_k, sum_k n_k = m } via branch-and-bound DFS with O(K * N_group) compact-key deduplication (no 63-orbital bitmask ceiling, no O(K^2) full-block comparisons). Each vertex has a subset S fully filled (n_k = c_k) and at most one residual index carrying m - sum_{k in S} c_k.</p>
+<p><code>emit</code> is called with the occupations of each vertex. Two occupations closer than <code>tol</code> count as equal. </p>
+<hr>
+
 <h3 id="function-evaluate_polynomial">function evaluate_polynomial</h3>
 <pre><code class="language-C++">template&lt;typename T, size_t N&gt;
 T OpenOrbitalOptimizer::HelperRoutines::evaluate_polynomial (
@@ -1246,6 +1324,15 @@ std::tuple&lt; T, T, T, T &gt; OpenOrbitalOptimizer::HelperRoutines::fit_cubic_p
 <p>Fit cubic polynomial f(x) = a0 + a1*x + a2*x^2 + a3*x^3 to the data {f(0)=E0, f'(0)=dE0, f(x1)=E1, f'(x1)=dE1}. </p>
 <hr>
 
+<h3 id="function-mean_skeleton">function mean_skeleton</h3>
+<p><em>Mean of a non-empty set of skeletons.</em> </p>
+<pre><code class="language-C++">template&lt;class Tbase&gt;
+std::vector&lt; Vector &lt; Tbase &gt; &gt; OpenOrbitalOptimizer::HelperRoutines::mean_skeleton (
+    const std::vector&lt; std::vector&lt; Vector &lt; Tbase &gt; &gt; &gt; &amp; skeletons
+) 
+</code></pre>
+<hr>
+
 <h3 id="function-project_onto_unit_simplex">function project_onto_unit_simplex</h3>
 <pre><code class="language-C++">template&lt;typename T&gt;
 void OpenOrbitalOptimizer::HelperRoutines::project_onto_unit_simplex (
@@ -1255,6 +1342,15 @@ void OpenOrbitalOptimizer::HelperRoutines::project_onto_unit_simplex (
 <p>Project <code>v</code> onto the simplex {v_i &gt;= 0, sum(v) &lt;= 1}: negative entries are clamped to zero, and if the sum then still exceeds one the whole vector is rescaled by 1/sum.</p>
 <p>Rescaling rather than merely capping the sum matters wherever the individual entries are used as weights in their own right: capping the sum alone would leave the entries summing to more than one while the complementary weight (1 - sum) went to zero, which shifts the total.</p>
 <p>Used on the ODA polytope parameters, where the QP solver enforces the simplex only to the accuracy of its constrained linear solve. An ill-conditioned reduced Hessian  what a density projected between two different basis sets produces  can leave the sum above one by of order cond * eps, which hands the reference density a negative weight and yields a non-positive-semidefinite mixed density. </p>
+<hr>
+
+<h3 id="function-proportional_skeleton">function proportional_skeleton</h3>
+<pre><code class="language-C++">template&lt;class Tbase&gt;
+std::vector&lt; Vector &lt; Tbase &gt; &gt; OpenOrbitalOptimizer::HelperRoutines::proportional_skeleton (
+    const AufbauFilling &lt; Tbase &gt; &amp; filling
+) 
+</code></pre>
+<p><code>filling</code> with the particles of each cluster spread over its orbitals in proportion to their capacities. This lies strictly inside the polytope, conserves the particle number, and coincides with the centroid of the vertices when the capacities are equal. </p>
 <hr>
 
 <h3 id="function-solve_polytope_qp">function solve_polytope_qp</h3>
@@ -1268,6 +1364,16 @@ std::pair&lt; Vector &lt; Tbase &gt;, Tbase &gt; OpenOrbitalOptimizer::HelperRou
 ) 
 </code></pre>
 <p>Minimise ½ lam^T H lam + g^T lam on the product-of-simplices polytope { lam : lam_i &gt;= 0, sum_{i in particle p} lam_i &lt;= 1 } via a primal active-set QP. Working set is the indices of axes pinned at zero plus the particles whose sum-cap is binding; each iteration solves an equality-constrained KKT system for the step from the current iterate, walks the longest feasible step in that direction, and either drops the most-negative Lagrange multiplier or adds the blocking constraint to the working set. The cost is polynomial in the polytope dimension, which matters because enumerating faces instead would cost 2^(n_p+1)-1 per particle  intractable for the npars in the tens that show up when several differently-occupied orbitals straddle the Aufbau Fermi level in a large degenerate group. H is symmetric but not necessarily positive-definite; the algorithm still terminates because of the iteration cap and falls back to lam = 0 if the KKT system is singular. </p>
+<hr>
+
+<h3 id="function-vertex_skeletons">function vertex_skeletons</h3>
+<pre><code class="language-C++">template&lt;class Tbase&gt;
+std::vector&lt; std::vector&lt; Vector &lt; Tbase &gt; &gt; &gt; OpenOrbitalOptimizer::HelperRoutines::vertex_skeletons (
+    const AufbauFilling &lt; Tbase &gt; &amp; filling,
+    Tbase tol
+) 
+</code></pre>
+<p>Every way to fill the clusters of <code>filling</code> extremally: the product, over the clusters, of the vertices of each. A filling without clusters has one skeleton, and one without particles none. </p>
 <hr>
 
 <hr />

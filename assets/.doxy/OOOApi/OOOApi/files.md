@@ -11,5 +11,6 @@ Here is a list of all files with brief descriptions:
     * **file** [**quad\_support.hpp**](quad__support_8hpp.md)     
     * **file** [**scfsolver.hpp**](scfsolver_8hpp.md)     
     * **file** [**simplex\_weights.hpp**](simplex__weights_8hpp.md)     
+    * **file** [**skeletons.hpp**](skeletons_8hpp.md)     
     * **file** [**types.hpp**](types_8hpp.md)     
 

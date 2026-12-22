@@ -1,0 +1,204 @@
+
+
+# File skeletons.hpp
+
+[**File List**](files.md) **>** [**openorbitaloptimizer**](dir_3072c93c56dfbbd2cb4eee0809487533.md) **>** [**skeletons.hpp**](skeletons_8hpp.md)
+
+[Go to the documentation of this file](skeletons_8hpp.md)
+
+
+```C++
+/*
+ Copyright (C) 2023- Susi Lehtola
+
+ This Source Code Form is subject to the terms of the Mozilla Public
+ License, v. 2.0. If a copy of the MPL was not distributed with this
+ file, You can obtain one at http://mozilla.org/MPL/2.0/.
+*/
+
+#ifndef OPENORBITALOPTIMIZER_SKELETONS_HPP
+#define OPENORBITALOPTIMIZER_SKELETONS_HPP
+
+#include "types.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+namespace OpenOrbitalOptimizer {
+  namespace HelperRoutines {
+
+  template <class Tbase>
+  struct AufbauFilling {
+    struct Orbital {
+      size_t block;     
+      Index index;      
+      Tbase capacity;   
+    };
+    struct Cluster {
+      std::vector<Orbital> orbitals;
+      Tbase particles = Tbase(0);       
+      Tbase total_capacity = Tbase(0);  
+    };
+    std::vector<Vector<Tbase>> closed;
+    std::vector<Cluster> clusters;
+  };
+
+  template <class Tbase, class Emit>
+  void enumerate_cluster_vertices(const std::vector<Tbase> & capacities,
+                                  Tbase particles, Tbase total_capacity,
+                                  Tbase tol, Emit && emit) {
+    const size_t N_group = capacities.size();
+    const Tbase qstep = std::max(
+        tol, Tbase(1e-12) * std::max(Tbase(1), total_capacity));
+
+    struct VecLongHash {
+      size_t operator()(const std::vector<long long> & v) const noexcept {
+        size_t h = 1469598103934665603ULL;
+        for(long long x : v)
+          h ^= static_cast<size_t>(x) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
+        return h;
+      }
+    };
+    std::unordered_set<std::vector<long long>, VecLongHash> seen_fills;
+    std::vector<long long> qkey(N_group);
+
+    auto try_emit = [&](const std::vector<Tbase> & fills) {
+      for(size_t k = 0; k < N_group; k++)
+        qkey[k] = std::llround(static_cast<double>(fills[k] / qstep));
+      if(!seen_fills.insert(qkey).second)
+        return;
+      emit(fills);
+    };
+
+    std::vector<Tbase> prefix_cap(N_group + 1, Tbase(0));
+    for(size_t k = 0; k < N_group; k++)
+      prefix_cap[k + 1] = prefix_cap[k] + capacities[k];
+
+    std::vector<Tbase> fills(N_group, Tbase(0));
+    std::vector<uint8_t> in_S(N_group, 0);
+
+    auto dfs = [&](auto && self, size_t idx, Tbase filled,
+                   Tbase max_excl_cap) -> void {
+      if(idx == 0) {
+        const Tbase residual = particles - filled;
+        if(std::abs(residual) < tol) {
+          try_emit(fills);
+        } else if(residual >= tol) {
+          // residual > 0: pick one orbital not in S to take it.
+          // residual >= c_k is equivalent to flipping k into S, which is
+          // visited by another branch, so skip it here.
+          for(size_t k = 0; k < N_group; k++) {
+            if(in_S[k]) continue;
+            const Tbase cap_k = capacities[k];
+            if(residual < cap_k - tol) {
+              fills[k] = residual;
+              try_emit(fills);
+              fills[k] = Tbase(0);
+            }
+          }
+        }
+        return;
+      }
+      // Lower-bound prune: remaining capacities plus the largest already-
+      // excluded orbital cannot reach particles - tol.
+      if(filled + prefix_cap[idx] + max_excl_cap < particles - tol)
+        return;
+
+      const size_t cur = idx - 1;
+      const Tbase cap_cur = capacities[cur];
+
+      // Branch 1: exclude cur
+      self(self, cur, filled, std::max(max_excl_cap, cap_cur));
+
+      // Branch 2: include cur (upper-bound prune if overfills)
+      const Tbase next_filled = filled + cap_cur;
+      if(next_filled <= particles + tol) {
+        in_S[cur] = 1;
+        fills[cur] = cap_cur;
+        self(self, cur, next_filled, max_excl_cap);
+        fills[cur] = Tbase(0);
+        in_S[cur] = 0;
+      }
+    };
+    dfs(dfs, N_group, Tbase(0), Tbase(0));
+  }
+
+  template <class Tbase>
+  std::vector<Vector<Tbase>> proportional_skeleton(
+      const AufbauFilling<Tbase> & filling) {
+    auto occupations = filling.closed;
+    for(const auto & cluster : filling.clusters) {
+      const Tbase fraction = cluster.particles / cluster.total_capacity;
+      for(const auto & orbital : cluster.orbitals)
+        occupations[orbital.block](orbital.index) = orbital.capacity * fraction;
+    }
+    return occupations;
+  }
+
+  template <class Tbase>
+  std::vector<std::vector<Vector<Tbase>>> vertex_skeletons(
+      const AufbauFilling<Tbase> & filling, Tbase tol) {
+    std::vector<std::vector<Vector<Tbase>>> skeletons;
+    if(filling.closed.empty())
+      return skeletons;
+    skeletons.push_back(filling.closed);
+    for(const auto & cluster : filling.clusters) {
+      std::vector<Tbase> capacities;
+      capacities.reserve(cluster.orbitals.size());
+      for(const auto & orbital : cluster.orbitals)
+        capacities.push_back(orbital.capacity);
+      std::vector<std::vector<Tbase>> vertices;
+      enumerate_cluster_vertices(
+          capacities, cluster.particles, cluster.total_capacity, tol,
+          [&](const std::vector<Tbase> & fills) { vertices.push_back(fills); });
+      // A particle number within roundoff of ``tol`` from a full orbital
+      // can fall between the partial and the full fillings. Spread the
+      // particles evenly then, rather than lose them.
+      if(vertices.empty()) {
+        const Tbase fraction = cluster.particles / cluster.total_capacity;
+        for(Tbase & capacity : capacities)
+          capacity *= fraction;
+        vertices.push_back(capacities);
+      }
+
+      std::vector<std::vector<Vector<Tbase>>> extended;
+      extended.reserve(skeletons.size() * vertices.size());
+      for(const auto & skeleton : skeletons) {
+        for(const auto & fills : vertices) {
+          auto occupations = skeleton;
+          for(size_t k = 0; k < fills.size(); k++) {
+            const auto & orbital = cluster.orbitals[k];
+            occupations[orbital.block](orbital.index) = fills[k];
+          }
+          extended.push_back(std::move(occupations));
+        }
+      }
+      skeletons = std::move(extended);
+    }
+    return skeletons;
+  }
+
+  template <class Tbase>
+  std::vector<Vector<Tbase>> mean_skeleton(
+      const std::vector<std::vector<Vector<Tbase>>> & skeletons) {
+    auto mean = skeletons[0];
+    for(size_t s = 1; s < skeletons.size(); s++)
+      for(size_t b = 0; b < mean.size(); b++)
+        mean[b] += skeletons[s][b];
+    for(size_t b = 0; b < mean.size(); b++)
+      mean[b] /= Tbase(skeletons.size());
+    return mean;
+  }
+
+  } // namespace HelperRoutines
+} // namespace OpenOrbitalOptimizer
+
+#endif // OPENORBITALOPTIMIZER_SKELETONS_HPP
+```
+
+
