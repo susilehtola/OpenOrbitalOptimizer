@@ -1,0 +1,150 @@
+/*
+ Copyright (C) 2023- Susi Lehtola
+
+ This Source Code Form is subject to the terms of the Mozilla Public
+ License, v. 2.0. If a copy of the MPL was not distributed with this
+ file, You can obtain one at http://mozilla.org/MPL/2.0/.
+*/
+
+#ifndef OPENORBITALOPTIMIZER_OCCUPATION_NEWTON_HPP
+#define OPENORBITALOPTIMIZER_OCCUPATION_NEWTON_HPP
+
+#include "types.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <vector>
+
+namespace OpenOrbitalOptimizer {
+  namespace HelperRoutines {
+
+  /// Result of ``bounded_occupation_step``.
+  template <class Tbase>
+  struct BoundedOccupationStep {
+    /// An occupation that reached a bound during the walk.
+    struct Pin {
+      Index orbital;    ///< which one
+      bool upper;       ///< full rather than empty
+      Index remaining;  ///< orbitals still free afterwards
+    };
+    /// Change of each occupation. The changes sum to zero.
+    Vector<Tbase> step;
+    /// Whether any step was found. It may still hold non-finite values.
+    bool found = false;
+    /// Occupations that hit a bound, in the order they did.
+    std::vector<Pin> pins;
+  };
+
+  /// Newton step to occupations at which the orbitals share a chemical
+  /// potential, within the bounds on each occupation. ``H`` holds the
+  /// derivatives of the orbital energies by the occupations.
+  ///
+  /// The step is expressed in the occupations themselves, with the
+  /// particle number carried by an explicit multiplier, rather than as
+  /// transfers against one chosen orbital. What we want is the point
+  /// where every orbital shares a chemical potential,
+  ///
+  ///   eps_k + sum_l H_kl dn_l = mu,   sum_l dn_l = 0,
+  ///
+  /// which is the bordered system solved here. Two things follow from
+  /// writing it this way. mu comes out of the solve instead of being
+  /// averaged over the fractional orbitals, and taking an orbital out
+  /// of the active set is the deletion of a row and a column -- which
+  /// is what makes the bound handling expressible at all. In the
+  /// transfer parametrisation the reference orbital appears in every
+  /// coordinate, so pinning *it* redefines all of them.
+  ///
+  /// If the step drives an occupation past zero or past its maximum,
+  /// the model is telling us that orbital belongs at the bound. Take
+  /// the step as far as the bound, pin the orbital there, and solve
+  /// again over what is left -- the standard primal active-set walk,
+  /// which terminates in at most one pass per orbital. Scaling the
+  /// whole step back instead, so that nothing ever quite pins, would
+  /// keep an orbital the model wants empty in the active set
+  /// indefinitely, creeping toward a bound it never reaches.
+  template <class Tbase>
+  BoundedOccupationStep<Tbase> bounded_occupation_step(
+      const Matrix<Tbase> & H, const Vector<Tbase> & energies,
+      const Vector<Tbase> & occupations,
+      const Vector<Tbase> & maximum_occupations) {
+    const Index n = energies.size();
+    std::vector<bool> pinned(n, false);
+    BoundedOccupationStep<Tbase> result;
+    result.step = Vector<Tbase>::Zero(n);
+    Vector<Tbase> eps_model = energies;
+    for(Index round = 0; round < n; round++) {
+      std::vector<Index> free_idx;
+      for(Index k = 0; k < n; k++)
+        if(!pinned[k]) free_idx.push_back(k);
+      const Index nf = (Index) free_idx.size();
+      if(nf < 2) break;
+
+      // [ H  -1 ] [ dn ]   [ -eps ]
+      // [ 1^T 0 ] [ mu ] = [   0  ]
+      Matrix<Tbase> system = Matrix<Tbase>::Zero(nf + 1, nf + 1);
+      Vector<Tbase> rhs = Vector<Tbase>::Zero(nf + 1);
+      for(Index a = 0; a < nf; a++) {
+        for(Index b = 0; b < nf; b++)
+          system(a, b) = H(free_idx[a], free_idx[b]);
+        system(a, nf) = Tbase(-1);
+        system(nf, a) = Tbase(1);
+        rhs(a) = -eps_model(free_idx[a]);
+      }
+      const Vector<Tbase> solution = system.fullPivLu().solve(rhs);
+      if(!solution.allFinite()) break;
+
+      Vector<Tbase> direction = Vector<Tbase>::Zero(n);
+      for(Index a = 0; a < nf; a++) direction(free_idx[a]) = solution(a);
+
+      // How far along it before something hits a bound.
+      Tbase alpha = 1;
+      Index blocking = -1;
+      for(Index a = 0; a < nf; a++) {
+        const Index k = free_idx[a];
+        const Tbase n_k = occupations(k) + result.step(k);
+        const Tbase d_k = direction(k);
+        Tbase limit = std::numeric_limits<Tbase>::infinity();
+        if(d_k > 0)
+          limit = (maximum_occupations(k) - n_k) / d_k;
+        else if(d_k < 0)
+          limit = -n_k / d_k;
+        if(limit < alpha) {
+          alpha = std::max(Tbase(0), limit);
+          blocking = k;
+        }
+      }
+
+      result.step += alpha * direction;
+      eps_model += alpha * (H * direction);
+      result.found = true;
+      if(blocking < 0) break;
+
+      pinned[blocking] = true;
+      result.pins.push_back({blocking, direction(blocking) > 0, nf - 1});
+    }
+    return result;
+  }
+
+  /// Symmetric rank-one update of ``H`` that makes it satisfy the secant
+  /// condition ``H step = change``. Returns whether it was applied.
+  ///
+  /// The usual safeguard: the rank-one update is unbounded where the
+  /// pair says nothing about the curvature along the step, and applying
+  /// it there is worse than keeping the stale value.
+  template <class Tbase>
+  bool symmetric_rank_one_update(Matrix<Tbase> & H, const Vector<Tbase> & step,
+                                 const Vector<Tbase> & change) {
+    const Vector<Tbase> residual = change - H * step;
+    const Tbase denominator = residual.dot(step);
+    if(!(std::abs(denominator)
+           > Tbase(1e-8) * step.norm() * residual.norm()))
+      return false;
+    H += (residual * residual.transpose()) / denominator;
+    return true;
+  }
+
+  } // namespace HelperRoutines
+} // namespace OpenOrbitalOptimizer
+
+#endif // OPENORBITALOPTIMIZER_OCCUPATION_NEWTON_HPP
