@@ -200,6 +200,21 @@ endif()
     COMMAND $<TARGET_FILE:openorbopt-unit-simplex-weights>
   )
 
+  add_executable(
+    openorbopt-unit-skeletons
+    unit_skeletons.cpp
+  )
+  target_link_libraries(
+    openorbopt-unit-skeletons
+    PRIVATE
+    ${ooo}::OpenOrbitalOptimizer
+  )
+  ooo_apply_test_options(openorbopt-unit-skeletons)
+  add_test(
+    NAME openorbopt/unit/skeletons
+    COMMAND $<TARGET_FILE:openorbopt-unit-skeletons>
+  )
+
   # Contracts the solver can only break through the caller: the
   # occupation vectors it hands the Fock builder, and the Fock count it
   # reports against the builds it asked for.
@@ -598,6 +613,7 @@ endfunction()
 ooo_label_tests(unit
   openorbopt/unit/polytope-qp
   openorbopt/unit/simplex-weights
+  openorbopt/unit/skeletons
 )
 ooo_label_tests(integration
   openorbopt/settings/roundtrip
