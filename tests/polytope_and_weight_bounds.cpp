@@ -200,7 +200,14 @@ void check_concave_polytope() {
 // ---------------------------------------------------------------
 // Two particle types sharing one KKT refinement sweep.
 // ---------------------------------------------------------------
-void check_two_particle_refinement() {
+struct TwoParticleModel {
+  double levels_a[3], levels_b[3];  ///< frontier levels, nearly degenerate
+  double ua, ub;                    ///< repulsion within each type
+  double J;                         ///< and between the two
+  const char * methods;             ///< nullptr for the default
+};
+
+void check_two_particle_refinement(const TwoParticleModel & model) {
   IndexVector bpp(2); bpp << 1, 1;
   Vector<double> maxocc(2); maxocc << 1.0, 1.0;
   Vector<double> npart(2); npart << 2.0, 2.0;
@@ -214,10 +221,10 @@ void check_two_particle_refinement() {
   // two particle types, so both of them have fractional occupations to
   // refine in the same sweep.
   for(int p = 1; p < 4; ++p) {
-    ha(p, p) = 1.0e-3 * p;
-    hb(p, p) = 1.3e-3 * p;
+    ha(p, p) = model.levels_a[p - 1];
+    hb(p, p) = model.levels_b[p - 1];
   }
-  const double ua = 0.30, ub = 0.40, J = 0.05;
+  const double ua = model.ua, ub = model.ub, J = model.J;
 
   FockBuilder<double, double> fb =
       [&ha, &hb, ua, ub, J](const DensityMatrix<double, double> & dm) {
@@ -244,6 +251,8 @@ void check_two_particle_refinement() {
   s.logger([&log](int, const std::string & msg) { log.push_back(msg); });
 
   s.set(std::string("verbosity"), 5);
+  if(model.methods)
+    s.set(std::string("methods"), std::string(model.methods));
   s.initialize_with_fock({ha, hb});
   s.run();
 
@@ -253,6 +262,8 @@ void check_two_particle_refinement() {
   // above it means the sweeps ran out while the state was still being
   // overwritten and restored between the two particle types.
   const double target = s.get_real("kkt_occupation_threshold");
+  std::printf("  J = %.3f: Fermi-level error %.2e, target %.2e\n", J,
+              s.get_real("fermi_level_error"), target);
   REQUIRE(s.get_real("fermi_level_error") <= target);
 
   // A trust radius of exactly zero can never admit another step, so a
@@ -717,7 +728,17 @@ int main() {
   std::printf("Indefinite curvature in the damping polytope\n");
   check_indefinite_cauchy_step();
   std::printf("Two particle types in one refinement sweep\n");
-  check_two_particle_refinement();
+  check_two_particle_refinement(
+      {{1.0e-3, 2.0e-3, 3.0e-3}, {1.3e-3, 2.6e-3, 3.9e-3}, 0.30, 0.40, 0.05,
+       nullptr});
+  // Types that repel each other half as much as themselves. A step that
+  // refines one of them at a time stalls here.
+  for(const auto & model : std::vector<TwoParticleModel>{
+      {{0.0024, 0.0034, 0.0025}, {0.0034, 0.0034, 0.0015}, 0.219, 0.123, 0.082,
+       "ODA + LBFGS"},
+      {{0.0002, 0.0013, 0.0029}, {0.0017, 0.0030, 0.0014}, 0.282, 0.214, 0.123,
+       "ODA + LBFGS"}})
+    check_two_particle_refinement(model);
   std::printf("Curvature probe against a rotated basis\n");
   check_rotated_basis_probe();
   std::printf("A/EDIIS weights in the simplex\n");
