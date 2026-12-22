@@ -592,19 +592,24 @@ void check_lciis_threshold_floor() {
   REQUIRE(thr_d <= 1e-10);
 }
 
-// A history rollback must not leave a cache keyed on an index that is
-// about to be handed out again.
+// A history rollback must neither reissue an index nor leave a derived
+// cache answering for a state it was not built from.
 //
 // The refinement saves the history, steps, and on rejection restores
-// what it saved -- including next_history_index_, which is what makes
-// the indices stop being unique: an index is live, then it is not, then
-// it is issued again to a different state. The pseudo-canonical cache
-// keys on the index of history entry zero, so after a rollback its key
-// can match an entry it was never built from, and it answers with the
-// previous state's orbitals, orbital energies and pseudo-canonical Fock
-// matrix.
+// what it saved. The index counter is not part of that: an index that
+// was live in the discarded branch must never be issued again, because
+// the caches key on it. The pseudo-canonical cache keys on the index of
+// history entry zero, so with a reissued index its key could match an
+// entry it was never built from, and it would answer with the discarded
+// state's orbitals, orbital energies and pseudo-canonical Fock matrix.
 //
-// What that corrupts is the Fermi-level residual, which is read out of
+// The two properties are checked separately, since the rollback also
+// drops the pseudo-canonical cache and so the residual alone cannot see
+// a reissued index. For the indices, the Fock builder draws one on every
+// call, which samples the counter inside the discarded branch as well as
+// around it; the sequence has to be strictly increasing.
+//
+// What a stale cache corrupts is the Fermi-level residual, which is read out of
 // the cached orbital energies. The entries added below put the three
 // a-type blocks at -10, 0 and +10 Eh or further apart, so the true
 // residual is tens of Eh; a stale cache answers with the energies from
@@ -622,9 +627,18 @@ void check_cache_after_history_rollback() {
   Vector<double> number_of_particles(2);
   number_of_particles << 2.0, 1.0;
 
+  const SCFSolver<double, double> * observed = nullptr;
+  std::vector<size_t> indices;
+  auto draw_index = [&](const DensityMatrix<double, double> & dm) {
+    indices.push_back(std::get<2>(observed->make_history_entry(
+        dm, FockBuilderReturn<double, double>{0.0, {}})));
+  };
+
   const double ea[3] = {0.0, 0.002, 0.004};
   FockBuilder<double, double> fock_builder =
       [&](const DensityMatrix<double, double> & dm) {
+        if(observed)
+          draw_index(dm);
         double E = 0.0;
         FockMatrix<double> F(4);
         for(int p = 0; p < 3; ++p) {
@@ -658,8 +672,20 @@ void check_cache_after_history_rollback() {
   occ0[2] = Vector<double>::Constant(1, 0.66);
   occ0[3] = Vector<double>(2);
   occ0[3] << 1.0, 0.0;
+  observed = &solver;
   solver.initialize_with_orbitals(C0, occ0);
   solver.run();
+
+  // The last draw comes after any rollback at the end of the run.
+  draw_index(std::make_pair(C0, occ0));
+  size_t reissued = 0;
+  for(size_t i = 1; i < indices.size(); ++i)
+    if(indices[i] <= indices[i - 1])
+      ++reissued;
+  std::printf("  history indices: %zu drawn, last %zu, %zu out of order\n",
+              indices.size(), indices.back(), reissued);
+  REQUIRE(indices.size() > 1);
+  REQUIRE(reissued == 0);
 
   // Entries whose orbital energies are nothing like the ones the cache
   // may still be holding, so a stale answer is unmistakable.
