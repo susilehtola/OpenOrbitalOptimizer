@@ -59,8 +59,7 @@
 
 | Type | Name |
 | ---: | :--- |
-|   | [**SCFSolver**](#function-scfsolver-12) () = default<br> |
-|   | [**SCFSolver**](#function-scfsolver-22) (const [**IndexVector**](namespaceOpenOrbitalOptimizer.md#typedef-indexvector) & number\_of\_blocks\_per\_particle\_type, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & maximum\_occupation, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & number\_of\_particles, const [**FockBuilder**](namespaceOpenOrbitalOptimizer.md#typedef-fockbuilder)&lt; Torb, Tbase &gt; & fock\_builder, const std::vector&lt; std::string &gt; & block\_descriptions) <br> |
+|   | [**SCFSolver**](#function-scfsolver-22) (const [**IndexVector**](namespaceOpenOrbitalOptimizer.md#typedef-indexvector) & number\_of\_blocks\_per\_particle\_type, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & maximum\_occupation, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & number\_of\_particles, const [**FockBuilder**](namespaceOpenOrbitalOptimizer.md#typedef-fockbuilder)&lt; Torb, Tbase &gt; & fock\_builder, const std::vector&lt; std::string &gt; & block\_descriptions) <br>_Constructor._  |
 |  bool | [**add\_entry**](#function-add_entry-12) (const [**DensityMatrix**](namespaceOpenOrbitalOptimizer.md#typedef-densitymatrix)&lt; Torb, Tbase &gt; & density) <br>_Add entry to history, return value is True if energy was lowered._  |
 |  bool | [**add\_entry**](#function-add_entry-22) (const [**DensityMatrix**](namespaceOpenOrbitalOptimizer.md#typedef-densitymatrix)&lt; Torb, Tbase &gt; & density, const [**FockBuilderReturn**](namespaceOpenOrbitalOptimizer.md#typedef-fockbuilderreturn)&lt; Torb, Tbase &gt; & fock) <br>_Add entry to history, return value is True if energy was lowered._  |
 |  Tbase | [**aufbau\_error**](#function-aufbau_error) () const<br> |
@@ -157,25 +156,9 @@ Parallelism: when compiled with OpenMP enabled (`-fopenmp` / `_OPENMP` defined),
 
 
 
-### function SCFSolver [1/2]
-
-```C++
-OpenOrbitalOptimizer::SCFSolver::SCFSolver () = default
-```
-
-
-
-Constructor Default constructor, private and used only by prototype\_(): every setting carries its own initialiser, so a default object describes the catalog correctly. 
-
-
-        
-
-<hr>
-
-
-
 ### function SCFSolver [2/2]
 
+_Constructor._ 
 ```C++
 inline OpenOrbitalOptimizer::SCFSolver::SCFSolver (
     const IndexVector & number_of_blocks_per_particle_type,

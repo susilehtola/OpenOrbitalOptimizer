@@ -102,6 +102,7 @@ namespace OpenOrbitalOptimizer {
   }
 
   template<typename Torb, typename Tbase> class SCFSolver {
+  private:
     static_assert(std::is_same_v<Torb, Tbase> ||
                   std::is_same_v<Torb, std::complex<Tbase>>,
                   "SCFSolver<Torb, Tbase>: Torb must be either Tbase or "
@@ -4666,151 +4667,8 @@ namespace OpenOrbitalOptimizer {
       return true;
     }
 
-  public:
     SCFSolver() = default;
 
-  public:
-    SCFSolver(const IndexVector & number_of_blocks_per_particle_type, const Vector<Tbase> & maximum_occupation, const Vector<Tbase> & number_of_particles, const FockBuilder<Torb, Tbase> & fock_builder, const std::vector<std::string> & block_descriptions) : number_of_blocks_per_particle_type_(number_of_blocks_per_particle_type), maximum_occupation_(maximum_occupation), number_of_particles_(number_of_particles), fock_builder_(fock_builder), block_descriptions_(block_descriptions) {
-      // Run sanity checks
-      number_of_blocks_ = number_of_blocks_per_particle_type_.sum();
-      if((size_t)maximum_occupation_.size() != number_of_blocks_) {
-        std::ostringstream oss;
-        oss << "Vector of maximum occupation is not of expected length! Got " << maximum_occupation_.size() << " elements, expected " << number_of_blocks_ << "!\n";
-        throw std::logic_error(oss.str());
-      }
-      if(number_of_particles_.size() != number_of_blocks_per_particle_type_.size()) {
-        std::ostringstream oss;
-        oss << "Vector of number of particles is not of expected length! Got " << number_of_particles_.size() << " elements, expected " << number_of_blocks_per_particle_type_.transpose() << "!\n";
-        throw std::logic_error(oss.str());
-      }
-      if(block_descriptions_.size() != number_of_blocks_) {
-        std::ostringstream oss;
-        oss << "Vector of block descriptions is not of expected length! Got " << block_descriptions_.size() << " elements, expected " << number_of_blocks_ << "!\n";
-        throw std::logic_error(oss.str());
-      }
-    }
-
-    void initialize_with_fock(const FockMatrix<Torb> & fock_guess) {
-      if(fock_guess.size() != number_of_blocks_)
-        throw std::logic_error("Fed in Fock matrix does not have the required number of blocks!\n");
-
-      // Compute orbitals
-      auto diagonalized_fock = compute_orbitals(fock_guess);
-      const auto & orbitals = diagonalized_fock.first;
-      const auto & orbital_energies = diagonalized_fock.second;
-
-      // Compute the occupations
-      orbital_occupations_ = update_occupations(orbital_energies);
-      // This routine handles the rest
-      initialize_with_orbitals(orbitals, orbital_occupations_);
-    }
-
-    void initialize_with_orbitals(const Orbitals<Torb> & orbitals, const OrbitalOccupations<Tbase> & orbital_occupations) {
-      if(orbitals.size() != orbital_occupations.size())
-        throw std::logic_error("Fed in orbitals and orbital occupations are not consistent!\n");
-      if(orbitals.size() != number_of_blocks_)
-        throw std::logic_error("Fed in orbitals and orbital occupations do not have the required number of blocks!\n");
-
-      // Refuse a basis that cannot hold the particles it is being asked
-      // to hold. Every occupation rule in the solver fills orbitals in
-      // energy order until the particles run out, so with too few
-      // orbitals the fill runs off the end of the list. Detecting that
-      // here rather than there is the difference between naming the
-      // problem and failing deep inside an occupation walk with no
-      // indication of why -- and silently filling what orbitals there
-      // are would be worse still, since the answer would then be a
-      // system with the wrong number of particles in it.
-      for(Index iparticle = 0;
-          iparticle < number_of_blocks_per_particle_type_.size(); iparticle++) {
-        const size_t offset = particle_block_offset(iparticle);
-        Tbase capacity = 0;
-        for(size_t iblock = offset;
-            iblock < offset + (size_t) number_of_blocks_per_particle_type_(iparticle);
-            iblock++)
-          capacity += Tbase(orbitals[iblock].cols()) * maximum_occupation_(iblock);
-        if(capacity < number_of_particles_(iparticle)) {
-          std::ostringstream oss;
-          oss << "Particle type " << iparticle << " has " << (double) capacity
-              << " orbital capacity but is asked to hold "
-              << (double) number_of_particles_(iparticle) << " particles!\n";
-          throw std::logic_error(oss.str());
-        }
-      }
-
-      orbital_history_.clear();
-      clear_diis_caches_();
-
-      // Reset the per-run state. last_oda_via_collapsed_ matters:
-      // left set from an earlier run it would make the convergence-
-      // time full-polytope check fire on a run that never took a
-      // collapsed ODA step at all.
-      // A caller that is only relocating the iterate -- moving to trial
-      // occupations and back, say -- is not starting a new calculation,
-      // and the builds it spends are real work that a benchmark has to
-      // see. Zeroing the counter under it makes every later iteration
-      // line report only the builds since the last relocation, which
-      // understated the cost of the occupation refinement by more than
-      // an order of magnitude before this was noticed.
-      if(!relocating_iterate_)
-        number_of_fock_evaluations_ = 0;
-      last_oda_via_collapsed_ = false;
-      last_polytope_dimension_ = 0;
-      add_entry(std::make_pair(orbitals, orbital_occupations));
-
-      // Check that dimensions are consistent
-      bool consistent=true;
-      for(size_t iblock=0;iblock<number_of_blocks_;iblock++) {
-        if(empty_block(iblock))
-          continue;
-        if(get_orbital_block(0,iblock).cols() != get_fock_matrix_block(0,iblock).cols()) {
-          // Unconditional -- this always indicated a consistency
-          // problem the caller needed to see.
-          log_(0, "get_orbital_block(0,iblock).cols()=%i != get_fock_matrix_block(0,iblock).cols())=%i\n",(int) get_orbital_block(0,iblock).cols(),(int) get_fock_matrix_block(0,iblock).cols());
-          consistent=false;
-        }
-        if(get_orbital_occupation_block(0,iblock).size() != get_fock_matrix_block(0,iblock).cols()) {
-          log_(10, "get_orbital_occupation_block(0,iblock).size()=%i != get_fock_matrix_block(0,iblock).cols()=%i\n",(int) get_orbital_occupation_block(0,iblock).size(),(int) get_fock_matrix_block(0,iblock).cols());
-          consistent=false;
-        }
-      }
-      // If they are not consistent (e.g. when a read-in guess has been used)
-      if(not consistent) {
-        log_(5, "Fed-in orbitals are not consistent with Fock matrix, recomputing orbitals\n");
-
-        // Diagonalize the Fock matrix we just computed
-        auto new_orbitals = compute_orbitals(get_fock_matrix());
-        // Determine new occupations
-        auto new_occupations = update_occupations(new_orbitals.second);
-
-        // Clear out the old history
-        orbital_history_.clear();
-      clear_diis_caches_();
-        // and add the new entry
-        add_entry(std::make_pair(new_orbitals.first, new_occupations));
-      }
-    }
-
-    void fixed_number_of_particles_per_block(const Vector<Tbase> & number_of_particles_per_block) {
-      fixed_number_of_particles_per_block_ = number_of_particles_per_block;
-    }
-
-    // === Settings façade ==================================================
-    //
-    // Type-tagged set / get / options catalog. Every knob the solver
-    // exposes is enumerated in options(); every writable knob is
-    // reachable via set(key, value); every knob and read-only
-    // diagnostic is reachable via get_real / get_int / get_string
-    // according to its declared type. Unknown or wrong-type keys
-    // throw std::invalid_argument.
-
-    struct OptionInfo {
-      const char * key;
-      const char * type;      
-      bool         writable;  
-      const char * doc;       
-    };
-
-  private:
     template<typename T>
     Setting<T> * find_setting_(const std::string & key, const char * what) {
       for(SettingBase * s : all_settings_()) {
@@ -4856,23 +4714,9 @@ namespace OpenOrbitalOptimizer {
       return to_upper_copy(v);
     }
 
-  public:
-    static const std::vector<OptionInfo> & options() {
-      static const std::vector<OptionInfo> catalog = prototype_().build_catalog_();
-      return catalog;
-    }
-
-  private:
     static const SCFSolver & prototype_() {
       static const SCFSolver p{};   // value-initialised: settings take their own defaults
       return p;
-    }
-
-    std::vector<OptionInfo> build_catalog_() const {
-      std::vector<OptionInfo> out;
-      for(const SettingBase * s : all_settings_())
-        out.push_back({s->key(), s->type(), s->writable(), s->doc()});
-      return out;
     }
 
     void validate_occupations_(const OrbitalOccupations<Tbase> & occupations) const {
@@ -4902,294 +4746,6 @@ namespace OpenOrbitalOptimizer {
       }
     }
 
-  public:
-
-    template<typename T,
-             std::enable_if_t<std::is_integral_v<T>, int> = 0>
-    void set(const std::string & key, T value) {
-      set_int(key, static_cast<int>(value));
-    }
-
-    template<typename T,
-             std::enable_if_t<!std::is_integral_v<T> &&
-                              (std::is_floating_point_v<T> ||
-                               std::is_same_v<T, Tbase>), int> = 0>
-    void set(const std::string & key, T value) {
-      set_real(key, static_cast<Tbase>(value));
-    }
-
-    void set(const std::string & key, const std::string & value) {
-      set_string(key, value);
-    }
-
-    void set(const std::string & key, const char * value) {
-      set_string(key, std::string(value));
-    }
-
-
-    void set_real(const std::string & key, Tbase v) {
-      assign_setting_<Tbase>(key, v, "set_real");
-    }
-
-    void set_int(const std::string & key, int v) {
-      assign_setting_<int>(key, v, "set_int");
-    }
-
-    void set_string(const std::string & key, const std::string & v) {
-      assign_setting_<std::string>(key, v, "set_string");
-    }
-
-    Tbase get_real(const std::string & key) const {
-      const Setting<Tbase> * s = find_setting_<Tbase>(key, "get_real");
-      return s->source() ? (this->*(s->source()))() : s->get();
-    }
-
-    int get_int(const std::string & key) const {
-      const Setting<int> * s = find_setting_<int>(key, "get_int");
-      return s->source() ? (this->*(s->source()))() : s->get();
-    }
-
-    std::string get_string(const std::string & key) const {
-      const Setting<std::string> * s = find_setting_<std::string>(key, "get_string");
-      return s->source() ? (this->*(s->source()))() : s->get();
-    }
-
-    void print_settings(std::ostream & os = std::cout) const {
-      const auto & catalog = options();
-      size_t maxlen = 0;
-      for (const auto & o : catalog)
-        maxlen = std::max(maxlen, std::string(o.key).size());
-      os << "OpenOrbitalOptimizer settings:\n";
-      for (const auto & o : catalog) {
-        os << "  " << std::left << std::setw((int)maxlen) << o.key << " = ";
-        try {
-          std::string t = o.type;
-          if (t == "real") {
-            os << std::scientific << std::setprecision(6) << get_real(o.key);
-          } else if (t == "int") {
-            os << get_int(o.key);
-          } else if (t == "string") {
-            os << "\"" << get_string(o.key) << "\"";
-          } else {
-            os << "?";
-          }
-        } catch (const std::exception &) {
-          // Read-only diagnostic not yet available (e.g. converged
-          // before initialize_with_*). Report as unavailable rather
-          // than propagating -- print_settings shouldn't throw just
-          // because history is empty.
-          os << "n/a";
-        }
-        if (!o.writable) os << "  (read-only)";
-        os << "\n";
-      }
-      os.flush();
-    }
-
-    static std::string citation() {
-      return "Susi Lehtola and Lori A. Burns, "
-             "\"OpenOrbitalOptimizer -- a reusable open source library "
-             "for self-consistent field calculations\", "
-             "J. Phys. Chem. A 129, 5651 (2025). "
-             "doi:10.1021/acs.jpca.5c02110";
-    }
-
-    static void print_citation(std::ostream & os = std::cout) {
-      os << "If you use OpenOrbitalOptimizer, please cite:\n"
-         << "  " << citation() << "\n";
-      os.flush();
-    }
-
-    // === End settings façade ==============================================
-
-    void set_batched_fock_builder(BatchedFockBuilder<Torb, Tbase> builder) {
-      batched_fock_builder_ = std::move(builder);
-    }
-
-    bool has_batched_fock_builder() const {
-      return batched_fock_builder_ != nullptr;
-    }
-
-    Tbase get_energy(size_t ihist=0) const {
-      if(ihist>=orbital_history_.size())
-        throw std::logic_error("Invalid entry!\n");
-      return std::get<1>(orbital_history_[ihist]).first;
-    }
-
-
-    Tbase density_matrix_difference(size_t ihist, size_t jhist) const {
-      // Symmetric in (ihist, jhist); cache by ordered (idx_i, idx_j)
-      // so a persistent history entry pair reuses its previous value
-      // across SCF iterations.
-      const auto key = sorted_pair_(get_index(ihist), get_index(jhist));
-      auto it = density_diff_cache_.find(key);
-      if(it != density_diff_cache_.end()) return it->second;
-      const Index nblocks = static_cast<Index>(number_of_blocks_);
-      std::vector<Tbase> block_diff(number_of_blocks_, Tbase(0));
-#ifdef _OPENMP
-#pragma omp parallel for schedule(dynamic) if(nblocks > 1)
-#endif
-      for(Index ib = 0; ib < nblocks; ib++) {
-        const size_t iblock = static_cast<size_t>(ib);
-        if(empty_block(iblock))
-          continue;
-        block_diff[iblock] = norm(vectorise(Matrix<Torb>(get_density_matrix_block(ihist, iblock)-get_density_matrix_block(jhist, iblock))));
-      }
-      Tbase diff_norm = Tbase(0);
-      for(size_t iblock = 0; iblock < number_of_blocks_; iblock++)
-        diff_norm += block_diff[iblock];
-      density_diff_cache_[key] = diff_norm;
-      return diff_norm;
-    }
-
-    Tbase norm(const Matrix<Tbase> & mat, std::string norm="") const {
-      if(norm == "")
-        norm=error_norm_;
-      if(norm == "rms") {
-        // rms isn't implemented in Armadillo for some reason
-        if(mat.size() == 0)
-          return 0;
-        return mat.norm()/std::sqrt(Tbase(1)*mat.size());
-      } else if(norm == "inf") {
-        return mat.template lpNorm<Eigen::Infinity>();
-      } else if(norm == "fro") {
-        return mat.norm();
-      } else if(norm == "1") {
-        return mat.template lpNorm<1>();
-      } else if(norm == "2") {
-        return mat.norm();
-      } else {
-        throw std::logic_error("Unknown norm: " + norm);
-      }
-    }
-
-    OrbitalHistoryEntry<Torb, Tbase> make_history_entry(const DensityMatrix<Torb, Tbase> & density_matrix, const FockBuilderReturn<Torb, Tbase> & fock) const {
-      return std::make_tuple(density_matrix, fock, next_history_index_++);
-    }
-
-    bool add_entry(const DensityMatrix<Torb, Tbase> & density) {
-      // Compute the Fock matrix. evaluate_fock_ checks the
-      // occupations before handing them over.
-      auto fock = evaluate_fock_(density);
-
-      if(verbosity_>=5) {
-        auto reference_energy = orbital_history_.size()>0 ? get_energy() : Tbase(0);
-        log_(5, "Evaluated energy % .10f (change from lowest %e)\n", (double) (fock.first), (double) (fock.first-reference_energy));
-      }
-      return add_entry(density, fock);
-    }
-
-    bool add_entry(const DensityMatrix<Torb, Tbase> & density, const FockBuilderReturn<Torb, Tbase> & fock) {
-      // Every entry reaches the history through here, including those
-      // whose Fock matrix was built elsewhere, so this is the one place
-      // that sees all of them.
-      validate_occupations_(density.second);
-
-      // Make a pair
-      orbital_history_.push_back(make_history_entry(density, fock));
-
-      if(std::isnan(fock.first)) {
-        throw std::logic_error("Got NaN total energy!\n");
-      }
-      if(std::isinf(fock.first)) {
-        throw std::logic_error("Got +-infinite total energy!\n");
-      }
-      for(size_t iblock=0;iblock<fock.second.size();iblock++) {
-        if(fock.second[iblock].rows()==0)
-          continue;
-        if(has_nan(fock.second[iblock])) {
-          throw std::logic_error("Got NaN in Fock matrix!\n");
-        }
-        if(has_inf(fock.second[iblock])) {
-          throw std::logic_error("Got +-infinity in Fock matrix!\n");
-        }
-      }
-
-      if(orbital_history_.size()==1)
-        // First try is a success by definition
-        return true;
-      else {
-        // Otherwise we have to check if we lowered the energy
-        Tbase new_energy = fock.first;
-        Tbase old_energy = get_energy();
-        bool return_value = new_energy < old_energy;
-
-        // Now, we first sort the stack in increasing energy to get
-        // the lowest energy solution at the beginning
-        std::sort(orbital_history_.begin(), orbital_history_.end(), [](const OrbitalHistoryEntry<Torb, Tbase> & a, const OrbitalHistoryEntry<Torb, Tbase> & b) {return std::get<1>(a).first < std::get<1>(b).first;});
-
-        // and then the rest of the stack in decreasing iteration
-        // number so that we always remove the oldest vector (lowest
-        // index)
-        std::sort(orbital_history_.begin()+1, orbital_history_.end(), [](const OrbitalHistoryEntry<Torb, Tbase> & a, const OrbitalHistoryEntry<Torb, Tbase> & b) {return std::get<2>(a) > std::get<2>(b);});
-
-        if(verbosity_>=20) {
-          print_history();
-        }
-
-        // Drop last entry if we are over the history length limit
-        if((int) orbital_history_.size() > maximum_history_length_) {
-          orbital_history_.pop_back();
-          prune_diis_caches_();
-        }
-
-        return return_value;
-      }
-    }
-
-    void print_history() const {
-      // Unconditional (caller invokes this explicitly for diagnostics).
-      log_(0, "Orbital history\n");
-      for(size_t ihist=0;ihist<orbital_history_.size();ihist++)
-        log_(0, "%2i % .9f % e % i\n",(int) ihist, (double) (get_energy(ihist)), (double) (get_energy(ihist)-get_energy()), (int) get_index(ihist));
-    }
-
-    void reset_history() {
-      while(orbital_history_.size()>1)
-        orbital_history_.pop_back();
-      clear_diis_caches_();
-    }
-
-    DiagonalizedFockMatrix<Torb,Tbase> compute_orbitals(const FockMatrix<Torb> & fock) const {
-      DiagonalizedFockMatrix<Torb, Tbase> diagonalized_fock;
-      // Allocate memory for orbitals and orbital energies
-      diagonalized_fock.first.resize(fock.size());
-      diagonalized_fock.second.resize(fock.size());
-
-      // Diagonalize all blocks
-      const Index nblocks = static_cast<Index>(fock.size());
-#ifdef _OPENMP
-#pragma omp parallel for schedule(dynamic) if(nblocks > 1)
-#endif
-      for(Index ib = 0; ib < nblocks; ib++) {
-        const size_t iblock = static_cast<size_t>(ib);
-        if(fock[iblock].size()==0)
-          continue;
-        // Symmetrize Fock matrix
-        Matrix<Torb> fsymm((Tbase(1)/Tbase(2))*(fock[iblock]+fock[iblock].adjoint()));
-        sym_eig(fsymm, diagonalized_fock.second[iblock], diagonalized_fock.first[iblock], true);
-      }
-
-      if(verbosity_ >= 10) {
-        for(size_t iblock = 0; iblock < fock.size(); iblock++) {
-          if(fock[iblock].size()==0)
-            continue;
-          log_stream_(10) << block_descriptions_[iblock] + " orbital energies: " << diagonalized_fock.second[iblock].transpose() << std::endl;
-          log_flush_();
-        }
-      }
-
-      return diagonalized_fock;
-    }
-
-    Index particle_block_offset(size_t iparticle) const {
-      return (iparticle>0) ? number_of_blocks_per_particle_type_.head(iparticle).sum() : 0;
-    }
-
-  private:
-    // Implementation helpers. These carry the trailing-underscore
-    // name the solver uses for its internals, and nothing outside
-    // the class calls them.
     template<typename EnergyAt>
     size_t degenerate_cluster_end_(size_t start, size_t n,
                                    EnergyAt && energy_at) const {
@@ -5201,99 +4757,6 @@ namespace OpenOrbitalOptimizer {
       return end;
     }
 
-  public:
-    std::vector<std::tuple<Tbase, size_t, size_t>> order_orbitals_by_energy(const OrbitalEnergies<Tbase> & orbital_energies, size_t iparticle) const {
-      size_t block_offset = particle_block_offset(iparticle);
-      std::vector<std::tuple<Tbase, size_t, size_t>> all_energies;
-      for(size_t iblock = block_offset; iblock < block_offset + (size_t)number_of_blocks_per_particle_type_(iparticle); iblock++)
-        for(Index iorb = 0; iorb < orbital_energies[iblock].size(); iorb++)
-          all_energies.push_back(std::make_tuple(orbital_energies[iblock](iorb), iblock, iorb));
-      std::stable_sort(all_energies.begin(), all_energies.end(), [](const std::tuple<Tbase, size_t, size_t> & a, const std::tuple<Tbase, size_t, size_t> & b) {return std::get<0>(a) < std::get<0>(b);});
-      return all_energies;
-    }
-
-    Vector<Tbase> determine_number_of_particles_by_aufbau(const OrbitalEnergies<Tbase> & orbital_energies) const {
-      Vector<Tbase> number_of_particles = Vector<Tbase>::Zero(number_of_blocks_);
-
-      // Loop over particle types
-      for(Index particle_type = 0; particle_type < number_of_blocks_per_particle_type_.size(); particle_type++) {
-        auto all_energies = order_orbitals_by_energy(orbital_energies, particle_type);
-
-        // Fill the orbitals in increasing energy. This is how many
-        // particles we have to place
-        Tbase num_left = number_of_particles_(particle_type);
-        for(auto fill_orbital : all_energies) {
-          // Increase number of occupied orbitals
-          auto iblock = std::get<1>(fill_orbital);
-          // Compute how many particles fit this orbital
-          auto fill = std::min(maximum_occupation_(iblock), num_left);
-          number_of_particles(iblock) += fill;
-          num_left -= fill;
-          // This should be sufficently tolerant to roundoff error
-          if(num_left <= 10*std::numeric_limits<Tbase>::epsilon())
-            break;
-        }
-      }
-
-      return number_of_particles;
-    }
-
-    OrbitalOccupations<Tbase> update_occupations(const OrbitalEnergies<Tbase> & orbital_energies) const {
-      if(frozen_occupations_)
-        return get_orbital_occupations();
-
-      // Number of particles per block
-      Vector<Tbase> number_of_particles = block_counts_fixed_()
-          ? fixed_number_of_particles_per_block_
-          : determine_number_of_particles_by_aufbau(orbital_energies);
-
-      // Determine the number of occupied orbitals
-      OrbitalOccupations<Tbase> occupations(orbital_energies.size());
-      for(size_t iblock=0; iblock<orbital_energies.size(); iblock++) {
-        if(orbital_energies[iblock].size()==0)
-          continue;
-        occupations[iblock] = Vector<Tbase>::Zero(orbital_energies[iblock].size());
-
-        // Fill the block in ascending energy order, which is not always
-        // the order the energies are stored in. Pseudo-canonicalisation
-        // sorts only within sub-blocks of equal occupation, so a block
-        // holding orbitals at differing occupations comes back in
-        // whatever order the caller stored its columns. Filling along
-        // the stored order there puts the particles on whichever
-        // orbitals happen to come first, and everything measured
-        // against this filling is then read off the wrong orbitals: the
-        // Aufbau error takes its Fermi level from an empty orbital and
-        // reports a full one below it as an error, so an exact ground
-        // state comes back unconverged. Where the energies do arrive
-        // sorted -- every filling built straight from a diagonalisation
-        // -- this is the stored order and nothing changes.
-        const Index n_orb = orbital_energies[iblock].size();
-        std::vector<Index> order(n_orb);
-        std::iota(order.begin(), order.end(), Index(0));
-        std::stable_sort(order.begin(), order.end(),
-                         [&](Index a, Index b) {
-                           return orbital_energies[iblock](a)
-                                < orbital_energies[iblock](b);
-                         });
-
-        Tbase num_left = number_of_particles(iblock);
-        for(Index iorb : order) {
-          auto fill = std::min(maximum_occupation_(iblock), num_left);
-          occupations[iblock](iorb) = fill;
-          num_left -= fill;
-          // This should be sufficently tolerant to roundoff error
-          if(num_left <= 10*std::numeric_limits<Tbase>::epsilon())
-            break;
-        }
-      }
-
-      return occupations;
-    }
-
-  private:
-    // Implementation helpers. These carry the trailing-underscore
-    // name the solver uses for its internals, and nothing outside
-    // the class calls them.
     void relax_orbitals_at_fixed_occupations_(const AllowedMethods & allowed) {
       if(!allowed.orbital_rotation()) return;
       // The rotation step works at fixed occupations by construction;
@@ -5905,27 +5368,6 @@ namespace OpenOrbitalOptimizer {
       return false;
     }
 
-
-  public:
-    Tbase particle_number_error() const {
-      if(orbital_history_.empty()) return 0;
-      const auto occupations = get_orbital_occupations();
-      Tbase worst = 0;
-      for(Index iparticle = 0;
-          iparticle < number_of_blocks_per_particle_type_.size(); iparticle++) {
-        const size_t offset = particle_block_offset(iparticle);
-        Tbase sum = 0;
-        for(size_t iblock = offset;
-            iblock < offset + (size_t) number_of_blocks_per_particle_type_(iparticle);
-            iblock++)
-          sum += occupations[iblock].sum();
-        worst = std::max(worst,
-                         std::abs(sum - number_of_particles_(iparticle)));
-      }
-      return worst;
-    }
-
-  private:
     bool relocating_iterate_ = false;
 
     struct RelocationGuard {
@@ -7014,6 +6456,544 @@ namespace OpenOrbitalOptimizer {
     }
 
   public:
+    SCFSolver(const IndexVector & number_of_blocks_per_particle_type, const Vector<Tbase> & maximum_occupation, const Vector<Tbase> & number_of_particles, const FockBuilder<Torb, Tbase> & fock_builder, const std::vector<std::string> & block_descriptions) : number_of_blocks_per_particle_type_(number_of_blocks_per_particle_type), maximum_occupation_(maximum_occupation), number_of_particles_(number_of_particles), fock_builder_(fock_builder), block_descriptions_(block_descriptions) {
+      // Run sanity checks
+      number_of_blocks_ = number_of_blocks_per_particle_type_.sum();
+      if((size_t)maximum_occupation_.size() != number_of_blocks_) {
+        std::ostringstream oss;
+        oss << "Vector of maximum occupation is not of expected length! Got " << maximum_occupation_.size() << " elements, expected " << number_of_blocks_ << "!\n";
+        throw std::logic_error(oss.str());
+      }
+      if(number_of_particles_.size() != number_of_blocks_per_particle_type_.size()) {
+        std::ostringstream oss;
+        oss << "Vector of number of particles is not of expected length! Got " << number_of_particles_.size() << " elements, expected " << number_of_blocks_per_particle_type_.transpose() << "!\n";
+        throw std::logic_error(oss.str());
+      }
+      if(block_descriptions_.size() != number_of_blocks_) {
+        std::ostringstream oss;
+        oss << "Vector of block descriptions is not of expected length! Got " << block_descriptions_.size() << " elements, expected " << number_of_blocks_ << "!\n";
+        throw std::logic_error(oss.str());
+      }
+    }
+
+    void initialize_with_fock(const FockMatrix<Torb> & fock_guess) {
+      if(fock_guess.size() != number_of_blocks_)
+        throw std::logic_error("Fed in Fock matrix does not have the required number of blocks!\n");
+
+      // Compute orbitals
+      auto diagonalized_fock = compute_orbitals(fock_guess);
+      const auto & orbitals = diagonalized_fock.first;
+      const auto & orbital_energies = diagonalized_fock.second;
+
+      // Compute the occupations
+      orbital_occupations_ = update_occupations(orbital_energies);
+      // This routine handles the rest
+      initialize_with_orbitals(orbitals, orbital_occupations_);
+    }
+
+    void initialize_with_orbitals(const Orbitals<Torb> & orbitals, const OrbitalOccupations<Tbase> & orbital_occupations) {
+      if(orbitals.size() != orbital_occupations.size())
+        throw std::logic_error("Fed in orbitals and orbital occupations are not consistent!\n");
+      if(orbitals.size() != number_of_blocks_)
+        throw std::logic_error("Fed in orbitals and orbital occupations do not have the required number of blocks!\n");
+
+      // Refuse a basis that cannot hold the particles it is being asked
+      // to hold. Every occupation rule in the solver fills orbitals in
+      // energy order until the particles run out, so with too few
+      // orbitals the fill runs off the end of the list. Detecting that
+      // here rather than there is the difference between naming the
+      // problem and failing deep inside an occupation walk with no
+      // indication of why -- and silently filling what orbitals there
+      // are would be worse still, since the answer would then be a
+      // system with the wrong number of particles in it.
+      for(Index iparticle = 0;
+          iparticle < number_of_blocks_per_particle_type_.size(); iparticle++) {
+        const size_t offset = particle_block_offset(iparticle);
+        Tbase capacity = 0;
+        for(size_t iblock = offset;
+            iblock < offset + (size_t) number_of_blocks_per_particle_type_(iparticle);
+            iblock++)
+          capacity += Tbase(orbitals[iblock].cols()) * maximum_occupation_(iblock);
+        if(capacity < number_of_particles_(iparticle)) {
+          std::ostringstream oss;
+          oss << "Particle type " << iparticle << " has " << (double) capacity
+              << " orbital capacity but is asked to hold "
+              << (double) number_of_particles_(iparticle) << " particles!\n";
+          throw std::logic_error(oss.str());
+        }
+      }
+
+      orbital_history_.clear();
+      clear_diis_caches_();
+
+      // Reset the per-run state. last_oda_via_collapsed_ matters:
+      // left set from an earlier run it would make the convergence-
+      // time full-polytope check fire on a run that never took a
+      // collapsed ODA step at all.
+      // A caller that is only relocating the iterate -- moving to trial
+      // occupations and back, say -- is not starting a new calculation,
+      // and the builds it spends are real work that a benchmark has to
+      // see. Zeroing the counter under it makes every later iteration
+      // line report only the builds since the last relocation, which
+      // understated the cost of the occupation refinement by more than
+      // an order of magnitude before this was noticed.
+      if(!relocating_iterate_)
+        number_of_fock_evaluations_ = 0;
+      last_oda_via_collapsed_ = false;
+      last_polytope_dimension_ = 0;
+      add_entry(std::make_pair(orbitals, orbital_occupations));
+
+      // Check that dimensions are consistent
+      bool consistent=true;
+      for(size_t iblock=0;iblock<number_of_blocks_;iblock++) {
+        if(empty_block(iblock))
+          continue;
+        if(get_orbital_block(0,iblock).cols() != get_fock_matrix_block(0,iblock).cols()) {
+          // Unconditional -- this always indicated a consistency
+          // problem the caller needed to see.
+          log_(0, "get_orbital_block(0,iblock).cols()=%i != get_fock_matrix_block(0,iblock).cols())=%i\n",(int) get_orbital_block(0,iblock).cols(),(int) get_fock_matrix_block(0,iblock).cols());
+          consistent=false;
+        }
+        if(get_orbital_occupation_block(0,iblock).size() != get_fock_matrix_block(0,iblock).cols()) {
+          log_(10, "get_orbital_occupation_block(0,iblock).size()=%i != get_fock_matrix_block(0,iblock).cols()=%i\n",(int) get_orbital_occupation_block(0,iblock).size(),(int) get_fock_matrix_block(0,iblock).cols());
+          consistent=false;
+        }
+      }
+      // If they are not consistent (e.g. when a read-in guess has been used)
+      if(not consistent) {
+        log_(5, "Fed-in orbitals are not consistent with Fock matrix, recomputing orbitals\n");
+
+        // Diagonalize the Fock matrix we just computed
+        auto new_orbitals = compute_orbitals(get_fock_matrix());
+        // Determine new occupations
+        auto new_occupations = update_occupations(new_orbitals.second);
+
+        // Clear out the old history
+        orbital_history_.clear();
+      clear_diis_caches_();
+        // and add the new entry
+        add_entry(std::make_pair(new_orbitals.first, new_occupations));
+      }
+    }
+
+    void fixed_number_of_particles_per_block(const Vector<Tbase> & number_of_particles_per_block) {
+      fixed_number_of_particles_per_block_ = number_of_particles_per_block;
+    }
+
+    // === Settings façade ==================================================
+    //
+    // Type-tagged set / get / options catalog. Every knob the solver
+    // exposes is enumerated in options(); every writable knob is
+    // reachable via set(key, value); every knob and read-only
+    // diagnostic is reachable via get_real / get_int / get_string
+    // according to its declared type. Unknown or wrong-type keys
+    // throw std::invalid_argument.
+
+    struct OptionInfo {
+      const char * key;
+      const char * type;      
+      bool         writable;  
+      const char * doc;       
+    };
+
+    static const std::vector<OptionInfo> & options() {
+      static const std::vector<OptionInfo> catalog = [] {
+        std::vector<OptionInfo> out;
+        for(const SettingBase * s : prototype_().all_settings_())
+          out.push_back({s->key(), s->type(), s->writable(), s->doc()});
+        return out;
+      }();
+      return catalog;
+    }
+
+    template<typename T,
+             std::enable_if_t<std::is_integral_v<T>, int> = 0>
+    void set(const std::string & key, T value) {
+      set_int(key, static_cast<int>(value));
+    }
+
+    template<typename T,
+             std::enable_if_t<!std::is_integral_v<T> &&
+                              (std::is_floating_point_v<T> ||
+                               std::is_same_v<T, Tbase>), int> = 0>
+    void set(const std::string & key, T value) {
+      set_real(key, static_cast<Tbase>(value));
+    }
+
+    void set(const std::string & key, const std::string & value) {
+      set_string(key, value);
+    }
+
+    void set(const std::string & key, const char * value) {
+      set_string(key, std::string(value));
+    }
+
+
+    void set_real(const std::string & key, Tbase v) {
+      assign_setting_<Tbase>(key, v, "set_real");
+    }
+
+    void set_int(const std::string & key, int v) {
+      assign_setting_<int>(key, v, "set_int");
+    }
+
+    void set_string(const std::string & key, const std::string & v) {
+      assign_setting_<std::string>(key, v, "set_string");
+    }
+
+    Tbase get_real(const std::string & key) const {
+      const Setting<Tbase> * s = find_setting_<Tbase>(key, "get_real");
+      return s->source() ? (this->*(s->source()))() : s->get();
+    }
+
+    int get_int(const std::string & key) const {
+      const Setting<int> * s = find_setting_<int>(key, "get_int");
+      return s->source() ? (this->*(s->source()))() : s->get();
+    }
+
+    std::string get_string(const std::string & key) const {
+      const Setting<std::string> * s = find_setting_<std::string>(key, "get_string");
+      return s->source() ? (this->*(s->source()))() : s->get();
+    }
+
+    void print_settings(std::ostream & os = std::cout) const {
+      const auto & catalog = options();
+      size_t maxlen = 0;
+      for (const auto & o : catalog)
+        maxlen = std::max(maxlen, std::string(o.key).size());
+      os << "OpenOrbitalOptimizer settings:\n";
+      for (const auto & o : catalog) {
+        os << "  " << std::left << std::setw((int)maxlen) << o.key << " = ";
+        try {
+          std::string t = o.type;
+          if (t == "real") {
+            os << std::scientific << std::setprecision(6) << get_real(o.key);
+          } else if (t == "int") {
+            os << get_int(o.key);
+          } else if (t == "string") {
+            os << "\"" << get_string(o.key) << "\"";
+          } else {
+            os << "?";
+          }
+        } catch (const std::exception &) {
+          // Read-only diagnostic not yet available (e.g. converged
+          // before initialize_with_*). Report as unavailable rather
+          // than propagating -- print_settings shouldn't throw just
+          // because history is empty.
+          os << "n/a";
+        }
+        if (!o.writable) os << "  (read-only)";
+        os << "\n";
+      }
+      os.flush();
+    }
+
+    static std::string citation() {
+      return "Susi Lehtola and Lori A. Burns, "
+             "\"OpenOrbitalOptimizer -- a reusable open source library "
+             "for self-consistent field calculations\", "
+             "J. Phys. Chem. A 129, 5651 (2025). "
+             "doi:10.1021/acs.jpca.5c02110";
+    }
+
+    static void print_citation(std::ostream & os = std::cout) {
+      os << "If you use OpenOrbitalOptimizer, please cite:\n"
+         << "  " << citation() << "\n";
+      os.flush();
+    }
+
+    // === End settings façade ==============================================
+
+    void set_batched_fock_builder(BatchedFockBuilder<Torb, Tbase> builder) {
+      batched_fock_builder_ = std::move(builder);
+    }
+
+    bool has_batched_fock_builder() const {
+      return batched_fock_builder_ != nullptr;
+    }
+
+    Tbase get_energy(size_t ihist=0) const {
+      if(ihist>=orbital_history_.size())
+        throw std::logic_error("Invalid entry!\n");
+      return std::get<1>(orbital_history_[ihist]).first;
+    }
+
+
+    Tbase density_matrix_difference(size_t ihist, size_t jhist) const {
+      // Symmetric in (ihist, jhist); cache by ordered (idx_i, idx_j)
+      // so a persistent history entry pair reuses its previous value
+      // across SCF iterations.
+      const auto key = sorted_pair_(get_index(ihist), get_index(jhist));
+      auto it = density_diff_cache_.find(key);
+      if(it != density_diff_cache_.end()) return it->second;
+      const Index nblocks = static_cast<Index>(number_of_blocks_);
+      std::vector<Tbase> block_diff(number_of_blocks_, Tbase(0));
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic) if(nblocks > 1)
+#endif
+      for(Index ib = 0; ib < nblocks; ib++) {
+        const size_t iblock = static_cast<size_t>(ib);
+        if(empty_block(iblock))
+          continue;
+        block_diff[iblock] = norm(vectorise(Matrix<Torb>(get_density_matrix_block(ihist, iblock)-get_density_matrix_block(jhist, iblock))));
+      }
+      Tbase diff_norm = Tbase(0);
+      for(size_t iblock = 0; iblock < number_of_blocks_; iblock++)
+        diff_norm += block_diff[iblock];
+      density_diff_cache_[key] = diff_norm;
+      return diff_norm;
+    }
+
+    Tbase norm(const Matrix<Tbase> & mat, std::string norm="") const {
+      if(norm == "")
+        norm=error_norm_;
+      if(norm == "rms") {
+        // rms isn't implemented in Armadillo for some reason
+        if(mat.size() == 0)
+          return 0;
+        return mat.norm()/std::sqrt(Tbase(1)*mat.size());
+      } else if(norm == "inf") {
+        return mat.template lpNorm<Eigen::Infinity>();
+      } else if(norm == "fro") {
+        return mat.norm();
+      } else if(norm == "1") {
+        return mat.template lpNorm<1>();
+      } else if(norm == "2") {
+        return mat.norm();
+      } else {
+        throw std::logic_error("Unknown norm: " + norm);
+      }
+    }
+
+    OrbitalHistoryEntry<Torb, Tbase> make_history_entry(const DensityMatrix<Torb, Tbase> & density_matrix, const FockBuilderReturn<Torb, Tbase> & fock) const {
+      return std::make_tuple(density_matrix, fock, next_history_index_++);
+    }
+
+    bool add_entry(const DensityMatrix<Torb, Tbase> & density) {
+      // Compute the Fock matrix. evaluate_fock_ checks the
+      // occupations before handing them over.
+      auto fock = evaluate_fock_(density);
+
+      if(verbosity_>=5) {
+        auto reference_energy = orbital_history_.size()>0 ? get_energy() : Tbase(0);
+        log_(5, "Evaluated energy % .10f (change from lowest %e)\n", (double) (fock.first), (double) (fock.first-reference_energy));
+      }
+      return add_entry(density, fock);
+    }
+
+    bool add_entry(const DensityMatrix<Torb, Tbase> & density, const FockBuilderReturn<Torb, Tbase> & fock) {
+      // Every entry reaches the history through here, including those
+      // whose Fock matrix was built elsewhere, so this is the one place
+      // that sees all of them.
+      validate_occupations_(density.second);
+
+      // Make a pair
+      orbital_history_.push_back(make_history_entry(density, fock));
+
+      if(std::isnan(fock.first)) {
+        throw std::logic_error("Got NaN total energy!\n");
+      }
+      if(std::isinf(fock.first)) {
+        throw std::logic_error("Got +-infinite total energy!\n");
+      }
+      for(size_t iblock=0;iblock<fock.second.size();iblock++) {
+        if(fock.second[iblock].rows()==0)
+          continue;
+        if(has_nan(fock.second[iblock])) {
+          throw std::logic_error("Got NaN in Fock matrix!\n");
+        }
+        if(has_inf(fock.second[iblock])) {
+          throw std::logic_error("Got +-infinity in Fock matrix!\n");
+        }
+      }
+
+      if(orbital_history_.size()==1)
+        // First try is a success by definition
+        return true;
+      else {
+        // Otherwise we have to check if we lowered the energy
+        Tbase new_energy = fock.first;
+        Tbase old_energy = get_energy();
+        bool return_value = new_energy < old_energy;
+
+        // Now, we first sort the stack in increasing energy to get
+        // the lowest energy solution at the beginning
+        std::sort(orbital_history_.begin(), orbital_history_.end(), [](const OrbitalHistoryEntry<Torb, Tbase> & a, const OrbitalHistoryEntry<Torb, Tbase> & b) {return std::get<1>(a).first < std::get<1>(b).first;});
+
+        // and then the rest of the stack in decreasing iteration
+        // number so that we always remove the oldest vector (lowest
+        // index)
+        std::sort(orbital_history_.begin()+1, orbital_history_.end(), [](const OrbitalHistoryEntry<Torb, Tbase> & a, const OrbitalHistoryEntry<Torb, Tbase> & b) {return std::get<2>(a) > std::get<2>(b);});
+
+        if(verbosity_>=20) {
+          print_history();
+        }
+
+        // Drop last entry if we are over the history length limit
+        if((int) orbital_history_.size() > maximum_history_length_) {
+          orbital_history_.pop_back();
+          prune_diis_caches_();
+        }
+
+        return return_value;
+      }
+    }
+
+    void print_history() const {
+      // Unconditional (caller invokes this explicitly for diagnostics).
+      log_(0, "Orbital history\n");
+      for(size_t ihist=0;ihist<orbital_history_.size();ihist++)
+        log_(0, "%2i % .9f % e % i\n",(int) ihist, (double) (get_energy(ihist)), (double) (get_energy(ihist)-get_energy()), (int) get_index(ihist));
+    }
+
+    void reset_history() {
+      while(orbital_history_.size()>1)
+        orbital_history_.pop_back();
+      clear_diis_caches_();
+    }
+
+    DiagonalizedFockMatrix<Torb,Tbase> compute_orbitals(const FockMatrix<Torb> & fock) const {
+      DiagonalizedFockMatrix<Torb, Tbase> diagonalized_fock;
+      // Allocate memory for orbitals and orbital energies
+      diagonalized_fock.first.resize(fock.size());
+      diagonalized_fock.second.resize(fock.size());
+
+      // Diagonalize all blocks
+      const Index nblocks = static_cast<Index>(fock.size());
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic) if(nblocks > 1)
+#endif
+      for(Index ib = 0; ib < nblocks; ib++) {
+        const size_t iblock = static_cast<size_t>(ib);
+        if(fock[iblock].size()==0)
+          continue;
+        // Symmetrize Fock matrix
+        Matrix<Torb> fsymm((Tbase(1)/Tbase(2))*(fock[iblock]+fock[iblock].adjoint()));
+        sym_eig(fsymm, diagonalized_fock.second[iblock], diagonalized_fock.first[iblock], true);
+      }
+
+      if(verbosity_ >= 10) {
+        for(size_t iblock = 0; iblock < fock.size(); iblock++) {
+          if(fock[iblock].size()==0)
+            continue;
+          log_stream_(10) << block_descriptions_[iblock] + " orbital energies: " << diagonalized_fock.second[iblock].transpose() << std::endl;
+          log_flush_();
+        }
+      }
+
+      return diagonalized_fock;
+    }
+
+    Index particle_block_offset(size_t iparticle) const {
+      return (iparticle>0) ? number_of_blocks_per_particle_type_.head(iparticle).sum() : 0;
+    }
+
+    std::vector<std::tuple<Tbase, size_t, size_t>> order_orbitals_by_energy(const OrbitalEnergies<Tbase> & orbital_energies, size_t iparticle) const {
+      size_t block_offset = particle_block_offset(iparticle);
+      std::vector<std::tuple<Tbase, size_t, size_t>> all_energies;
+      for(size_t iblock = block_offset; iblock < block_offset + (size_t)number_of_blocks_per_particle_type_(iparticle); iblock++)
+        for(Index iorb = 0; iorb < orbital_energies[iblock].size(); iorb++)
+          all_energies.push_back(std::make_tuple(orbital_energies[iblock](iorb), iblock, iorb));
+      std::stable_sort(all_energies.begin(), all_energies.end(), [](const std::tuple<Tbase, size_t, size_t> & a, const std::tuple<Tbase, size_t, size_t> & b) {return std::get<0>(a) < std::get<0>(b);});
+      return all_energies;
+    }
+
+    Vector<Tbase> determine_number_of_particles_by_aufbau(const OrbitalEnergies<Tbase> & orbital_energies) const {
+      Vector<Tbase> number_of_particles = Vector<Tbase>::Zero(number_of_blocks_);
+
+      // Loop over particle types
+      for(Index particle_type = 0; particle_type < number_of_blocks_per_particle_type_.size(); particle_type++) {
+        auto all_energies = order_orbitals_by_energy(orbital_energies, particle_type);
+
+        // Fill the orbitals in increasing energy. This is how many
+        // particles we have to place
+        Tbase num_left = number_of_particles_(particle_type);
+        for(auto fill_orbital : all_energies) {
+          // Increase number of occupied orbitals
+          auto iblock = std::get<1>(fill_orbital);
+          // Compute how many particles fit this orbital
+          auto fill = std::min(maximum_occupation_(iblock), num_left);
+          number_of_particles(iblock) += fill;
+          num_left -= fill;
+          // This should be sufficently tolerant to roundoff error
+          if(num_left <= 10*std::numeric_limits<Tbase>::epsilon())
+            break;
+        }
+      }
+
+      return number_of_particles;
+    }
+
+    OrbitalOccupations<Tbase> update_occupations(const OrbitalEnergies<Tbase> & orbital_energies) const {
+      if(frozen_occupations_)
+        return get_orbital_occupations();
+
+      // Number of particles per block
+      Vector<Tbase> number_of_particles = block_counts_fixed_()
+          ? fixed_number_of_particles_per_block_
+          : determine_number_of_particles_by_aufbau(orbital_energies);
+
+      // Determine the number of occupied orbitals
+      OrbitalOccupations<Tbase> occupations(orbital_energies.size());
+      for(size_t iblock=0; iblock<orbital_energies.size(); iblock++) {
+        if(orbital_energies[iblock].size()==0)
+          continue;
+        occupations[iblock] = Vector<Tbase>::Zero(orbital_energies[iblock].size());
+
+        // Fill the block in ascending energy order, which is not always
+        // the order the energies are stored in. Pseudo-canonicalisation
+        // sorts only within sub-blocks of equal occupation, so a block
+        // holding orbitals at differing occupations comes back in
+        // whatever order the caller stored its columns. Filling along
+        // the stored order there puts the particles on whichever
+        // orbitals happen to come first, and everything measured
+        // against this filling is then read off the wrong orbitals: the
+        // Aufbau error takes its Fermi level from an empty orbital and
+        // reports a full one below it as an error, so an exact ground
+        // state comes back unconverged. Where the energies do arrive
+        // sorted -- every filling built straight from a diagonalisation
+        // -- this is the stored order and nothing changes.
+        const Index n_orb = orbital_energies[iblock].size();
+        std::vector<Index> order(n_orb);
+        std::iota(order.begin(), order.end(), Index(0));
+        std::stable_sort(order.begin(), order.end(),
+                         [&](Index a, Index b) {
+                           return orbital_energies[iblock](a)
+                                < orbital_energies[iblock](b);
+                         });
+
+        Tbase num_left = number_of_particles(iblock);
+        for(Index iorb : order) {
+          auto fill = std::min(maximum_occupation_(iblock), num_left);
+          occupations[iblock](iorb) = fill;
+          num_left -= fill;
+          // This should be sufficently tolerant to roundoff error
+          if(num_left <= 10*std::numeric_limits<Tbase>::epsilon())
+            break;
+        }
+      }
+
+      return occupations;
+    }
+
+    Tbase particle_number_error() const {
+      if(orbital_history_.empty()) return 0;
+      const auto occupations = get_orbital_occupations();
+      Tbase worst = 0;
+      for(Index iparticle = 0;
+          iparticle < number_of_blocks_per_particle_type_.size(); iparticle++) {
+        const size_t offset = particle_block_offset(iparticle);
+        Tbase sum = 0;
+        for(size_t iblock = offset;
+            iblock < offset + (size_t) number_of_blocks_per_particle_type_(iparticle);
+            iblock++)
+          sum += occupations[iblock].sum();
+        worst = std::max(worst,
+                         std::abs(sum - number_of_particles_(iparticle)));
+      }
+      return worst;
+    }
+
     Tbase fermi_level_error() const {
       if(orbital_history_.empty() || frozen_occupations_) return 0;
 

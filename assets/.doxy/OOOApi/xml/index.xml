@@ -453,13 +453,13 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a08b984ae666a1e6fda39a5456d77fb52" kind="function"><name>pseudo_canonicalise_current_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a2277e220e3709afcd43779fa30afa258" kind="function"><name>compute_active_rotation_count</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a9c6de2b0aab449a329d816120948ecad" kind="function"><name>has_integer_occupations</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ae03b19d7a077afa3206d698fe83e6b37" kind="function"><name>SCFSolver</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a6d0c944c96f5bfcb399a3160b71de092" kind="function"><name>find_setting_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1adc065e646319add5f1f413e79ce4bb09" kind="function"><name>find_setting_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a720dee3a37a1ec9f8657b3ff27436fd2" kind="function"><name>assign_setting_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a2a77451fe8677a84014f3a8556304834" kind="function"><name>canonicalise_error_norm_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ad44277be8ea456e949aa92dbf74fdff0" kind="function"><name>converged_as_int_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a75ad4008ccc6d5c098f381dc166b3165" kind="function"><name>canonicalise_methods_</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a84fc1813b653e272c71a05c052eb5fbe" kind="function"><name>build_catalog_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1abcbdcead58a4032864cfa9a673a5d69c" kind="function"><name>validate_occupations_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a0c7602aed1304f5123eeba649adf18b6" kind="function"><name>degenerate_cluster_end_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ae487493392e4018466f2b48673a887c7" kind="function"><name>relax_orbitals_at_fixed_occupations_</name></member>
@@ -498,7 +498,6 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a2a85a96f174176371995dec006c024f5" kind="function"><name>orbital_rotation_name_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aadd1e1cca777f9c203772baf4e619eb4" kind="function"><name>orbital_rotation_token_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a5675d77afdbbc68ff24c3e798c25abe3" kind="function"><name>prototype_</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ae03b19d7a077afa3206d698fe83e6b37" kind="function"><name>SCFSolver</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a5bfa31b3241354023c3400579941e354" kind="function"><name>SCFSolver</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a38bdbc6d77676038e447b7493835e918" kind="function"><name>initialize_with_fock</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a582f71dacbb5aaf5e3ee62b35ab58e30" kind="function"><name>initialize_with_orbitals</name></member>
