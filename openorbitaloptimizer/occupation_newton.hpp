@@ -140,7 +140,9 @@ namespace OpenOrbitalOptimizer {
       if(blocking < 0) break;
 
       pinned[blocking] = true;
-      result.pins.push_back({blocking, direction(blocking) > 0, nf - 1});
+      // The last partner of a pinned orbital goes out of play with it.
+      const Index lost = free_of_type[type_of(blocking)] == 2 ? 2 : 1;
+      result.pins.push_back({blocking, direction(blocking) > 0, nf - lost});
     }
     return result;
   }

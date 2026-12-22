@@ -135,6 +135,7 @@ template <class T> void check_two_types() {
   const auto pinned = bounded_occupation_step<T>(H, eps, n, n_max, types);
   REQUIRE(pinned.found);
   REQUIRE(!pinned.pins.empty() && pinned.pins[0].orbital == 0);
+  REQUIRE(!pinned.pins.empty() && pinned.pins[0].remaining == 2);
   REQUIRE(std::abs(pinned.step(0) - T(0.05)) <= tolerance<T>());
   REQUIRE(std::abs(pinned.step(1) + T(0.05)) <= tolerance<T>());
   REQUIRE(std::abs(pinned.step(2) + pinned.step(3)) <= tolerance<T>());
