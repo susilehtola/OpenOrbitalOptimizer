@@ -58,6 +58,9 @@ struct BuilderWitness {
   // Largest particle-number deviation the solver is allowed to hand
   // over, filled in from the solver's own catalog once it exists.
   double probe_bound = 0.0;
+  // Every density asked for, and how many had been asked for before
+  std::vector<DensityMatrix<double, double>> requests;
+  int repeats = 0;
 };
 
 // Three near-degenerate orbitals above one bound level, sharing
@@ -93,6 +96,12 @@ make_fock_builder(int n_orbital, const Matrix<double> & h, double u,
       // roundoff on a sum of a handful of terms.
       const double tol = 1e-10;
       ++witness.calls;
+      for (const auto & seen : witness.requests)
+        if (seen.first[0] == C && seen.second[0] == n) {
+          ++witness.repeats;
+          break;
+        }
+      witness.requests.push_back(dm);
       double total = 0.0;
       for (int k = 0; k < n.size(); ++k) {
         total += n(k);
@@ -192,11 +201,35 @@ void check_run(int n_orbital, const std::string & methods, int refinements) {
   std::printf("  %-14s n_orbital=%d "
               "refinements=%d: %d builds, reported %d, "
               "out of range %d (low %.3e, high %.3e), "
-              "worst particle dev %.3e\n",
+              "worst particle dev %.3e, repeats %d\n",
               methods.c_str(), n_orbital, refinements,
               witness.calls, reported,
               witness.out_of_range, witness.worst_low, witness.worst_high,
-              witness.worst_particle);
+              witness.worst_particle, witness.repeats);
+}
+
+/// Without a repulsion the energy is linear in the density, so the
+/// optimal-damping step always ends on a vertex of its polytope. The
+/// vertices are built first, and trying one must not build it again.
+/// Stops after one step: the checks made on convergence are not at issue.
+void check_vertices_are_built_once() {
+  for (int n_orbital : {3, 4, 5}) {
+    BuilderWitness witness;
+    auto s = make_solver(n_orbital, /*n_particles=*/2.0, /*u=*/0.0,
+                         /*max_occ=*/1.0, witness);
+    witness.probe_bound = 1e-10;
+    s.set(std::string("verbosity"), 0);
+    s.set(std::string("methods"), std::string("ODA"));
+    s.set(std::string("maximum_iterations"), 1);
+    s.initialize_with_fock({Matrix<double>(
+        Matrix<double>::Identity(n_orbital, n_orbital))});
+    s.run();
+    std::printf("  linear model, n_orbital=%d: %d builds, %d repeated\n",
+                n_orbital, witness.calls, witness.repeats);
+    REQUIRE(witness.calls > 1);  // the guess and at least one vertex
+    REQUIRE(witness.repeats == 0);
+    REQUIRE(s.get_int("number_of_fock_evaluations") == witness.calls);
+  }
 }
 
 }  // namespace
@@ -522,6 +555,8 @@ int main() {
     check_run(/*n_orbital=*/4, methods, /*refinements=*/2);
     check_run(/*n_orbital=*/5, methods, /*refinements=*/2);
   }
+
+  check_vertices_are_built_once();
 
   if (ooo_test::failures) {
     std::printf("%i checks failed\n", ooo_test::failures);

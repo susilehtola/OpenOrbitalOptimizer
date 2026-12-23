@@ -3055,12 +3055,6 @@ namespace OpenOrbitalOptimizer {
           return std::make_pair(interp_orbs, interp_occs);
         };
 
-        auto evaluate = [this, &interpolate_density](const Vector<Tbase> & lambda) {
-          auto dm = interpolate_density(lambda);
-          auto fock = evaluate_fock_(dm);
-          return std::make_pair(dm, fock);
-        };
-
         // Trace of ``(D_a - D_b) F`` over blocks [b_begin, b_end) given
         // pre-materialised Hermitian density blocks: since D_a - D_b is
         // Hermitian, Re(tr((D_a - D_b) F)) equals Re(vec(D_a - D_b)^dagger
@@ -3114,6 +3108,23 @@ namespace OpenOrbitalOptimizer {
           log_(5, "Roothaan step in dimension %i yields energy % .10f change %e\n",
                  (int) idim, (double) (evaluations[idim].second.first), (double) (evaluations[idim].second.first - E_orig));
         }
+
+        const Tbase eps = std::numeric_limits<Tbase>::epsilon();
+        // The candidates below often sit on a canonical vertex, whose
+        // Fock build is already in hand. The QP returns a vertex only to
+        // roundoff, so this uses the noise level of the refits below.
+        auto evaluate = [this, &interpolate_density, &evaluations, eps](
+                            const Vector<Tbase> & lambda) {
+          for(Index k = 0; k < lambda.size(); k++) {
+            const Vector<Tbase> vertex = Vector<Tbase>::Unit(lambda.size(), k);
+            if((lambda - vertex).template lpNorm<Eigen::Infinity>()
+               < Tbase(100) * eps)
+              return evaluations[k];
+          }
+          auto dm = interpolate_density(lambda);
+          auto fock = evaluate_fock_(dm);
+          return std::make_pair(std::move(dm), std::move(fock));
+        };
 
         // Build a second-order Taylor model of the energy on the product
         // of per-particle simplices around lambda = 0:
@@ -3214,7 +3225,6 @@ namespace OpenOrbitalOptimizer {
         // enumerated every face of the polytope (product over particles
         // of 2^(n_p+1)-1 faces), which is intractable when degenerate
         // groups span several blocks and produce npars in the tens.
-        const Tbase eps = std::numeric_limits<Tbase>::epsilon();
         auto model_value = [&](const Vector<Tbase> & lam) {
           return E_orig + grad.dot(lam) + (Tbase(1)/Tbase(2))*(lam.transpose()*hess*lam).value();
         };
