@@ -38,7 +38,8 @@ The library is templated on two types: `SCFSolver<Torb, Tbase>` where `Torb` is 
 - `tests/{float_real,float_complex,double_complex,quad_real,quad_complex}.cpp` — compile-only template instantiation tests for the non-default `(Torb,Tbase)` pairs.
 - `tests/test_common.hpp` — the shared `REQUIRE` macro and failure counter (`ooo_test::failures`) used by the standalone tests. They count failures and return non-zero at the end rather than aborting, so a run reports every broken check.
 - `tests/settings_api_check.hpp` — included by every instantiation test; forces instantiation of the settings-façade member templates, which explicit class instantiation does not cover.
-- `cmake/` — `OpenOrbitalOptimizerConfig.cmake.in` and an Armadillo-target healing helper for Conda Windows builds.
+- `tests/cmake/consumer/` — a small project that uses the library through `add_subdirectory()` or `find_package()`, and fails if doing so changes its settings, leaks an unprefixed variable or adds an unprefixed target.
+- `cmake/` — `OpenOrbitalOptimizerConfig.cmake.in`, the package file `find_package()` loads.
 
 ## Build and test
 
@@ -52,7 +53,7 @@ ctest --output-on-failure --test-dir objdir
 
 A pre-existing `objdir/` is checked into the working tree and is the conventional build directory.
 
-Test dependencies (only when `OpenOrbitalOptimizer_BUILD_TESTING=ON`, the default for top-level builds): Armadillo for the compatibility shim, and Libxc, IntegratorXX and nlohmann_json for the atomic driver only. The last three are found quietly: without them the driver and its four runs are skipped and the remaining 20 tests still configure, build and pass. CI installs them via conda-forge.
+Test dependencies (only when `OpenOrbitalOptimizer_BUILD_TESTING=ON`, the default for top-level builds): Armadillo for the compatibility shim, and Libxc, IntegratorXX and nlohmann_json for the atomic driver only. The last three are found quietly: without them the driver and its four runs are skipped and the remaining 22 tests still configure, build and pass. CI installs them via conda-forge.
 
 Tests are labelled by tier, so a subset can be run on its own:
 ```bash
@@ -60,6 +61,7 @@ ctest --test-dir objdir -L unit           # kernel tests, 0.01 s
 ctest --test-dir objdir -L integration    # solver-level behaviour
 ctest --test-dir objdir -L atomtest       # the atomic driver
 ctest --test-dir objdir -L instantiation  # compile-only checks
+ctest --test-dir objdir -L cmake          # use from another CMake project
 ```
 
 CTest targets defined in `tests/CMakeLists.txt`:
@@ -69,6 +71,7 @@ CTest targets defined in `tests/CMakeLists.txt`:
 - `openorbopt/atomtest/iron-unrestricted`, `openorbopt/atomtest/iron-restricted` — transition-metal fractional-occupation tests with `ODA + ARH`.
 - `openorbopt/settings/roundtrip`, `openorbopt/degenerate-occupations`, `openorbopt/occupation-probe-bounds`, `openorbopt/polytope-and-weight-bounds`, `openorbopt/configuration-search-and-filling`, `openorbopt/arh-hessian`, `openorbopt/fixed-block-counts`, `openorbopt/lowrank-eig`, `openorbopt/parallel-determinism` — standalone solver unit and determinism tests.
 - `openorbopt/unit/polytope-qp`, `openorbopt/unit/simplex-weights`, `openorbopt/unit/skeletons`, `openorbopt/unit/occupation-newton` — kernel unit tests, each compiled against a single stateless header.
+- `openorbopt/cmake/subproject`, `openorbopt/cmake/package` — configure, build and run `tests/cmake/consumer` against this tree.
 - `openorbopt/armadillo-storage-order` — the shim's storage-order contract, compiled with `EIGEN_DEFAULT_TO_ROW_MAJOR`.
 - `openorbopt/{float-real,float-complex,double-complex,quad-real,quad-complex}/build` and `openorbopt/armadillo-compat/build` — compile-only checks for alternate template instantiations and the Armadillo shim (these targets are `EXCLUDE_FROM_ALL`).
 
@@ -92,6 +95,7 @@ Other notable flags: `--Q` (charge), `--restricted` (-1=auto), `--Ngrid`, `--sto
 - Solver options are configured through the string-keyed façade — `set(key, value)`, `get_real`/`get_int`/`get_string(key)`, and the static `options()` catalog. There are no per-option typed accessors. Each option is one `Setting<T>` member holding its own value, key, doc and (optionally) a validator; `options()`, `set_*` and `get_*` all read off the settings themselves, so there is no catalog entry or dispatch branch to keep in step. Adding a knob is **one declaration** — each `Setting` registers itself with the `SettingRegistry settings_` member passed to its constructor, so there is no list to append to. Declare new settings after `settings_` (members initialise in declaration order). The registry stores offsets rather than addresses so that the façade survives a copy or a move of the solver. `Setting<T>` converts implicitly to `const T &`, so the member is used like a plain value elsewhere in the solver. Pass `writable = false` for a read-only diagnostic, a `Hook` (`T (SCFSolver::*)(const T &) const`) when the setter must validate or canonicalise, and a `Source` (`T (SCFSolver::*)() const`) when the getter must recompute.
 - Every Fock build goes through `evaluate_fock_` (single density) or `evaluate_batch_` (several). Those two are the only places that call the builder and the only places that touch `number_of_fock_evaluations_`, and they validate the occupations before handing them over. Do not call `fock_builder_` directly: the count is what the benchmarks are reported in, and a missed increment only ever reads low, so nothing fails.
 - The library does not depend on Libxc/IntegratorXX/nlohmann_json — only the tests do. Do not introduce these (or any other) dependencies into `openorbitaloptimizer/`.
+- CMake settings belong on targets, never in globals such as `CMAKE_CXX_STANDARD`, `CMAKE_CXX_FLAGS` or `CMAKE_MODULE_PATH`: the project is also built inside other projects. Options and cache variables start with `OpenOrbitalOptimizer_` (`OPENORBOPT_` in the tests), and targets with `openorbopt-`.
 - Use `Tbase(...)` for numeric literals in solver arithmetic; a bare `double` literal silently promotes the computation to double precision in the `float` and `_Float128` instantiations.
 - Numeric arguments passed to `log_()` must be cast to `double` explicitly: `_Float128` is not promoted through varargs, so an uncast `Tbase` is undefined behaviour in the quad instantiation. When the argument is a `Setting<Tbase>`, cast its `.get()` — `(double) some_setting_` compiles in the `double` build but fails under `_Float128`, since gcc will not chain the user-defined conversion to `const Tbase &` with the extended-float conversion to `double`. `log_stream_()` has no such restriction.
 - The library must remain instantiable for all `(Torb,Tbase)` combinations; when changing template code, build the `openorbopt-instantiation-*` targets to verify. Note that explicit class-template instantiation does not instantiate member templates — `tests/settings_api_check.hpp` exists to cover the settings façade for every pair.

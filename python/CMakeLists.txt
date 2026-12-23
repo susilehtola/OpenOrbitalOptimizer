@@ -29,11 +29,13 @@ endif()
 set(PYBIND11_FINDPYTHON ON)
 find_package(pybind11 CONFIG REQUIRED)
 
-pybind11_add_module(_ext _ext.cpp)
-target_link_libraries(_ext PRIVATE ${ooo}::OpenOrbitalOptimizer)
+# Only the module file is called _ext, which is what Python imports.
+pybind11_add_module(openorbopt-python _ext.cpp)
+target_link_libraries(openorbopt-python PRIVATE OpenOrbitalOptimizer::OpenOrbitalOptimizer)
 set_target_properties(
-  _ext
+  openorbopt-python
   PROPERTIES
+    OUTPUT_NAME _ext
     LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/openorbital
   )
 
@@ -42,7 +44,7 @@ set_target_properties(
 # under the source ``openorbital/`` package -- including subpackages
 # such as ``openorbital.pyscf`` -- into the build tree at the same
 # relative path.
-file(GLOB_RECURSE _ooo_py_files
+file(GLOB_RECURSE _ooo_py_files CONFIGURE_DEPENDS
      RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}/openorbital
      ${CMAKE_CURRENT_SOURCE_DIR}/openorbital/*.py)
 foreach(_pyfile IN LISTS _ooo_py_files)
@@ -67,7 +69,7 @@ endforeach()
 # want a different target, can override via
 # OpenOrbitalOptimizer_PYTHON_INSTALL_DIR.
 include(GNUInstallDirs)
-if (Python_SITELIB)
+if (OpenOrbitalOptimizer_INSTALL AND Python_SITELIB)
   if (NOT DEFINED OpenOrbitalOptimizer_PYTHON_INSTALL_DIR)
     # Ask sysconfig for the platlib path with an empty base, which
     # gives the canonical relative layout (e.g. "lib/python3.14/
@@ -98,7 +100,7 @@ if (Python_SITELIB)
     "${OpenOrbitalOptimizer_PYTHON_INSTALL_DIR}/openorbital "
     "(under CMAKE_INSTALL_PREFIX if relative)")
   install(
-    TARGETS _ext
+    TARGETS openorbopt-python
     LIBRARY DESTINATION ${OpenOrbitalOptimizer_PYTHON_INSTALL_DIR}/openorbital
     )
   install(
