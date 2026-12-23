@@ -17,8 +17,10 @@
 
 #include <openorbitaloptimizer/polytope_qp.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <vector>
 
 #include "test_common.hpp"
@@ -215,6 +217,74 @@ void check_zero_curvature(const char * label) {
   REQUIRE(cases == 0);
 }
 
+/// The unit of energy must not matter: H and g scaled together have the
+/// same minimiser, and a capped sum has to stay capped however large or
+/// small H is next to it.
+template <class T>
+void check_energy_scale(const char * label) {
+  const T tol = T(1e3) * std::numeric_limits<T>::epsilon();
+  int short_of_minimum = 0, outside = 0;
+  const auto check = [&](const Matrix<T> & H, const Vector<T> & g,
+                         const std::vector<size_t> & off,
+                         const std::vector<size_t> & len) {
+    const Vector<T> lam = solve_polytope_qp<T>(H, g, T(0), off, len).first;
+    T excess = -lam.minCoeff();
+    for (size_t p = 0; p < off.size(); ++p)
+      excess = std::max(excess, lam.segment(off[p], len[p]).sum() - T(1));
+    if (!(excess <= tol)) ++outside;
+    const T unit = g.cwiseAbs().maxCoeff() + H.cwiseAbs().maxCoeff();
+    if (!(optimality_gap<T>(H, g, off, len, lam) <= tol * unit))
+      ++short_of_minimum;
+    return lam;
+  };
+
+  for (const double unit : {1e-8, 1e-4, 1.0, 1e3, 1e7, 1e12}) {
+    // The cap binds, and the minimum on it is at (5/6, 1/6).
+    Vector<T> g2(2);
+    g2 << T(-2 * unit), T(-4 * unit / 3);
+    const Vector<T> lam =
+        check(T(unit) * Matrix<T>::Identity(2, 2), g2, {0}, {2});
+    REQUIRE(std::abs(lam(0) - T(5) / T(6)) <= tol);
+    REQUIRE(std::abs(lam(1) - T(1) / T(6)) <= tol);
+
+    // Rank one, two and full, with no element exactly zero.
+    for (int c = 0; c < 200; ++c)
+      for (const int rank : {1, 2, 4}) {
+        Matrix<T> B(4, rank);
+        Vector<T> g(4);
+        for (int i = 0; i < 4; ++i) {
+          g(i) = T(unit * std::cos(1.0 + 7.0 * c + 3.0 * i));
+          for (int k = 0; k < rank; ++k)
+            B(i, k) = T(std::sin(1.0 + 5.0 * c + 2.0 * i + 11.0 * k + i * k));
+        }
+        const Matrix<T> H = T(unit) * (B * B.transpose());
+        check(H, g, {0}, {4});
+        check(H, g, {0, 2}, {2, 2});
+      }
+  }
+
+  // Indefinite integer matrices, where the free block can be singular
+  // and indefinite at once.
+  for (int code = 0; code < 729; ++code) {
+    Matrix<T> B(3, 2);
+    for (int k = 0, c = code; k < 6; ++k, c /= 3)
+      B(k / 2, k % 2) = T(c % 3 - 1);
+    const Matrix<T> H = B.col(0) * B.col(0).transpose()
+                      - B.col(1) * B.col(1).transpose();
+    for (int slope = 0; slope < 125; ++slope) {
+      Vector<T> g(3);
+      g << T(slope % 5 - 4) / 2, T(slope / 5 % 5 - 4) / 2,
+           T(slope / 25 - 4) / 2;
+      check(H, g, {0}, {3});
+    }
+  }
+
+  std::printf("  %-16s scales:   %d outside, %d short of the minimum\n",
+              label, outside, short_of_minimum);
+  REQUIRE(outside == 0);
+  REQUIRE(short_of_minimum == 0);
+}
+
 /// A zero-dimensional polytope: no axes at all.
 template <class T>
 void check_empty(const char * label) {
@@ -234,6 +304,7 @@ void run_all(const char * label) {
   check_negative_curvature<T>(label);
   check_two_particles<T>(label);
   check_zero_curvature<T>(label);
+  check_energy_scale<T>(label);
   check_empty<T>(label);
 }
 
