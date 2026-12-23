@@ -15,7 +15,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="6937" column="19" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6937" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="6947" column="19" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6947" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1OccupationCurvature_1a72d72fe426753daba922690f4620992c" prot="public" static="no" mutable="no">
         <type><ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix</ref>&lt; Tbase &gt;</type>
@@ -29,7 +29,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="6938" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6938" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="6948" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6948" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1OccupationCurvature_1afe0f598c134a35087e2bf50e60f46af0" prot="public" static="no" mutable="no">
         <type><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt;</type>
@@ -43,7 +43,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="6939" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6939" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="6949" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6949" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1OccupationCurvature_1a7180f3ad0f78ec9c9c273805ccfadd74" prot="public" static="no" mutable="no">
         <type><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt;</type>
@@ -57,7 +57,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="6940" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6940" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="6950" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6950" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1OccupationCurvature_1a3cf6bce8cbceb87c82d17085e7244abe" prot="public" static="no" mutable="no">
         <type>bool</type>
@@ -72,7 +72,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="6941" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6941" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="6951" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6951" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1OccupationCurvature_1a674c6690768dbbb8949dd022aabe195c" prot="public" static="no" mutable="no">
         <type>bool</type>
@@ -87,7 +87,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="6942" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6942" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="6952" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6952" bodyend="-1"/>
       </memberdef>
     </sectiondef>
     <briefdescription>
@@ -96,7 +96,7 @@
 <para>Curvature carried between sweeps, over the active orbitals of all particle types. <computeroutput>probe_occupation_curvature_</computeroutput> measures the curvature at <emphasis>fixed</emphasis> orbitals, but every step is judged after the orbitals have relaxed, and relaxation screens the occupation curvature <ndash/> the fixed-orbital value is an upper bound on the one that governs the iteration. On a spin-restricted iron atom the two happen to agree and the refinement converges quadratically; on the M = 5 atom the fixed-orbital curvature is about four times too stiff, every Newton step comes out four times too short, and the residual then contracts by a constant 0.758 a sweep <ndash/> linear convergence, which runs out of sweeps at 1e-5 instead of arriving. Raising the arithmetic does not touch it: the residual is the same in double, in long double and in quadruple precision.</para>
 <para>The relaxed curvature does not have to be modelled, only read. Each accepted sweep leaves a step dn and, at the head of the next sweep, the orbital energies it produced <emphasis>after</emphasis> relaxation, so the secant condition H dn = deps holds for exactly the curvature that governs the iteration. The symmetric rank-one update imposes it while keeping H symmetric, and costs nothing: both halves of the pair are already computed. </para>
     </detaileddescription>
-    <location file="openorbitaloptimizer/scfsolver.hpp" line="6936" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6936" bodyend="6943"/>
+    <location file="openorbitaloptimizer/scfsolver.hpp" line="6946" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6946" bodyend="6953"/>
     <listofallmembers>
       <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1OccupationCurvature_1a255c2e4679f5dd5408514be97c233398" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::OccupationCurvature</scope><name>active</name></member>
       <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1OccupationCurvature_1afe0f598c134a35087e2bf50e60f46af0" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::OccupationCurvature</scope><name>eps_previous</name></member>

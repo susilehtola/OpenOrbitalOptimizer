@@ -1337,6 +1337,8 @@
 #### New Features
 
 #### Enhancements
+* The optimal-damping step no longer repeats a Fock build when its trial
+  point is a vertex of the polytope, which it has already evaluated.
 * Fully numerical regression tests, run through HelFEM's finite-element
   drivers, behind ``OpenOrbitalOptimizer_BUILD_HELFEM_TESTS`` (default
   OFF). HelFEM's drivers already use this library for their orbital
