@@ -6775,8 +6775,16 @@ namespace OpenOrbitalOptimizer {
         log_(5, "Aufbau cleanup: the chosen occupations leave the gradient"
                 " at %e; relaxing the orbitals at them.\n",
              (double) diis_error_norm());
-        for(size_t attempt = 0; attempt < 4 && !converged(); attempt++)
+        // A failed step discards the directions kept from earlier ones,
+        // and the first pass starts without any. A pass that accepts no
+        // step therefore changes nothing, and another would repeat its
+        // Fock builds.
+        clear_orbital_rotation_history_();
+        for(size_t attempt = 0; attempt < 4 && !converged(); attempt++) {
+          const size_t before = get_index(0);
           relax_orbitals_at_fixed_occupations_(allowed);
+          if(get_index(0) == before) break;
+        }
         log_(5, "Aufbau cleanup: gradient now %e, %s.\n",
              (double) diis_error_norm(),
              converged() ? "converged" : "still short");

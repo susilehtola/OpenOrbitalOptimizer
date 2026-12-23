@@ -14,7 +14,8 @@
   occupation polytope when ``relaxed_occupation_refinements`` is zero,
   its default. The corner is only needed by the refinement walk. The
   cleanup now also relaxes the orbitals once more if it has lost the
-  convergence of the gradient without changing the occupations.
+  convergence of the gradient without changing the occupations,
+  and stops doing so when that changes nothing.
 * The library can be used as a CMake subproject without affecting the
   parent project.
     - A parent with no build type no longer fails to configure, and
