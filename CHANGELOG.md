@@ -4,7 +4,7 @@
 ## vX.Y.0 / YYYY-MM-DD (Unreleased)
 
 #### Breaking Changes
-* Building the library or its tests needs CMake 3.20. An installed copy
+* Building the library or its tests needs CMake 3.21. An installed copy
   can still be used from older versions.
 
 #### New Features

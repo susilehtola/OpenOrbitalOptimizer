@@ -1,15 +1,11 @@
-cmake_minimum_required(VERSION 3.20...4.0)
+cmake_minimum_required(VERSION 3.21...4.0)
 
 # Default to an optimised build, but only when this is the project being
 # built: the build type belongs to whoever owns the top-level project.
-# Set before project(), which otherwise picks Debug itself on Windows.
-if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-  set(OpenOrbitalOptimizer_IS_TOP_LEVEL ON)
-  if(NOT CMAKE_BUILD_TYPE)
-    set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Choose the type of build." FORCE)
-  endif()
-else()
-  set(OpenOrbitalOptimizer_IS_TOP_LEVEL OFF)
+# Set before project(), which otherwise picks Debug itself on Windows, and
+# so before OpenOrbitalOptimizer_IS_TOP_LEVEL is there to be asked.
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR AND NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Choose the type of build." FORCE)
 endif()
 
 project(
@@ -146,7 +142,7 @@ install(
   TARGETS
     OpenOrbitalOptimizer
   EXPORT
-    OpenOrbitalOptimizerTargets
+    OpenOrbitalOptimizerExport
   RUNTIME DESTINATION
     ${CMAKE_INSTALL_BINDIR}
   ARCHIVE DESTINATION
@@ -159,7 +155,7 @@ install(
 
 install(
   EXPORT
-    OpenOrbitalOptimizerTargets
+    OpenOrbitalOptimizerExport
   FILE
     "OpenOrbitalOptimizerTargets.cmake"
   NAMESPACE
@@ -178,7 +174,7 @@ install(
 # sources, which is exactly what such a consumer is asking for.
 export(
   EXPORT
-    OpenOrbitalOptimizerTargets
+    OpenOrbitalOptimizerExport
   FILE
     "${CMAKE_CURRENT_BINARY_DIR}/OpenOrbitalOptimizerTargets.cmake"
   NAMESPACE

@@ -3,7 +3,7 @@
 # tests/CMakeLists.txt.
 #
 # No build type is given on purpose: a parent project may not have one.
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.21)
 project(openorbopt_consumer VERSION 1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 
