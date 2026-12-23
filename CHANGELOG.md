@@ -25,6 +25,8 @@
   of stopping when Eigen is missing and the search is optional, and
   accepts an installation made on a machine with another pointer size.
 * Editor backups such as ``scfsolver.hpp~`` are no longer installed.
+* The optimal-damping step no longer repeats a Fock build when its trial
+  point is a vertex of the polytope, which it has already evaluated.
 * Fully numerical regression tests, run through HelFEM's finite-element
   drivers, behind ``OpenOrbitalOptimizer_BUILD_HELFEM_TESTS`` (default
   OFF). HelFEM's drivers already use this library for their orbital
@@ -462,6 +464,26 @@
       Fock builds against the true 272.
 
 #### Bug Fixes
+* The occupation refinement moves all particle types in one step. It used
+  to move them one at a time, although moving one spin shifts the orbital
+  energies of the other, so with fractional occupations in both it made
+  little progress and could run out of sweeps. On 334 model systems with
+  two coupled particle types, 87 % now reach the target residual instead
+  of 55 %, in about half the Fock builds. Nothing changes when only one
+  particle type has occupations to refine.
+* ``add_entry`` checks a Fock build before storing it. A build with a
+  NaN or infinite energy or Fock matrix was refused with an exception but
+  stayed in the history, where a caller that caught the exception would
+  go on with it.
+* Changing ``error_norm`` during a run no longer leaves cached density
+  differences measured in the old norm.
+* The curvature update of the occupation refinement can no longer divide
+  by roundoff in single precision.
+* The optimal-damping step considers every filling of a cluster of
+  orbitals with unequal capacities when the particle number is exactly at
+  the tolerance between a partly and a completely filled orbital.
+* The line search rejects an orbital rotation in which any block is not
+  finite, instead of sizing the step from the remaining blocks.
 * ``cleanup()`` no longer reads past the end of an empty vector when the
   orbital history holds a single entry, which segfaulted every SCF that
   reached it. It assumed at least two entries: it sized its
