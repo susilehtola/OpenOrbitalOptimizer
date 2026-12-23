@@ -1,56 +1,50 @@
-cmake_minimum_required(VERSION 3.12)
+cmake_minimum_required(VERSION 3.21...4.0)
 
-set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Choose the type of build.")  # foil Ninja Debug on Windows
+# Default to an optimised build, but only when this is the project being
+# built: the build type belongs to whoever owns the top-level project.
+# Set before project(), which otherwise picks Debug itself on Windows, and
+# so before OpenOrbitalOptimizer_IS_TOP_LEVEL is there to be asked.
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR AND NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Choose the type of build." FORCE)
+endif()
 
 project(
   OpenOrbitalOptimizer
   VERSION 0.4.0
   DESCRIPTION
-    "A library orbital optimization problems in quantum chemistry"
+    "A library for orbital optimization problems in quantum chemistry"
   HOMEPAGE_URL "https://github.com/susilehtola/OpenOrbitalOptimizer"
   LANGUAGES CXX
   )
 
-list(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake)
+if(PROJECT_SOURCE_DIR STREQUAL PROJECT_BINARY_DIR)
+  message(FATAL_ERROR "In-source builds are not allowed. Specify a build directory, e.g. cmake -S . -B objdir")
+endif()
 
 include(GNUInstallDirs)
-include(autocmake_safeguards)
-
-# Version of libraries
-set(SOVERSION 0.4.0)
-
-set(ooo OpenOrbitalOptimizer)  # Namespace
-
-# TODO: Remove when requiring cmake >= 3.21  # from LecrisUT/CMake-Template
-if (NOT DEFINED ${ooo}_IS_TOP_LEVEL)
-    if (CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
-        set(PROJECT_IS_TOP_LEVEL ON)
-    else ()
-        set(PROJECT_IS_TOP_LEVEL OFF)
-    endif ()
-    set(${ooo}_IS_TOP_LEVEL ${PROJECT_IS_TOP_LEVEL})
-endif ()
 
 # ====  Options  ================================================================
 
-# there are paths that work for both windows and unix but they repeat ${ooo} :-(
 if ("${CMAKE_SYSTEM_NAME}" STREQUAL "Windows")
-    set(${ooo}_INSTALL_CMAKEDIR "${ooo}/CMake"
+    set(OpenOrbitalOptimizer_INSTALL_CMAKEDIR "OpenOrbitalOptimizer/CMake"
         CACHE STRING "Directory to which CMake files are installed")
 else()
-    set(${ooo}_INSTALL_CMAKEDIR "${CMAKE_INSTALL_LIBDIR}/cmake/${ooo}"
+    set(OpenOrbitalOptimizer_INSTALL_CMAKEDIR "${CMAKE_INSTALL_LIBDIR}/cmake/OpenOrbitalOptimizer"
         CACHE STRING "Directory to which CMake files are installed")
 endif()
-message(STATUS "Showing option ${ooo}_INSTALL_CMAKEDIR: ${${ooo}_INSTALL_CMAKEDIR}")
+message(STATUS "Showing option OpenOrbitalOptimizer_INSTALL_CMAKEDIR: ${OpenOrbitalOptimizer_INSTALL_CMAKEDIR}")
 
-option(${ooo}_BUILD_TESTING "Build test-suite" ${PROJECT_IS_TOP_LEVEL})
-message(STATUS "Showing option ${ooo}_BUILD_TESTING: ${${ooo}_BUILD_TESTING}")
+option(OpenOrbitalOptimizer_INSTALL "Generate the install and export rules" ON)
+message(STATUS "Showing option OpenOrbitalOptimizer_INSTALL: ${OpenOrbitalOptimizer_INSTALL}")
 
-option(${ooo}_BUILD_PYTHON "Build Python bindings via pybind11" OFF)
-message(STATUS "Showing option ${ooo}_BUILD_PYTHON: ${${ooo}_BUILD_PYTHON}")
+option(OpenOrbitalOptimizer_BUILD_TESTING "Build test-suite" ${OpenOrbitalOptimizer_IS_TOP_LEVEL})
+message(STATUS "Showing option OpenOrbitalOptimizer_BUILD_TESTING: ${OpenOrbitalOptimizer_BUILD_TESTING}")
 
-option(${ooo}_USE_OPENMP "Enable OpenMP block-level parallelism in tests" OFF)
-message(STATUS "Showing option ${ooo}_USE_OPENMP: ${${ooo}_USE_OPENMP}")
+option(OpenOrbitalOptimizer_BUILD_PYTHON "Build Python bindings via pybind11" OFF)
+message(STATUS "Showing option OpenOrbitalOptimizer_BUILD_PYTHON: ${OpenOrbitalOptimizer_BUILD_PYTHON}")
+
+option(OpenOrbitalOptimizer_USE_OPENMP "Enable OpenMP block-level parallelism in tests" OFF)
+message(STATUS "Showing option OpenOrbitalOptimizer_USE_OPENMP: ${OpenOrbitalOptimizer_USE_OPENMP}")
 
 # Fully numerical regression tests, run through HelFEM's finite-element
 # drivers. Off by default: HelFEM wants BLAS/LAPACK, HDF5, libxc and
@@ -65,86 +59,90 @@ message(STATUS "Showing option ${ooo}_USE_OPENMP: ${${ooo}_USE_OPENMP}")
 # snapshot that pin names -- and a test suite run against it would
 # report on a library nobody is editing. Ask a stock HelFEM for the ARH
 # step and it answers "Unknown method 'arh'".
-option(${ooo}_BUILD_HELFEM_TESTS "Build fully numerical tests via HelFEM" OFF)
-message(STATUS "Showing option ${ooo}_BUILD_HELFEM_TESTS: ${${ooo}_BUILD_HELFEM_TESTS}")
+option(OpenOrbitalOptimizer_BUILD_HELFEM_TESTS "Build fully numerical tests via HelFEM" OFF)
+message(STATUS "Showing option OpenOrbitalOptimizer_BUILD_HELFEM_TESTS: ${OpenOrbitalOptimizer_BUILD_HELFEM_TESTS}")
 
-set(${ooo}_HELFEM_SOURCE_DIR "" CACHE PATH
+set(OpenOrbitalOptimizer_HELFEM_SOURCE_DIR "" CACHE PATH
     "Local HelFEM checkout to build the numerical tests from; fetched from GitHub when empty")
 # Pinned to a commit rather than to master, for the reason HelFEM gives
 # for pinning us: with a floating branch two builds of identical sources
 # can link different dependencies and produce different numbers, with
 # nothing in the history to explain it, which makes bisection
 # meaningless. Bump this deliberately, in its own commit.
-set(${ooo}_HELFEM_GIT_TAG "b01dacb1b744cfc1e7f0b345eaf7441d67e5e7f6" CACHE STRING
+set(OpenOrbitalOptimizer_HELFEM_GIT_TAG "b01dacb1b744cfc1e7f0b345eaf7441d67e5e7f6" CACHE STRING
     "HelFEM commit to fetch when no local checkout is given")
 
 # ====  Build  ==================================================================
-add_library(libooo INTERFACE)
+add_library(OpenOrbitalOptimizer INTERFACE)
 
 target_compile_features(
-  libooo
+  OpenOrbitalOptimizer
   INTERFACE
     cxx_std_17
   )
 target_include_directories(
-  libooo
+  OpenOrbitalOptimizer
   INTERFACE
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
   )
 if(MSVC)
     # MSVC does not include <cmath> constants, unless _USE_MATH_DEFINES is defined.
-    target_compile_definitions(libooo INTERFACE _USE_MATH_DEFINES)
-    # Set the exception handling model (allows "throw"; if using add_compile_options form, set this *before* adding targets)
-    target_compile_options(libooo INTERFACE "/EHsc")
+    target_compile_definitions(OpenOrbitalOptimizer INTERFACE _USE_MATH_DEFINES)
+    # The headers throw, so consumers need the standard exception model.
+    target_compile_options(OpenOrbitalOptimizer INTERFACE $<$<COMPILE_LANGUAGE:CXX>:/EHsc>)
 endif()
 
-add_library(${ooo}::OpenOrbitalOptimizer ALIAS libooo)
+add_library(OpenOrbitalOptimizer::OpenOrbitalOptimizer ALIAS OpenOrbitalOptimizer)
 
-find_package(Eigen3 REQUIRED NO_MODULE)
+# A parent project may already provide Eigen, as an imported target or as
+# a subproject of its own.
+if(NOT TARGET Eigen3::Eigen)
+  find_package(Eigen3 REQUIRED NO_MODULE)
+endif()
 
 target_link_libraries(
-  libooo
+  OpenOrbitalOptimizer
   INTERFACE
     Eigen3::Eigen
   )
 
 
-if (${ooo}_BUILD_TESTING)
+if (OpenOrbitalOptimizer_BUILD_TESTING)
     enable_testing()
     add_subdirectory(tests)
 endif()
 
-if (${ooo}_BUILD_PYTHON)
+if (OpenOrbitalOptimizer_BUILD_PYTHON)
     add_subdirectory(python)
 endif()
 
 set(export_properties
-  "${ooo}_VERSION"
+  "OpenOrbitalOptimizer_VERSION"
   )
 
 set_target_properties (
-  libooo
+  OpenOrbitalOptimizer
   PROPERTIES
-    EXPORT_NAME "${ooo}"
-    ${ooo}_VERSION ${${ooo}_VERSION}
+    OpenOrbitalOptimizer_VERSION ${OpenOrbitalOptimizer_VERSION}
   )
-set_property(TARGET libooo APPEND PROPERTY EXPORT_PROPERTIES "${export_properties}")
+set_property(TARGET OpenOrbitalOptimizer APPEND PROPERTY EXPORT_PROPERTIES "${export_properties}")
 
+if(OpenOrbitalOptimizer_INSTALL)
 # ====  Export & Install  =======================================================
 install(
   DIRECTORY
     openorbitaloptimizer
   DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
   FILES_MATCHING
-    PATTERN "*.hpp*"
+    PATTERN "*.hpp"
   )
 
 install(
   TARGETS
-    libooo
+    OpenOrbitalOptimizer
   EXPORT
-    ho_interface
+    OpenOrbitalOptimizerExport
   RUNTIME DESTINATION
     ${CMAKE_INSTALL_BINDIR}
   ARCHIVE DESTINATION
@@ -157,13 +155,13 @@ install(
 
 install(
   EXPORT
-    ho_interface
+    OpenOrbitalOptimizerExport
   FILE
-    "${PROJECT_NAME}Targets.cmake"
+    "OpenOrbitalOptimizerTargets.cmake"
   NAMESPACE
-    "${PROJECT_NAME}::"
+    "OpenOrbitalOptimizer::"
   DESTINATION
-    ${${ooo}_INSTALL_CMAKEDIR}
+    ${OpenOrbitalOptimizer_INSTALL_CMAKEDIR}
   )
 
 # Make the build tree consumable in place, not just the install tree.
@@ -176,30 +174,32 @@ install(
 # sources, which is exactly what such a consumer is asking for.
 export(
   EXPORT
-    ho_interface
+    OpenOrbitalOptimizerExport
   FILE
-    "${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_NAME}Targets.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/OpenOrbitalOptimizerTargets.cmake"
   NAMESPACE
-    "${PROJECT_NAME}::"
+    "OpenOrbitalOptimizer::"
   )
 
 include(CMakePackageConfigHelpers)
 configure_package_config_file(
-  "cmake/${ooo}Config.cmake.in"
-  "${CMAKE_CURRENT_BINARY_DIR}/${ooo}Config.cmake"
-  INSTALL_DESTINATION ${${ooo}_INSTALL_CMAKEDIR}
+  "cmake/OpenOrbitalOptimizerConfig.cmake.in"
+  "${CMAKE_CURRENT_BINARY_DIR}/OpenOrbitalOptimizerConfig.cmake"
+  INSTALL_DESTINATION ${OpenOrbitalOptimizer_INSTALL_CMAKEDIR}
   )
 
 write_basic_package_version_file(
-  "${CMAKE_CURRENT_BINARY_DIR}/${ooo}ConfigVersion.cmake"
-  VERSION ${${ooo}_VERSION}
+  "${CMAKE_CURRENT_BINARY_DIR}/OpenOrbitalOptimizerConfigVersion.cmake"
+  VERSION ${OpenOrbitalOptimizer_VERSION}
   COMPATIBILITY SameMinorVersion
+  ARCH_INDEPENDENT
   )
 
 install(
   FILES
-    ${CMAKE_CURRENT_BINARY_DIR}/${ooo}Config.cmake
-    ${CMAKE_CURRENT_BINARY_DIR}/${ooo}ConfigVersion.cmake
+    ${CMAKE_CURRENT_BINARY_DIR}/OpenOrbitalOptimizerConfig.cmake
+    ${CMAKE_CURRENT_BINARY_DIR}/OpenOrbitalOptimizerConfigVersion.cmake
   DESTINATION
-    ${${ooo}_INSTALL_CMAKEDIR}
+    ${OpenOrbitalOptimizer_INSTALL_CMAKEDIR}
   )
+endif()
