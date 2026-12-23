@@ -58,6 +58,9 @@ struct BuilderWitness {
   // Largest particle-number deviation the solver is allowed to hand
   // over, filled in from the solver's own catalog once it exists.
   double probe_bound = 0.0;
+  // Every density asked for, and how many had been asked for before
+  std::vector<DensityMatrix<double, double>> requests;
+  int repeats = 0;
 };
 
 // Three near-degenerate orbitals above one bound level, sharing
@@ -93,6 +96,12 @@ make_fock_builder(int n_orbital, const Matrix<double> & h, double u,
       // roundoff on a sum of a handful of terms.
       const double tol = 1e-10;
       ++witness.calls;
+      for (const auto & seen : witness.requests)
+        if (seen.first[0] == C && seen.second[0] == n) {
+          ++witness.repeats;
+          break;
+        }
+      witness.requests.push_back(dm);
       double total = 0.0;
       for (int k = 0; k < n.size(); ++k) {
         total += n(k);
@@ -192,11 +201,53 @@ void check_run(int n_orbital, const std::string & methods, int refinements) {
   std::printf("  %-14s n_orbital=%d "
               "refinements=%d: %d builds, reported %d, "
               "out of range %d (low %.3e, high %.3e), "
-              "worst particle dev %.3e\n",
+              "worst particle dev %.3e, repeats %d\n",
               methods.c_str(), n_orbital, refinements,
               witness.calls, reported,
               witness.out_of_range, witness.worst_low, witness.worst_high,
-              witness.worst_particle);
+              witness.worst_particle, witness.repeats);
+}
+
+/// Without a repulsion the energy is linear in the density, so the trials
+/// of the optimal-damping step sit on vertices of its polytope. The
+/// vertices are built first, and trying one must not build it again.
+///
+/// Only the trial loop is watched, between its opening message and the
+/// outcome of the trial: the checks made on convergence do go back to
+/// densities already built, and whether a run gets that far depends on
+/// the orbitals it starts from.
+void check_vertices_are_built_once() {
+  int trials = 0, repeats = 0;
+  for (int n_orbital : {3, 4, 5})
+    for (int start = 1; start <= 5; ++start) {
+      BuilderWitness witness;
+      auto s = make_solver(n_orbital, /*n_particles=*/2.0, /*u=*/0.0,
+                           /*max_occ=*/1.0, witness);
+      witness.probe_bound = 1e-10;
+      s.set(std::string("verbosity"), 10);
+      s.set(std::string("methods"), std::string("ODA"));
+      int repeats_before = 0;
+      s.logger([&](int, const std::string & msg) {
+        if (msg.find("Trial loop:") != std::string::npos)
+          repeats_before = witness.repeats;
+        else if (msg.find(" at scale ") != std::string::npos) {
+          ++trials;
+          repeats += witness.repeats - repeats_before;
+          repeats_before = witness.repeats;
+        }
+      });
+      Matrix<double> guess(n_orbital, n_orbital);
+      for (int p = 0; p < n_orbital; ++p)
+        for (int q = 0; q < n_orbital; ++q)
+          guess(p, q) = std::cos(start * (p + 1.0) * (q + 1.0));
+      s.initialize_with_fock({guess});
+      s.run();
+      REQUIRE(s.get_int("number_of_fock_evaluations") == witness.calls);
+    }
+  std::printf("  linear model: %d optimal-damping trials, %d repeated a "
+              "build\n", trials, repeats);
+  REQUIRE(trials > 0);
+  REQUIRE(repeats == 0);
 }
 
 }  // namespace
@@ -522,6 +573,8 @@ int main() {
     check_run(/*n_orbital=*/4, methods, /*refinements=*/2);
     check_run(/*n_orbital=*/5, methods, /*refinements=*/2);
   }
+
+  check_vertices_are_built_once();
 
   if (ooo_test::failures) {
     std::printf("%i checks failed\n", ooo_test::failures);
