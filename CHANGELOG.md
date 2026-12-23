@@ -464,6 +464,14 @@
       Fock builds against the true 272.
 
 #### Bug Fixes
+* The model minimisation of the optimal-damping step
+  (``solve_polytope_qp``) reaches the minimum also when the model has no
+  curvature in some or all directions. It stopped early, in the worst
+  case without moving at all, so the step could fail although a vertex it
+  had just evaluated lay lower in energy.
+    - The result no longer depends on the unit of energy. With a large
+      enough curvature the weights could sum to more than one, which
+      gives the reference density a negative weight.
 * The occupation refinement moves all particle types in one step. It used
   to move them one at a time, although moving one spin shifts the orbital
   energies of the other, so with fractional occupations in both it made
