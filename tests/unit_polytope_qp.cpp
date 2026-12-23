@@ -279,6 +279,19 @@ void check_energy_scale(const char * label) {
     }
   }
 
+  // No curvature along the edge where the cap binds. The elements that
+  // cancel there are not round numbers, so they leave roundoff that must
+  // not pass for a curvature.
+  for (int c = 0; c < 1000; ++c) {
+    Matrix<T> H(2, 2);
+    H(0, 0) = T(std::sin(1.0 + 5.0 * c));
+    H(1, 1) = T(std::sin(2.0 + 7.0 * c));
+    H(0, 1) = H(1, 0) = (H(0, 0) + H(1, 1)) / 2;
+    Vector<T> g(2);
+    g << T(-3 + std::cos(1.0 + 3.0 * c)), T(-3 + std::cos(2.0 + 11.0 * c));
+    check(H, g, {0}, {2});
+  }
+
   std::printf("  %-16s scales:   %d outside, %d short of the minimum\n",
               label, outside, short_of_minimum);
   REQUIRE(outside == 0);
