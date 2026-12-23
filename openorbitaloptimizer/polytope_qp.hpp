@@ -35,8 +35,8 @@ namespace OpenOrbitalOptimizer {
   /// straddle the Aufbau Fermi level in a large degenerate group.
   /// H is symmetric but not necessarily
   /// positive-definite; the algorithm still terminates because of
-  /// the iteration cap and falls back to lam = 0 if the KKT system
-  /// is singular.
+  /// the iteration cap. Directions without curvature are followed to
+  /// the boundary.
   template <class Tbase>
   std::pair<Vector<Tbase>, Tbase> solve_polytope_qp(
       const Matrix<Tbase> & H,
@@ -52,6 +52,19 @@ namespace OpenOrbitalOptimizer {
     auto model_value = [&](const Vector<Tbase> & lam) {
       return E_orig + g.dot(lam)
                     + Tbase(1)/Tbase(2) * (lam.transpose() * H * lam).value();
+    };
+
+    // A singular system goes to the minimum-norm solver. The pivoted QR
+    // divides by whatever roundoff leaves in the last pivots.
+    auto solve_system = [tol](const Matrix<Tbase> & A, const Vector<Tbase> & b) {
+      Eigen::ColPivHouseholderQR<Matrix<Tbase>> qr(A);
+      const Tbase threshold = tol * Tbase(A.rows());
+      qr.setThreshold(threshold);
+      if(qr.isInvertible()) return Vector<Tbase>(qr.solve(b));
+      Eigen::CompleteOrthogonalDecomposition<Matrix<Tbase>> cod;
+      cod.setThreshold(threshold);
+      cod.compute(A);
+      return Vector<Tbase>(cod.solve(b));
     };
 
     // Per-axis -> particle map.
@@ -82,14 +95,13 @@ namespace OpenOrbitalOptimizer {
       nu.setZero();
       bool solved = true;
       // Slope and curvature of the model along the step that is about
-      // to be taken, and whether that step is steepest descent rather
-      // than the Newton step. Positive curvature means the model has a
-      // one-dimensional minimum along the step; non-positive means it
-      // falls all the way to the polytope boundary. Zero curvature
-      // here is the no-free-axis case, where no step is taken at all.
+      // to be taken, and whether that step is the Newton step, the only
+      // one that carries its own scale. Positive curvature means the
+      // model has a one-dimensional minimum along the step; non-positive
+      // means it falls all the way to the polytope boundary.
       Tbase step_slope = 0;
       Tbase step_curvature = 0;
-      bool steepest_descent = false;
+      bool newton_step = true;
 
       if(n_free > 0) {
         Matrix<Tbase> H_red(n_free, n_free);
@@ -109,7 +121,7 @@ namespace OpenOrbitalOptimizer {
         Vector<Tbase> step_free;
         if(n_eq == 0) {
           try {
-            step_free = H_red.colPivHouseholderQr().solve(-grad_free);
+            step_free = solve_system(H_red, -grad_free);
           } catch(...) { solved = false; }
           if(solved && !step_free.allFinite()) solved = false;
         } else {
@@ -133,13 +145,36 @@ namespace OpenOrbitalOptimizer {
           }
           Vector<Tbase> sol;
           try {
-            sol = KKT.colPivHouseholderQr().solve(rhs);
+            sol = solve_system(KKT, rhs);
           } catch(...) { solved = false; }
           if(solved && !sol.allFinite()) solved = false;
           if(solved) {
             step_free = sol.segment(0, n_free);
             for(size_t c = 0; c < n_eq; c++)
               nu(active_sum_p[c]) = sol(n_free + c);
+          }
+        }
+        // Where the system is singular the step leaves out the slope
+        // along the directions without curvature, and that slope is what
+        // it fails to balance. The model falls along it at constant rate
+        // and it preserves the active sum-caps, so follow it to the
+        // boundary. Scaled to unit size, so that the walk there does not
+        // magnify components it regards as zero.
+        bool flat_descent = false;
+        Tbase roundoff = 0;  // of a slope on the free axes
+        if(solved) {
+          Vector<Tbase> unbalanced = grad_free + H_red * step_free;
+          for(size_t k = 0; k < n_free; k++)
+            unbalanced(k) += nu(particle_of[free_axes[k]]);
+          roundoff = tol * Tbase(n_free)
+            * (g_red.template lpNorm<Eigen::Infinity>()
+               + grad_free.template lpNorm<Eigen::Infinity>()
+               + H_red.template lpNorm<Eigen::Infinity>()
+               * step_free.template lpNorm<Eigen::Infinity>());
+          const Tbase slope = unbalanced.template lpNorm<Eigen::Infinity>();
+          if(slope > roundoff) {
+            step_free = -unbalanced / slope;
+            flat_descent = true;
           }
         }
         // The Newton step descends only where the free block is
@@ -156,7 +191,9 @@ namespace OpenOrbitalOptimizer {
         // Steepest descent is always a descent direction, and on the
         // active sum-caps it stays feasible once its component along
         // each of them is removed.
-        steepest_descent = (solved && grad_free.dot(step_free) >= Tbase(0));
+        const bool steepest_descent =
+          solved && grad_free.dot(step_free) >= Tbase(0);
+        newton_step = !steepest_descent && !flat_descent;
         if(steepest_descent) {
           step_free = -grad_free;
           for(size_t c = 0; c < n_eq; c++) {
@@ -174,6 +211,10 @@ namespace OpenOrbitalOptimizer {
                 if(particle_of[free_axes[k]] == p) step_free(k) -= mean;
             }
           }
+          // At the minimum only roundoff is left, and the walk to the
+          // boundary would magnify it.
+          if(step_free.template lpNorm<Eigen::Infinity>() <= roundoff)
+            step_free.setZero();
         }
         if(solved) {
           step_slope = grad_free.dot(step_free);
@@ -246,10 +287,9 @@ namespace OpenOrbitalOptimizer {
       // H_red p = -grad_free while preserving every active sum-cap,
       // so p'H_red p = -grad_free'p identically and the
       // one-dimensional minimum -slope/curvature sits at unit length.
-      // Steepest descent is in gradient units and carries no such
-      // scale, so unit length means nothing along it and its minimum
-      // has to be computed: on a stiff indefinite block the Rayleigh
-      // quotient curvature/-slope runs well above two, and a unit
+      // The other steps carry no such scale, so unit length means
+      // nothing along them and the minimum has to be computed: on a
+      // stiff indefinite block the Rayleigh quotient curvature/-slope runs well above two, and a unit
       // step then overshoots the minimum far enough to come out above
       // where it started -- an ODA step that raises the very model it
       // is minimising. Where the curvature is not positive the model
@@ -262,7 +302,7 @@ namespace OpenOrbitalOptimizer {
       // covers.
       Tbase alpha_1d = 1;
       if(step_curvature <= Tbase(0)) alpha_1d = alpha_max;
-      else if(steepest_descent) alpha_1d = -step_slope / step_curvature;
+      else if(!newton_step) alpha_1d = -step_slope / step_curvature;
       Tbase alpha = std::min(alpha_max, alpha_1d);
       // A descent ray that no constraint stops would leave the
       // polytope. It cannot arise here -- every axis is bounded below

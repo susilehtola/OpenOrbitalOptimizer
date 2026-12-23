@@ -147,6 +147,74 @@ void check_two_particles(const char * label) {
   REQUIRE(lam(2) > T(0));
 }
 
+/// Zero for a point that satisfies the optimality conditions: how much
+/// the linearised model could still fall over the polytope.
+template <class T>
+T optimality_gap(const Matrix<T> & H, const Vector<T> & g,
+                 const std::vector<size_t> & off,
+                 const std::vector<size_t> & len, const Vector<T> & lam) {
+  const Vector<T> grad = g + H * lam;
+  T gap = grad.dot(lam);
+  for (size_t p = 0; p < off.size(); ++p)
+    gap -= std::min(T(0), grad.segment(off[p], len[p]).minCoeff());
+  return gap;
+}
+
+/// Directions without curvature: the model is linear along them, so the
+/// minimum sits on the boundary and has to be reached.
+template <class T>
+void check_zero_curvature(const char * label) {
+  const T tol = T(1e3) * std::numeric_limits<T>::epsilon();
+  const auto check = [&](const Matrix<T> & H, const Vector<T> & g,
+                         const std::vector<size_t> & off,
+                         const std::vector<size_t> & len, T expected) {
+    auto [lam, value] = solve_polytope_qp<T>(H, g, T(0), off, len);
+    check_contract<T>(label, H, g, T(0), off, len, lam, value);
+    REQUIRE(optimality_gap<T>(H, g, off, len, lam) <= tol);
+    REQUIRE(std::abs(value - expected) <= tol);
+  };
+
+  // No curvature at all: one axis, and two particles with two axes each.
+  Vector<T> g1(1);
+  g1 << T(-2.5);
+  check(Matrix<T>::Zero(1, 1), g1, {0}, {1}, T(-2.5));
+  Vector<T> g4(4);
+  g4 << T(-0.5), T(-1), T(0.25), T(-2);
+  check(Matrix<T>::Zero(4, 4), g4, {0, 2}, {2, 2}, T(-3));
+
+  // Curvature along the first axis only. The Newton step for both is
+  // finite and descends, but says nothing about the second axis.
+  Matrix<T> H(2, 2);
+  H << T(4), T(0), T(0), T(0);
+  Vector<T> g2(2);
+  g2 << T(-2), T(-0.5);
+  check(H, g2, {0, 1}, {1, 1}, T(-1));
+
+  // Integer matrices of rank one or two, where the QR meets exact zeros.
+  int cases = 0;
+  for (int code = 0; code < 729; ++code) {
+    Matrix<T> B(3, 2);
+    for (int k = 0, c = code; k < 6; ++k, c /= 3)
+      B(k / 2, k % 2) = T(c % 3 - 1);
+    const Matrix<T> Hs = B * B.transpose();
+    for (int slope = 0; slope < 27; ++slope) {
+      Vector<T> g(3);
+      g << T(slope % 3 - 2), T(slope / 3 % 3 - 1), T(slope / 9 - 1);
+      for (const auto & len : {std::vector<size_t>{3},
+                               std::vector<size_t>{1, 2}}) {
+        const std::vector<size_t> off =
+            len.size() == 1 ? std::vector<size_t>{0}
+                            : std::vector<size_t>{0, 1};
+        auto [lam, value] = solve_polytope_qp<T>(Hs, g, T(0), off, len);
+        check_contract<T>(label, Hs, g, T(0), off, len, lam, value);
+        if (!(optimality_gap<T>(Hs, g, off, len, lam) <= tol)) ++cases;
+      }
+    }
+  }
+  if (cases) std::printf("  %s: %d of 39366 short of the minimum\n", label, cases);
+  REQUIRE(cases == 0);
+}
+
 /// A zero-dimensional polytope: no axes at all.
 template <class T>
 void check_empty(const char * label) {
@@ -165,6 +233,7 @@ void run_all(const char * label) {
   check_capped_minimum<T>(label);
   check_negative_curvature<T>(label);
   check_two_particles<T>(label);
+  check_zero_curvature<T>(label);
   check_empty<T>(label);
 }
 
