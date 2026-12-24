@@ -373,6 +373,65 @@ void check_damping_divides_the_cluster() {
   }
 }
 
+/// The even division counts only if the damping step moves towards it.
+/// Here a second particle type without a degenerate cluster relaxes
+/// slowly enough to lower the energy step after step on its own, and the
+/// cluster next to it has to be divided all the same.
+void check_damping_divides_the_cluster_beside_another_type() {
+  const int n_chain = 12, n_cluster = 6;
+  Matrix<double> chain = Matrix<double>::Zero(n_chain, n_chain);
+  for (int p = 0; p < n_chain; ++p) {
+    chain(p, p) = 0.05 * p;
+    if (p > 0) chain(p, p - 1) = chain(p - 1, p) = -0.03;
+  }
+  const int start = 4;
+  auto make_guess = [](int n_orbital) {
+    Matrix<double> guess(n_orbital, n_orbital);
+    for (int p = 0; p < n_orbital; ++p)
+      for (int q = 0; q < n_orbital; ++q)
+        guess(p, q) = std::cos(start * (p + 1.0) * (q + 1.0));
+    return guess;
+  };
+
+  double reference = 0.0;
+  for (const char * methods : {"ODA + ARH", "ODA + LBFGS", "ODA + CG"}) {
+    BuilderWitness chain_witness, cluster_witness;
+    auto chain_builder =
+      make_fock_builder(n_chain, chain, /*u=*/0.4, /*max_occ=*/1.0,
+                        /*n_particles=*/1.0, chain_witness);
+    auto cluster_builder =
+      make_fock_builder(n_cluster, make_core_hamiltonian(n_cluster),
+                        /*u=*/0.1, /*max_occ=*/1.0, /*n_particles=*/2.0,
+                        cluster_witness);
+    // The two types do not interact, so the energy is the sum
+    FockBuilder<double, double> builder =
+      [&](const DensityMatrix<double, double> & dm) {
+        auto a = chain_builder({{dm.first[0]}, {dm.second[0]}});
+        auto b = cluster_builder({{dm.first[1]}, {dm.second[1]}});
+        return FockBuilderReturn<double, double>{
+            a.first + b.first, {a.second[0], b.second[0]}};
+      };
+
+    IndexVector blocks_per_particle = IndexVector::Ones(2);
+    Vector<double> maxocc = Vector<double>::Ones(2);
+    Vector<double> nparticles(2);
+    nparticles << 1.0, 2.0;
+    SCFSolver<double, double> s(blocks_per_particle, maxocc, nparticles,
+                                builder, {"chain", "cluster"});
+    s.set(std::string("verbosity"), 0);
+    s.set(std::string("methods"), std::string(methods));
+    s.initialize_with_fock({make_guess(n_chain), make_guess(n_cluster)});
+    s.run();
+    if (std::string(methods) == "ODA + ARH")
+      reference = s.get_energy();
+    std::printf("  cluster beside another type, %s: %d builds, "
+                "dE = %.3e\n", methods, cluster_witness.calls,
+                s.get_energy() - reference);
+    REQUIRE(s.converged());
+    REQUIRE(std::abs(s.get_energy() - reference) < 1e-7);
+  }
+}
+
 }  // namespace
 
 // The same contract from the other side: the solver refuses an
@@ -701,6 +760,7 @@ int main() {
   check_search_relaxes_only_its_start();
   check_recovery_passes_do_not_repeat();
   check_damping_divides_the_cluster();
+  check_damping_divides_the_cluster_beside_another_type();
 
   if (ooo_test::failures) {
     std::printf("%i checks failed\n", ooo_test::failures);
