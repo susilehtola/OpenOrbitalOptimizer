@@ -12,6 +12,7 @@
 
 * `#include "types.hpp"`
 * `#include <algorithm>`
+* `#include <cmath>`
 * `#include <cstddef>`
 * `#include <limits>`
 * `#include <utility>`

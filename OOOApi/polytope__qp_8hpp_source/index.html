@@ -988,6 +988,7 @@
 #include &quot;types.hpp&quot;
 
 #include &lt;algorithm&gt;
+#include &lt;cmath&gt;
 #include &lt;cstddef&gt;
 #include &lt;limits&gt;
 #include &lt;utility&gt;
@@ -1013,6 +1014,31 @@ namespace OpenOrbitalOptimizer {
                     + Tbase(1)/Tbase(2) * (lam.transpose() * H * lam).value();
     };
 
+    // A singular system goes to the minimum-norm solver. The pivoted QR
+    // divides by whatever roundoff leaves in the last pivots. That
+    // roundoff is relative to the magnitude of the terms A was summed
+    // from, which can cancel in all of its elements.
+    auto solve_system = [tol](const Matrix&lt;Tbase&gt; &amp; A, const Vector&lt;Tbase&gt; &amp; b,
+                              Tbase magnitude) {
+      Eigen::ColPivHouseholderQR&lt;Matrix&lt;Tbase&gt;&gt; qr(A);
+      const Tbase smallest_pivot = tol * Tbase(A.rows())
+        * std::max(magnitude, qr.maxPivot());
+      if(qr.maxPivot() &lt;= smallest_pivot)
+        return Vector&lt;Tbase&gt;(Vector&lt;Tbase&gt;::Zero(A.rows()));
+      const Tbase threshold = smallest_pivot / qr.maxPivot();
+      qr.setThreshold(threshold);
+      if(qr.isInvertible()) return Vector&lt;Tbase&gt;(qr.solve(b));
+      Eigen::CompleteOrthogonalDecomposition&lt;Matrix&lt;Tbase&gt;&gt; cod;
+      cod.setThreshold(threshold);
+      cod.compute(A);
+      return Vector&lt;Tbase&gt;(cod.solve(b));
+    };
+
+    // What roundoff leaves of a multiplier that is zero.
+    const Tbase multiplier_tol = npars == 0 ? Tbase(0)
+      : tol * (g.template lpNorm&lt;Eigen::Infinity&gt;()
+               + H.template lpNorm&lt;Eigen::Infinity&gt;());
+
     // Per-axis -&gt; particle map.
     std::vector&lt;size_t&gt; particle_of(npars, nparts);
     for(size_t p = 0; p &lt; nparts; p++)
@@ -1032,23 +1058,18 @@ namespace OpenOrbitalOptimizer {
       for(size_t i = 0; i &lt; npars; i++)
         if(!at_zero[i]) free_axes.push_back(i);
       const size_t n_free = free_axes.size();
-      std::vector&lt;size_t&gt; active_sum_p;
-      for(size_t p = 0; p &lt; nparts; p++)
-        if(sum_active[p]) active_sum_p.push_back(p);
-      const size_t n_eq = active_sum_p.size();
 
       Vector&lt;Tbase&gt; p_step = Vector&lt;Tbase&gt;::Zero(npars);
       nu.setZero();
       bool solved = true;
       // Slope and curvature of the model along the step that is about
-      // to be taken, and whether that step is steepest descent rather
-      // than the Newton step. Positive curvature means the model has a
-      // one-dimensional minimum along the step; non-positive means it
-      // falls all the way to the polytope boundary. Zero curvature
-      // here is the no-free-axis case, where no step is taken at all.
+      // to be taken, and whether that step is the Newton step, the only
+      // one that carries its own scale. Positive curvature means the
+      // model has a one-dimensional minimum along the step; non-positive
+      // means it falls all the way to the polytope boundary.
       Tbase step_slope = 0;
       Tbase step_curvature = 0;
-      bool steepest_descent = false;
+      bool newton_step = true;
 
       if(n_free &gt; 0) {
         Matrix&lt;Tbase&gt; H_red(n_free, n_free);
@@ -1065,40 +1086,71 @@ namespace OpenOrbitalOptimizer {
         // (at-zero axes contribute nothing since lam_i = 0 there).
         Vector&lt;Tbase&gt; grad_free = H_red * lam_red + g_red;
 
-        Vector&lt;Tbase&gt; step_free;
-        if(n_eq == 0) {
-          try {
-            step_free = H_red.colPivHouseholderQr().solve(-grad_free);
-          } catch(...) { solved = false; }
-          if(solved &amp;&amp; !step_free.allFinite()) solved = false;
-        } else {
-          // Map each particle p with active sum-cap to its free-axis
-          // local positions (rows of the constraint matrix).
-          std::vector&lt;std::vector&lt;size_t&gt;&gt; particle_free(nparts);
-          for(size_t k = 0; k &lt; n_free; k++)
-            particle_free[particle_of[free_axes[k]]].push_back(k);
-
-          Matrix&lt;Tbase&gt; KKT = Matrix&lt;Tbase&gt;::Zero(n_free + n_eq, n_free + n_eq);
-          Vector&lt;Tbase&gt; rhs = Vector&lt;Tbase&gt;::Zero(n_free + n_eq);
-          KKT.block(0, 0, n_free, n_free) = H_red;
-          rhs.segment(0, n_free) = -grad_free;
-          for(size_t c = 0; c &lt; n_eq; c++) {
-            for(size_t local : particle_free[active_sum_p[c]]) {
-              KKT(n_free + c, local) = 1;
-              KKT(local, n_free + c) = 1;
+        // Orthonormal basis of the steps that keep the active sums
+        // unchanged: a unit vector for each free axis of an uncapped
+        // particle, and for a capped one the contrasts between an axis
+        // and the mean of those before it. Solving in this basis keeps
+        // the sums to roundoff whatever the magnitude of H, which
+        // solving for the multipliers alongside the step does not.
+        Matrix&lt;Tbase&gt; basis = Matrix&lt;Tbase&gt;::Zero(n_free, n_free);
+        Index n_dir = 0;
+        for(size_t p = 0; p &lt; nparts; p++) {
+          std::vector&lt;size_t&gt; own;
+          for(size_t k = 0; k &lt; n_free; k++) {
+            if(particle_of[free_axes[k]] != p) continue;
+            if(!sum_active[p]) {
+              basis(k, n_dir++) = 1;
+            } else {
+              if(!own.empty()) {
+                const Tbase m = Tbase(own.size());
+                const Tbase norm = std::sqrt(m * (m + Tbase(1)));
+                for(size_t j : own) basis(j, n_dir) = Tbase(1) / norm;
+                basis(k, n_dir++) = -m / norm;
+              }
+              own.push_back(k);
             }
-            // Step must preserve the active sum-cap equality, so
-            // RHS for this constraint is 0 (not 1).
           }
-          Vector&lt;Tbase&gt; sol;
+          // At a minimum over the free axes their gradients are all
+          // equal, and minus that value is the multiplier of the cap.
+          if(!own.empty()) {
+            Tbase sum = 0;
+            for(size_t k : own) sum += grad_free(k);
+            nu(p) = -sum / Tbase(own.size());
+          }
+        }
+        basis.conservativeResize(Eigen::NoChange, n_dir);
+
+        // Everything below is in this basis until the step is mapped
+        // back to the axes.
+        const Matrix&lt;Tbase&gt; H_dir = basis.transpose() * H_red * basis;
+        const Vector&lt;Tbase&gt; grad_dir = basis.transpose() * grad_free;
+        Vector&lt;Tbase&gt; step_dir = Vector&lt;Tbase&gt;::Zero(n_dir);
+        // Where H_dir is singular the step leaves out the slope along
+        // the directions without curvature, and that slope is what it
+        // fails to balance. The model falls along it at constant rate, so
+        // follow it to the boundary. Scaled to unit size, so that the
+        // walk there does not magnify components it regards as zero.
+        bool flat_descent = false;
+        // Roundoff of the gradient on the free axes, and of what the
+        // step leaves unbalanced of it
+        const Tbase H_max = H_red.template lpNorm&lt;Eigen::Infinity&gt;();
+        const Tbase gradient_roundoff = tol * Tbase(n_free)
+          * (g_red.template lpNorm&lt;Eigen::Infinity&gt;()
+             + H_max * lam_red.template lpNorm&lt;Eigen::Infinity&gt;());
+        if(n_dir &gt; 0) {
           try {
-            sol = KKT.colPivHouseholderQr().solve(rhs);
+            step_dir = solve_system(H_dir, -grad_dir, H_max);
           } catch(...) { solved = false; }
-          if(solved &amp;&amp; !sol.allFinite()) solved = false;
-          if(solved) {
-            step_free = sol.segment(0, n_free);
-            for(size_t c = 0; c &lt; n_eq; c++)
-              nu(active_sum_p[c]) = sol(n_free + c);
+          if(solved &amp;&amp; !step_dir.allFinite()) solved = false;
+        }
+        if(solved &amp;&amp; n_dir &gt; 0) {
+          const Vector&lt;Tbase&gt; unbalanced = grad_dir + H_dir * step_dir;
+          const Tbase roundoff = gradient_roundoff + tol * Tbase(n_free)
+            * H_max * step_dir.template lpNorm&lt;Eigen::Infinity&gt;();
+          const Tbase slope = unbalanced.template lpNorm&lt;Eigen::Infinity&gt;();
+          if(slope &gt; roundoff) {
+            step_dir = -unbalanced / slope;
+            flat_descent = true;
           }
         }
         // The Newton step descends only where the free block is
@@ -1112,37 +1164,29 @@ namespace OpenOrbitalOptimizer {
         // no step at all on precisely the curvature where a step
         // helps most.
         //
-        // Steepest descent is always a descent direction, and on the
-        // active sum-caps it stays feasible once its component along
-        // each of them is removed.
-        steepest_descent = (solved &amp;&amp; grad_free.dot(step_free) &gt;= Tbase(0));
+        // Steepest descent is always a descent direction. It is scaled
+        // to unit size like the flat one.
+        const bool steepest_descent =
+          solved &amp;&amp; grad_dir.dot(step_dir) &gt;= Tbase(0);
+        newton_step = !steepest_descent &amp;&amp; !flat_descent;
         if(steepest_descent) {
-          step_free = -grad_free;
-          for(size_t c = 0; c &lt; n_eq; c++) {
-            const size_t p = active_sum_p[c];
-            Tbase sum = 0;
-            size_t count = 0;
-            for(size_t k = 0; k &lt; n_free; k++)
-              if(particle_of[free_axes[k]] == p) {
-                sum += step_free(k);
-                count++;
-              }
-            if(count &gt; 0) {
-              const Tbase mean = sum / Tbase(count);
-              for(size_t k = 0; k &lt; n_free; k++)
-                if(particle_of[free_axes[k]] == p) step_free(k) -= mean;
-            }
-          }
+          const Tbase slope = n_dir == 0 ? Tbase(0)
+            : grad_dir.template lpNorm&lt;Eigen::Infinity&gt;();
+          // At the minimum only roundoff is left, and the walk to the
+          // boundary would magnify it.
+          if(slope &gt; gradient_roundoff) step_dir = -grad_dir / slope;
+          else                          step_dir.setZero();
         }
         if(solved) {
-          step_slope = grad_free.dot(step_free);
-          step_curvature = (step_free.transpose() * H_red * step_free).value();
+          const Vector&lt;Tbase&gt; step_free = basis * step_dir;
+          step_slope = grad_dir.dot(step_dir);
+          step_curvature = step_dir.dot(H_dir * step_dir);
           for(size_t k = 0; k &lt; n_free; k++)
             p_step(free_axes[k]) = step_free(k);
         }
       }
 
-      if(!solved) break;  // singular KKT; keep best lam so far
+      if(!solved) break;  // no usable step; keep best lam so far
 
       if(p_step.template lpNorm&lt;Eigen::Infinity&gt;() &lt; tol) {
         // Step is zero -&gt; we're at the QP optimum on the current
@@ -1153,7 +1197,7 @@ namespace OpenOrbitalOptimizer {
         int    worst_kind = 0;   // 0 none, 1 non-neg axis, 2 sum-cap
         size_t worst_axis = npars;
         size_t worst_p    = nparts;
-        Tbase  worst_val  = -tol;
+        Tbase  worst_val  = -multiplier_tol;
         for(size_t i = 0; i &lt; npars; i++) {
           if(!at_zero[i]) continue;
           Tbase mu = grad_at_lam(i)
@@ -1201,27 +1245,25 @@ namespace OpenOrbitalOptimizer {
       }
 
       // How far along the step the model stops falling. The Newton
-      // step carries its own scale: on the free block it solves
-      // H_red p = -grad_free while preserving every active sum-cap,
-      // so p'H_red p = -grad_free'p identically and the
-      // one-dimensional minimum -slope/curvature sits at unit length.
-      // Steepest descent is in gradient units and carries no such
-      // scale, so unit length means nothing along it and its minimum
-      // has to be computed: on a stiff indefinite block the Rayleigh
-      // quotient curvature/-slope runs well above two, and a unit
-      // step then overshoots the minimum far enough to come out above
-      // where it started -- an ODA step that raises the very model it
-      // is minimising. Where the curvature is not positive the model
-      // falls monotonically and its least value over the polytope is
-      // on the boundary, so the step runs to the first constraint
-      // rather than stopping at a length that means nothing here;
-      // capping it at one reduces this search to steepest descent
-      // with an arbitrary scale, which crawls, costing hundreds of
-      // iterations on a concave model to cover what one boundary step
-      // covers.
+      // step carries its own scale: among the directions that preserve
+      // every active sum-cap it solves H p = -grad, so p'H p = -grad'p
+      // identically and the one-dimensional minimum -slope/curvature
+      // sits at unit length. The other steps carry no such scale, so
+      // unit length means nothing along them and the minimum has to be
+      // computed: on a stiff indefinite block the Rayleigh quotient
+      // curvature/-slope runs well above two, and a unit step then
+      // overshoots the minimum far enough to come out above where it
+      // started -- an ODA step that raises the very model it is
+      // minimising. Where the curvature is not positive the model falls
+      // monotonically and its least value over the polytope is on the
+      // boundary, so the step runs to the first constraint rather than
+      // stopping at a length that means nothing here; capping it at one
+      // reduces this search to steepest descent with an arbitrary
+      // scale, which crawls, costing hundreds of iterations on a
+      // concave model to cover what one boundary step covers.
       Tbase alpha_1d = 1;
       if(step_curvature &lt;= Tbase(0)) alpha_1d = alpha_max;
-      else if(steepest_descent) alpha_1d = -step_slope / step_curvature;
+      else if(!newton_step) alpha_1d = -step_slope / step_curvature;
       Tbase alpha = std::min(alpha_max, alpha_1d);
       // A descent ray that no constraint stops would leave the
       // polytope. It cannot arise here -- every axis is bounded below

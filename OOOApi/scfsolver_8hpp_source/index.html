@@ -5915,6 +5915,15 @@ namespace OpenOrbitalOptimizer {
                      &lt;&lt; anchor_start.transpose() &lt;&lt; &quot;, E = &quot; &lt;&lt; E_start
                      &lt;&lt; std::endl;
 
+      // The lambda = 0 corner anchors the quadratic model of the walk
+      // below. Relaxing there costs a whole orbital optimisation, so
+      // without a walk to take the search ends here, with the iterate
+      // already relaxed at the starting point.
+      const size_t maximum_refinements =
+        (size_t) std::max(0, relaxed_occupation_refinements_.get());
+      if(maximum_refinements == 0)
+        return best_energy;
+
       const Vector&lt;Tbase&gt; origin = Vector&lt;Tbase&gt;::Zero(npars);
       const Tbase E_origin = sample(origin);
       const Vector&lt;Tbase&gt; gradient = relaxed_occupation_gradient_(skeletons, axis);
@@ -5940,18 +5949,8 @@ namespace OpenOrbitalOptimizer {
       // search exists to account for. Second differences of the
       // corrected energy carry that response because the correction
       // does.
-      // Refinement steps the walk below will take. Needed up here
-      // because that walk is the Hessian's only reader: with none to
-      // take, every probe that builds it is spent on a matrix nothing
-      // looks at -- one Fock build per point perturbatively, and a
-      // whole orbital optimisation per axis without.
-      const size_t maximum_refinements =
-        (size_t) std::max(0, relaxed_occupation_refinements_.get());
-
       Matrix&lt;Tbase&gt; hessian(Matrix&lt;Tbase&gt;::Zero(npars, npars));
-      if(maximum_refinements == 0) {
-        // Nothing below reads it; leave it zero and skip the probes.
-      } else if(perturbative_occupation_hessian_ == 0) {
+      if(perturbative_occupation_hessian_ == 0) {
         for(size_t j = 0; j &lt; npars; j++) {
           Vector&lt;Tbase&gt; vertex = Vector&lt;Tbase&gt;::Zero(npars);
           vertex(j) = Tbase(1);
@@ -6272,21 +6271,32 @@ namespace OpenOrbitalOptimizer {
       // belong. The conditions fermi_level_error measures are linear
       // in that displacement and settle it directly -- the same job as
       // this routine's, finished with the instrument that can see it.
-      if(kkt_occupation_refinement_(allowed) &amp;&amp; must_stay_converged
-         &amp;&amp; !converged()) {
+      kkt_occupation_refinement_(allowed);
+      if(must_stay_converged &amp;&amp; !converged()) {
         // The refinement settles the occupations, and moving them is
         // an orbital perturbation: the orbitals that were stationary
         // for the old division of the shell are not stationary for
         // the new one. It relaxes at every trial it takes, but hands
         // back a single history entry, so the state the caller sees
         // has never had its gradient minimised from where it now
-        // stands. A few passes here recover most of it, which is
-        // worth having when the caller arrived converged.
-        log_(5, &quot;Aufbau cleanup: the refined occupations leave the gradient&quot;
+        // stands. The relaxation of the search can lose the gradient
+        // without moving the occupations at all, its line search
+        // following energy differences that are only roundoff.
+        // A few passes here recover most of it, which is worth having
+        // when the caller arrived converged.
+        log_(5, &quot;Aufbau cleanup: the chosen occupations leave the gradient&quot;
                 &quot; at %e; relaxing the orbitals at them.\n&quot;,
              (double) diis_error_norm());
-        for(size_t attempt = 0; attempt &lt; 4 &amp;&amp; !converged(); attempt++)
+        // A failed step discards the directions kept from earlier ones,
+        // and the first pass starts without any. A pass that accepts no
+        // step therefore changes nothing, and another would repeat its
+        // Fock builds.
+        clear_orbital_rotation_history_();
+        for(size_t attempt = 0; attempt &lt; 4 &amp;&amp; !converged(); attempt++) {
+          const size_t before = get_index(0);
           relax_orbitals_at_fixed_occupations_(allowed);
+          if(get_index(0) == before) break;
+        }
         log_(5, &quot;Aufbau cleanup: gradient now %e, %s.\n&quot;,
              (double) diis_error_norm(),
              converged() ? &quot;converged&quot; : &quot;still short&quot;);

@@ -16,7 +16,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="6973" column="13" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6973" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="6988" column="13" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6988" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1a72061e691f3bcb399c97066f72193234" prot="public" static="no" mutable="no">
         <type>Tbase</type>
@@ -31,7 +31,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="6974" column="13" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6974" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="6989" column="13" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6989" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1a738e649cd8992576c4516c6200a1a1d0" prot="public" static="no" mutable="no">
         <type><ref refid="namespaceOpenOrbitalOptimizer_1af8ece4fcb196c317d23632712f94e07d" kindref="member">DensityMatrix</ref>&lt; Torb, Tbase &gt;</type>
@@ -45,7 +45,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="6975" column="21" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6975" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="6990" column="21" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6990" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1a0b6cd10af62d6f67d11fd697c014871b" prot="public" static="no" mutable="no">
         <type><ref refid="namespaceOpenOrbitalOptimizer_1ad8356304bd9645dc06f25e08486b3209" kindref="member">Orbitals</ref>&lt; Torb &gt;</type>
@@ -60,7 +60,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="6977" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6977" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="6992" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6992" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1a1af3a253f06d214aba7d4c0590d98b4b" prot="public" static="no" mutable="no">
         <type><ref refid="namespaceOpenOrbitalOptimizer_1a3be1e7605fcf4cff97e0c1e4ffe5a488" kindref="member">OrbitalEnergies</ref>&lt; Tbase &gt;</type>
@@ -74,7 +74,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="6978" column="23" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6978" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="6993" column="23" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6993" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1afc720f0ab3c724d597b5533ed02d0528" prot="public" static="no" mutable="no">
         <type>OrbitalOccupations&lt; Tbase &gt;</type>
@@ -88,7 +88,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="6979" column="26" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6979" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="6994" column="26" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6994" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1a8f64d2403be52cb8dc9c5d476ab463ae" prot="public" static="no" mutable="no">
         <type>std::vector&lt; std::pair&lt; size_t, size_t &gt; &gt;</type>
@@ -103,7 +103,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="6981" column="19" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6981" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="6996" column="19" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6996" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1a3e4ccfbae9d3649c830063a8d58b4178" prot="public" static="no" mutable="no">
         <type><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt;</type>
@@ -117,7 +117,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="6982" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6982" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="6997" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6997" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1a0e804f161d54cac19f046df71b1d8e46" prot="public" static="no" mutable="no">
         <type>std::vector&lt; <ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref> &gt;</type>
@@ -132,7 +132,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="6984" column="19" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6984" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="6999" column="19" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6999" bodyend="-1"/>
       </memberdef>
     </sectiondef>
     <briefdescription>
@@ -140,7 +140,7 @@
     <detaileddescription>
 <para>The iterate a step starts from, with the orbitals the step may move particles between. </para>
     </detaileddescription>
-    <location file="openorbitaloptimizer/scfsolver.hpp" line="6972" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6972" bodyend="6985"/>
+    <location file="openorbitaloptimizer/scfsolver.hpp" line="6987" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="6987" bodyend="7000"/>
     <listofallmembers>
       <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1a8f64d2403be52cb8dc9c5d476ab463ae" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::KktStepStart</scope><name>active</name></member>
       <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart_1a0b6cd10af62d6f67d11fd697c014871b" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::KktStepStart</scope><name>C_pseudo</name></member>
