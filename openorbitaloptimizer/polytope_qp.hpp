@@ -57,10 +57,17 @@ namespace OpenOrbitalOptimizer {
     };
 
     // A singular system goes to the minimum-norm solver. The pivoted QR
-    // divides by whatever roundoff leaves in the last pivots.
-    auto solve_system = [tol](const Matrix<Tbase> & A, const Vector<Tbase> & b) {
+    // divides by whatever roundoff leaves in the last pivots. That
+    // roundoff is relative to the magnitude of the terms A was summed
+    // from, which can cancel in all of its elements.
+    auto solve_system = [tol](const Matrix<Tbase> & A, const Vector<Tbase> & b,
+                              Tbase magnitude) {
       Eigen::ColPivHouseholderQR<Matrix<Tbase>> qr(A);
-      const Tbase threshold = tol * Tbase(A.rows());
+      const Tbase smallest_pivot = tol * Tbase(A.rows())
+        * std::max(magnitude, qr.maxPivot());
+      if(qr.maxPivot() <= smallest_pivot)
+        return Vector<Tbase>(Vector<Tbase>::Zero(A.rows()));
+      const Tbase threshold = smallest_pivot / qr.maxPivot();
       qr.setThreshold(threshold);
       if(qr.isInvertible()) return Vector<Tbase>(qr.solve(b));
       Eigen::CompleteOrthogonalDecomposition<Matrix<Tbase>> cod;
@@ -166,20 +173,22 @@ namespace OpenOrbitalOptimizer {
         // follow it to the boundary. Scaled to unit size, so that the
         // walk there does not magnify components it regards as zero.
         bool flat_descent = false;
-        Tbase roundoff = 0;  // of a slope on the free axes
+        // Roundoff of the gradient on the free axes, and of what the
+        // step leaves unbalanced of it
+        const Tbase H_max = H_red.template lpNorm<Eigen::Infinity>();
+        const Tbase gradient_roundoff = tol * Tbase(n_free)
+          * (g_red.template lpNorm<Eigen::Infinity>()
+             + H_max * lam_red.template lpNorm<Eigen::Infinity>());
         if(n_dir > 0) {
           try {
-            step_dir = solve_system(H_dir, -grad_dir);
+            step_dir = solve_system(H_dir, -grad_dir, H_max);
           } catch(...) { solved = false; }
           if(solved && !step_dir.allFinite()) solved = false;
         }
         if(solved && n_dir > 0) {
           const Vector<Tbase> unbalanced = grad_dir + H_dir * step_dir;
-          roundoff = tol * Tbase(n_free)
-            * (g_red.template lpNorm<Eigen::Infinity>()
-               + grad_free.template lpNorm<Eigen::Infinity>()
-               + H_red.template lpNorm<Eigen::Infinity>()
-               * step_dir.template lpNorm<Eigen::Infinity>());
+          const Tbase roundoff = gradient_roundoff + tol * Tbase(n_free)
+            * H_max * step_dir.template lpNorm<Eigen::Infinity>();
           const Tbase slope = unbalanced.template lpNorm<Eigen::Infinity>();
           if(slope > roundoff) {
             step_dir = -unbalanced / slope;
@@ -207,8 +216,8 @@ namespace OpenOrbitalOptimizer {
             : grad_dir.template lpNorm<Eigen::Infinity>();
           // At the minimum only roundoff is left, and the walk to the
           // boundary would magnify it.
-          if(slope > roundoff) step_dir = -grad_dir / slope;
-          else                 step_dir.setZero();
+          if(slope > gradient_roundoff) step_dir = -grad_dir / slope;
+          else                          step_dir.setZero();
         }
         if(solved) {
           const Vector<Tbase> step_free = basis * step_dir;

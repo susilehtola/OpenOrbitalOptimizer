@@ -250,6 +250,96 @@ void check_vertices_are_built_once() {
   REQUIRE(repeats == 0);
 }
 
+/// With no refinement steps to take, the relaxed occupation search needs
+/// the orbitals relaxed at its starting point and nowhere else. A corner
+/// of the polytope fills every orbital completely or not at all, so a
+/// build at such a filling after the starting point has been relaxed is
+/// one spent on a corner.
+void check_search_relaxes_only_its_start() {
+  for (int n_orbital : {3, 4, 5}) {
+    BuilderWitness witness;
+    auto s = make_solver(n_orbital, /*n_particles=*/2.0, /*u=*/0.3,
+                         /*max_occ=*/1.0, witness);
+    s.set(std::string("verbosity"), 5);
+    s.set(std::string("methods"), std::string("ODA + ARH"));
+    int searches = 0;
+    size_t first_build = 0;
+    s.logger([&](int, const std::string & msg) {
+      if (msg.find("Relaxed polytope: starting from") != std::string::npos) {
+        ++searches;
+        first_build = witness.requests.size();
+      }
+    });
+    FockMatrix<double> guess(1, Matrix<double>::Constant(n_orbital, n_orbital,
+                                                         -1.0));
+    guess[0].diagonal().setZero();
+    s.initialize_with_fock(guess);
+    s.run();
+
+    int corner_builds = 0;
+    for (size_t i = first_build; i < witness.requests.size(); ++i) {
+      const auto & n = witness.requests[i].second[0];
+      if ((n.array() - n.array().round()).abs().maxCoeff() < 1e-10)
+        ++corner_builds;
+    }
+    std::printf("  relaxed search, n_orbital=%d: %d searches, %d builds at "
+                "a corner\n", n_orbital, searches, corner_builds);
+    REQUIRE(s.converged());
+    // The builds are counted from the last search on, so there may be
+    // only one.
+    REQUIRE(searches == 1);
+    REQUIRE(corner_builds == 0);
+  }
+}
+
+/// When the cleanup leaves the gradient above the threshold it relaxes
+/// the orbitals again, in up to four passes. At the roundoff floor a pass
+/// accepts no step and changes nothing, and the passes after it must not
+/// ask for the same builds again.
+void check_recovery_passes_do_not_repeat() {
+  struct Case { int n_orbital; const char * methods; int start; };
+  int entered = 0, builds = 0, repeats = 0;
+  for (const Case & c : {Case{3, "ODA + LBFGS", 0}, Case{4, "ODA + LBFGS", 1},
+                         Case{5, "ODA + LBFGS", 3}, Case{6, "ODA + ARH", 2}}) {
+    BuilderWitness witness;
+    auto s = make_solver(c.n_orbital, /*n_particles=*/2.0, /*u=*/1.0,
+                         /*max_occ=*/1.0, witness);
+    s.set(std::string("verbosity"), 5);
+    s.set(std::string("methods"), std::string(c.methods));
+    // Close enough to roundoff for the line search to run out of descent
+    s.set(std::string("convergence_threshold"), 1e-9);
+    size_t first = 0;
+    s.logger([&](int, const std::string & msg) {
+      if (msg.find("occupations leave the gradient") != std::string::npos) {
+        ++entered;
+        first = witness.requests.size();
+      } else if (msg.find("cleanup: gradient now") != std::string::npos) {
+        const auto & seen = witness.requests;
+        builds += (int) (seen.size() - first);
+        for (size_t i = first; i < seen.size(); ++i)
+          for (size_t j = first; j < i; ++j)
+            if (seen[i].first[0] == seen[j].first[0]
+                && seen[i].second[0] == seen[j].second[0]) {
+              ++repeats;
+              break;
+            }
+      }
+    });
+    Matrix<double> guess = Matrix<double>::Constant(c.n_orbital, c.n_orbital,
+                                                    -1.0);
+    guess.diagonal().setZero();
+    if (c.start > 0)
+      for (int p = 0; p < c.n_orbital; ++p)
+        for (int q = 0; q < c.n_orbital; ++q)
+          guess(p, q) = std::cos(c.start * (p + 1.0) * (q + 1.0));
+    s.initialize_with_fock({guess});
+    s.run();
+  }
+  std::printf("  gradient recovery: entered %d times, %d builds, %d "
+              "repeated\n", entered, builds, repeats);
+  REQUIRE(repeats == 0);
+}
+
 }  // namespace
 
 // The same contract from the other side: the solver refuses an
@@ -575,6 +665,8 @@ int main() {
   }
 
   check_vertices_are_built_once();
+  check_search_relaxes_only_its_start();
+  check_recovery_passes_do_not_repeat();
 
   if (ooo_test::failures) {
     std::printf("%i checks failed\n", ooo_test::failures);

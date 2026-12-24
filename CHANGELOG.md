@@ -10,6 +10,12 @@
 #### New Features
 
 #### Enhancements
+* The Aufbau cleanup no longer relaxes the orbitals at a corner of the
+  occupation polytope when ``relaxed_occupation_refinements`` is zero,
+  its default. The corner is only needed by the refinement walk. The
+  cleanup now also relaxes the orbitals once more if it has lost the
+  convergence of the gradient without changing the occupations,
+  and stops doing so when that changes nothing.
 * The library can be used as a CMake subproject without affecting the
   parent project.
     - A parent with no build type no longer fails to configure, and
@@ -472,6 +478,9 @@
     - The result no longer depends on the unit of energy. With a large
       enough curvature the weights could sum to more than one, which
       gives the reference density a negative weight.
+    - Curvatures that cancel to roundoff count as zero. They could stop
+      the search short of the minimum, more often on processors that fuse
+      multiplications and additions, such as ARM.
 * The occupation refinement moves all particle types in one step. It used
   to move them one at a time, although moving one spin shifts the orbital
   energies of the other, so with fractional occupations in both it made

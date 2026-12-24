@@ -6284,6 +6284,11 @@ namespace OpenOrbitalOptimizer {
     /// Minimise the relaxed energy over a skeleton polytope of any
     /// dimension, and leave the iterate at the best point found.
     ///
+    /// The search relaxes the orbitals at the point of the polytope
+    /// closest to the current occupations. The rest of what is
+    /// described here is the walk from there, which is taken only if
+    /// ``relaxed_occupation_refinements`` is positive.
+    ///
     /// The relaxed Hessian
     ///
     ///     H_relaxed = H_ll - H_lk H_kk^-1 H_kl
@@ -6300,9 +6305,9 @@ namespace OpenOrbitalOptimizer {
     ///     H_relaxed e_j = grad(e_j) - grad(0).
     ///
     /// That is the whole generalisation. The energies come along for
-    /// the ride and are kept as candidates. Cost is one relaxation per
-    /// vertex plus one at the predicted minimum, which is why the
-    /// caller caps the dimension it will attempt this at.
+    /// the ride and are kept as candidates. The walk costs one
+    /// relaxation per vertex plus one at the predicted minimum, which
+    /// is why the caller caps the dimension it will attempt this at.
     Tbase relaxed_occupation_search_(const AllowedMethods & allowed,
                                      const SkeletonOccupations & skeletons,
                                      const Orbitals<Torb> & orbitals) {
@@ -6348,6 +6353,15 @@ namespace OpenOrbitalOptimizer {
                      << anchor_start.transpose() << ", E = " << E_start
                      << std::endl;
 
+      // The lambda = 0 corner anchors the quadratic model of the walk
+      // below. Relaxing there costs a whole orbital optimisation, so
+      // without a walk to take the search ends here, with the iterate
+      // already relaxed at the starting point.
+      const size_t maximum_refinements =
+        (size_t) std::max(0, relaxed_occupation_refinements_.get());
+      if(maximum_refinements == 0)
+        return best_energy;
+
       const Vector<Tbase> origin = Vector<Tbase>::Zero(npars);
       const Tbase E_origin = sample(origin);
       const Vector<Tbase> gradient = relaxed_occupation_gradient_(skeletons, axis);
@@ -6373,18 +6387,8 @@ namespace OpenOrbitalOptimizer {
       // search exists to account for. Second differences of the
       // corrected energy carry that response because the correction
       // does.
-      // Refinement steps the walk below will take. Needed up here
-      // because that walk is the Hessian's only reader: with none to
-      // take, every probe that builds it is spent on a matrix nothing
-      // looks at -- one Fock build per point perturbatively, and a
-      // whole orbital optimisation per axis without.
-      const size_t maximum_refinements =
-        (size_t) std::max(0, relaxed_occupation_refinements_.get());
-
       Matrix<Tbase> hessian(Matrix<Tbase>::Zero(npars, npars));
-      if(maximum_refinements == 0) {
-        // Nothing below reads it; leave it zero and skip the probes.
-      } else if(perturbative_occupation_hessian_ == 0) {
+      if(perturbative_occupation_hessian_ == 0) {
         for(size_t j = 0; j < npars; j++) {
           Vector<Tbase> vertex = Vector<Tbase>::Zero(npars);
           vertex(j) = Tbase(1);
@@ -6755,21 +6759,32 @@ namespace OpenOrbitalOptimizer {
       // belong. The conditions fermi_level_error measures are linear
       // in that displacement and settle it directly -- the same job as
       // this routine's, finished with the instrument that can see it.
-      if(kkt_occupation_refinement_(allowed) && must_stay_converged
-         && !converged()) {
+      kkt_occupation_refinement_(allowed);
+      if(must_stay_converged && !converged()) {
         // The refinement settles the occupations, and moving them is
         // an orbital perturbation: the orbitals that were stationary
         // for the old division of the shell are not stationary for
         // the new one. It relaxes at every trial it takes, but hands
         // back a single history entry, so the state the caller sees
         // has never had its gradient minimised from where it now
-        // stands. A few passes here recover most of it, which is
-        // worth having when the caller arrived converged.
-        log_(5, "Aufbau cleanup: the refined occupations leave the gradient"
+        // stands. The relaxation of the search can lose the gradient
+        // without moving the occupations at all, its line search
+        // following energy differences that are only roundoff.
+        // A few passes here recover most of it, which is worth having
+        // when the caller arrived converged.
+        log_(5, "Aufbau cleanup: the chosen occupations leave the gradient"
                 " at %e; relaxing the orbitals at them.\n",
              (double) diis_error_norm());
-        for(size_t attempt = 0; attempt < 4 && !converged(); attempt++)
+        // A failed step discards the directions kept from earlier ones,
+        // and the first pass starts without any. A pass that accepts no
+        // step therefore changes nothing, and another would repeat its
+        // Fock builds.
+        clear_orbital_rotation_history_();
+        for(size_t attempt = 0; attempt < 4 && !converged(); attempt++) {
+          const size_t before = get_index(0);
           relax_orbitals_at_fixed_occupations_(allowed);
+          if(get_index(0) == before) break;
+        }
         log_(5, "Aufbau cleanup: gradient now %e, %s.\n",
              (double) diis_error_norm(),
              converged() ? "converged" : "still short");
