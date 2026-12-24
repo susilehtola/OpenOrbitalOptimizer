@@ -456,6 +456,19 @@ namespace OpenOrbitalOptimizer {
         "max trust-region refits inside optimal_damping_step after acceptance (0 disables)",
         3};
 
+    /// Most ways of filling the degenerate orbitals at the Fermi level
+    /// that the optimal-damping step searches over, per particle type.
+    /// Each costs a Fock build. Beyond this the particles are spread
+    /// evenly over the degenerate orbitals: a degeneracy that wide tends
+    /// to come from the guess rather than the solution, and even
+    /// occupations let the next Fock matrix resolve it. The default
+    /// covers a d shell whose orbitals are all full or empty. One always
+    /// spreads the particles evenly, zero removes the limit.
+    Setting<int> optimal_damping_maximum_fillings_{
+        settings_, "optimal_damping_maximum_fillings",
+        "most fillings of a degenerate Fermi level to search before "
+        "occupying it evenly (0 = no limit)", 10};
+
     /// Maximum number of iterations
     Setting<int> maximum_iterations_{
         settings_, "maximum_iterations",
@@ -2741,15 +2754,23 @@ namespace OpenOrbitalOptimizer {
       else
         fillings = aufbau_fillings_(new_orbital_energies);
 
-      // Lazy full-vertex enumeration, invoked only when force_full,
-      // enumerate_only, or when the collapsed attempt does not suffice.
+      // Full-vertex enumeration, on first use.
       bool full_enumerated = reuse_skeletons;
       auto enumerate_full_skeletons = [&]() {
         if(full_enumerated) return;
         full_enumerated = true;
-        for(size_t iparticle = 0; iparticle < n_particle_types; iparticle++)
+        const size_t limit = (size_t) std::max(
+            0, optimal_damping_maximum_fillings_.get());
+        for(size_t iparticle = 0; iparticle < n_particle_types; iparticle++) {
+          size_t evenly_filled = 0;
           full_skeletons[iparticle] = HelperRoutines::vertex_skeletons<Tbase>(
-              fillings[iparticle], occupation_change_threshold_);
+              fillings[iparticle], occupation_change_threshold_, limit,
+              evenly_filled);
+          if(evenly_filled > 0)
+            log_(5, "Particle type %i: more than %i ways to fill the "
+                    "degenerate orbitals, occupying them evenly.\n",
+                 (int) iparticle, (int) limit);
+        }
       };
 
       // Everything past this point evaluates densities. A caller that
@@ -2769,7 +2790,8 @@ namespace OpenOrbitalOptimizer {
       // and is built without enumerating the vertices. A small cluster
       // goes straight to its few vertices: the collapsed skeleton fixes
       // how the cluster is divided, which is what the step is there to
-      // determine.
+      // determine. A cluster with too many vertices to search has only
+      // its even filling, and needs no other pass.
       //
       // The full-skeleton pass runs when the collapsed one fails to
       // descend or gains too little to stand for it, see below.
@@ -2782,10 +2804,13 @@ namespace OpenOrbitalOptimizer {
             full_npars += trial.size();
           try_collapsed = (full_npars > n_particle_types);
         } else {
-          for(const auto & filling : fillings)
-            for(const auto & cluster : filling.clusters)
-              try_collapsed = try_collapsed
-                || cluster.orbitals.size() > largest_enumerated_cluster_;
+          for(size_t iparticle = 0; iparticle < n_particle_types; iparticle++)
+            for(const auto & cluster : fillings[iparticle].clusters)
+              if(cluster.orbitals.size() > largest_enumerated_cluster_) {
+                enumerate_full_skeletons();
+                try_collapsed = try_collapsed
+                  || full_skeletons[iparticle].size() > 1;
+              }
         }
       }
       const size_t n_attempts = try_collapsed ? 2 : 1;
@@ -2812,7 +2837,7 @@ namespace OpenOrbitalOptimizer {
           } else {
             trial_occupations_per_particle.assign(n_particle_types, {});
             for(size_t iparticle = 0; iparticle < n_particle_types; iparticle++) {
-              collapsed_particle[iparticle] = !fillings[iparticle].clusters.empty();
+              collapsed_particle[iparticle] = full_skeletons[iparticle].size() >= 2;
               if(!fillings[iparticle].closed.empty())
                 trial_occupations_per_particle[iparticle].push_back(
                     HelperRoutines::proportional_skeleton<Tbase>(fillings[iparticle]));

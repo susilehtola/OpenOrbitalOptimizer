@@ -62,7 +62,8 @@ namespace {
 // with h, so the orbitals genuinely respond to an occupation change.
 SCFSolver<double, double> make_degenerate_solver(int n_orbital,
                                                  double n_particles,
-                                                 double u) {
+                                                 double u,
+                                                 double splitting = 1e-3) {
   IndexVector blocks_per_particle(1);
   blocks_per_particle(0) = 1;
   Vector<double> maxocc(1);
@@ -76,7 +77,7 @@ SCFSolver<double, double> make_degenerate_solver(int n_orbital,
       if (p != q) h(p, q) = -1.0;
   // Split the degenerate cluster well inside the degeneracy window.
   for (int p = 1; p < n_orbital; ++p)
-    h(p, p) = 1e-3 * p;
+    h(p, p) = splitting * p;
 
   FockBuilder<double, double> fb =
     [n_orbital, h, u](const DensityMatrix<double, double> & dm) {
@@ -108,7 +109,39 @@ double aufbau_error(const SCFSolver<double, double> & s) {
 
 }  // namespace
 
+// Twenty-nine orbitals sharing nine particles can be filled in ten
+// million ways. The step must not go through them, neither on the way nor
+// when it checks the converged solution, and occupies the orbitals evenly.
+void check_wide_cluster() {
+  const int n_orbital = 30;
+  for (const char * methods :
+       {"DIIS + ODA + LBFGS", "ODA + LBFGS", "ODA + ARH"}) {
+    auto s = make_degenerate_solver(n_orbital, /*n_particles=*/10.0,
+                                    /*u=*/0.3, /*splitting=*/1e-4);
+    bool even = false;
+    s.logger([&](int, const std::string & msg) {
+      even = even || msg.find("occupying them evenly") != std::string::npos;
+    });
+    s.set(std::string("verbosity"), 5);
+    s.set(std::string("methods"), std::string(methods));
+    Matrix<double> guess(n_orbital, n_orbital);
+    for (int p = 0; p < n_orbital; ++p)
+      for (int q = 0; q < n_orbital; ++q)
+        guess(p, q) = std::cos((p + 1.0) * (q + 1.0));
+    s.initialize_with_fock({guess});
+    s.run();
+    std::printf("  wide cluster, %s: %d builds, converged %d, E = %.8f\n",
+                methods, s.get_int("number_of_fock_evaluations"),
+                (int) s.converged(), s.get_energy());
+    REQUIRE(even);
+    REQUIRE(s.converged());
+    REQUIRE(s.particle_number_error() <= 1e-10);
+    REQUIRE(s.get_int("number_of_fock_evaluations") < 200);
+  }
+}
+
 int main() {
+  check_wide_cluster();
   // Three degenerate orbitals sharing two particles: the skeleton set
   // is {(1,1,0), (1,0,1), (0,1,1)} and the polytope a triangle, so the
   // cleanup takes the multi-dimensional branch.

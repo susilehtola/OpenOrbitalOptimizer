@@ -59,10 +59,15 @@ namespace OpenOrbitalOptimizer {
   ///
   /// ``emit`` is called with the occupations of each vertex. Two
   /// occupations closer than ``tol`` count as equal.
+  ///
+  /// Their number grows combinatorially with the size of the cluster, so
+  /// the walk gives up, returning false, once there turn out to be more
+  /// than ``max_vertices`` of them. Zero means no limit.
   template <class Tbase, class Emit>
-  void enumerate_cluster_vertices(const std::vector<Tbase> & capacities,
+  bool enumerate_cluster_vertices(const std::vector<Tbase> & capacities,
                                   Tbase particles, Tbase total_capacity,
-                                  Tbase tol, Emit && emit) {
+                                  Tbase tol, size_t max_vertices,
+                                  Emit && emit) {
     const size_t N_group = capacities.size();
     const Tbase qstep = std::max(
         tol, Tbase(1e-12) * std::max(Tbase(1), total_capacity));
@@ -77,12 +82,17 @@ namespace OpenOrbitalOptimizer {
     };
     std::unordered_set<std::vector<long long>, VecLongHash> seen_fills;
     std::vector<long long> qkey(N_group);
+    bool complete = true;
 
     auto try_emit = [&](const std::vector<Tbase> & fills) {
       for(size_t k = 0; k < N_group; k++)
         qkey[k] = std::llround(static_cast<double>(fills[k] / qstep));
       if(!seen_fills.insert(qkey).second)
         return;
+      if(max_vertices > 0 && seen_fills.size() > max_vertices) {
+        complete = false;
+        return;
+      }
       emit(fills);
     };
 
@@ -95,6 +105,8 @@ namespace OpenOrbitalOptimizer {
 
     auto dfs = [&](auto && self, size_t idx, Tbase filled,
                    Tbase max_excl_cap) -> void {
+      if(!complete)
+        return;
       if(idx == 0) {
         const Tbase residual = particles - filled;
         if(std::abs(residual) < tol) {
@@ -138,6 +150,7 @@ namespace OpenOrbitalOptimizer {
       }
     };
     dfs(dfs, N_group, Tbase(0), Tbase(0));
+    return complete;
   }
 
   /// ``filling`` with the particles of each cluster spread over its
@@ -159,10 +172,17 @@ namespace OpenOrbitalOptimizer {
   /// Every way to fill the clusters of ``filling`` extremally: the
   /// product, over the clusters, of the vertices of each. A filling
   /// without clusters has one skeleton, and one without particles none.
+  ///
+  /// A cluster that would take the product beyond ``max_skeletons`` is
+  /// not divided; its particles are spread evenly over its orbitals
+  /// instead. Zero means no limit. ``evenly_filled`` receives the number
+  /// of such clusters.
   template <class Tbase>
   std::vector<std::vector<Vector<Tbase>>> vertex_skeletons(
-      const AufbauFilling<Tbase> & filling, Tbase tol) {
+      const AufbauFilling<Tbase> & filling, Tbase tol,
+      size_t max_skeletons, size_t & evenly_filled) {
     std::vector<std::vector<Vector<Tbase>>> skeletons;
+    evenly_filled = 0;
     if(filling.closed.empty())
       return skeletons;
     skeletons.push_back(filling.closed);
@@ -172,12 +192,19 @@ namespace OpenOrbitalOptimizer {
       for(const auto & orbital : cluster.orbitals)
         capacities.push_back(orbital.capacity);
       std::vector<std::vector<Tbase>> vertices;
-      enumerate_cluster_vertices(
-          capacities, cluster.particles, cluster.total_capacity, tol,
-          [&](const std::vector<Tbase> & fills) { vertices.push_back(fills); });
+      // The product so far is within the limit, so this is at least one
+      const size_t max_vertices = max_skeletons / skeletons.size();
+      if(!enumerate_cluster_vertices(
+             capacities, cluster.particles, cluster.total_capacity, tol,
+             max_vertices, [&](const std::vector<Tbase> & fills) {
+               vertices.push_back(fills);
+             })) {
+        vertices.clear();
+        evenly_filled++;
+      }
       // A particle number within roundoff of ``tol`` from a full orbital
       // can fall between the partial and the full fillings. Spread the
-      // particles evenly then, rather than lose them.
+      // particles evenly then too, rather than lose them.
       if(vertices.empty()) {
         const Tbase fraction = cluster.particles / cluster.total_capacity;
         for(Tbase & capacity : capacities)
