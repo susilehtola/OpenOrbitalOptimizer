@@ -114,8 +114,9 @@ double aufbau_error(const SCFSolver<double, double> & s) {
 // when it checks the converged solution, and occupies the orbitals evenly.
 void check_wide_cluster() {
   const int n_orbital = 30;
+  double reference = 0.0;
   for (const char * methods :
-       {"DIIS + ODA + LBFGS", "ODA + LBFGS", "ODA + ARH"}) {
+       {"ODA + ARH", "ODA + LBFGS", "ODA + CG", "DIIS + ODA + LBFGS"}) {
     auto s = make_degenerate_solver(n_orbital, /*n_particles=*/10.0,
                                     /*u=*/0.3, /*splitting=*/1e-4);
     bool even = false;
@@ -133,6 +134,10 @@ void check_wide_cluster() {
     std::printf("  wide cluster, %s: %d builds, converged %d, E = %.8f\n",
                 methods, s.get_int("number_of_fock_evaluations"),
                 (int) s.converged(), s.get_energy());
+    if (std::string(methods) == "ODA + ARH") reference = s.get_energy();
+    REQUIRE(std::abs(s.get_energy() - reference) < 1e-7);
+    // The cleanup still has to settle how the cluster is divided
+    REQUIRE(s.fermi_level_error() < 1e-6);
     REQUIRE(even);
     REQUIRE(s.converged());
     REQUIRE(s.particle_number_error() <= 1e-10);
@@ -140,8 +145,40 @@ void check_wide_cluster() {
   }
 }
 
+// Six orbitals sharing two particles have fifteen fillings, more than are
+// searched by default. The run has to end where the full search does.
+void check_unsearched_cluster() {
+  for (int start : {1, 2, 3}) {
+    double reference = 0.0;
+    for (const char * methods :
+         {"full search", "ODA + ARH", "ODA + LBFGS", "ODA + CG"}) {
+      const bool full = std::string(methods) == "full search";
+      auto s = make_degenerate_solver(/*n_orbital=*/7, /*n_particles=*/3.0,
+                                      /*u=*/0.1);
+      s.set(std::string("verbosity"), 0);
+      s.set(std::string("methods"),
+            std::string(full ? "ODA + ARH" : methods));
+      if (full) s.set(std::string("optimal_damping_maximum_fillings"), 0);
+      Matrix<double> guess(7, 7);
+      for (int p = 0; p < 7; ++p)
+        for (int q = 0; q < 7; ++q)
+          guess(p, q) = std::cos(start * (p + 1.0) * (q + 1.0));
+      s.initialize_with_fock({guess});
+      s.run();
+      if (full) reference = s.get_energy();
+      std::printf("  unsearched cluster, start %d, %s: %d builds, "
+                  "dE = %.3e\n", start, methods,
+                  s.get_int("number_of_fock_evaluations"),
+                  s.get_energy() - reference);
+      REQUIRE(s.converged());
+      REQUIRE(std::abs(s.get_energy() - reference) < 1e-7);
+    }
+  }
+}
+
 int main() {
   check_wide_cluster();
+  check_unsearched_cluster();
   // Three degenerate orbitals sharing two particles: the skeleton set
   // is {(1,1,0), (1,0,1), (0,1,1)} and the polytope a triangle, so the
   // cleanup takes the multi-dimensional branch.

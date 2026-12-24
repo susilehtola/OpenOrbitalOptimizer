@@ -11,7 +11,8 @@
 * ``optimal_damping_maximum_fillings`` sets how many ways of filling the
   degenerate orbitals at the Fermi level the optimal-damping step
   searches over, 10 by default for each particle type. Beyond that the
-  orbitals are occupied evenly. Many degenerate orbitals usually come
+  orbitals are occupied evenly, and the Aufbau cleanup settles the
+  occupations once the orbitals have converged. Many degenerate orbitals usually come
   from a crude guess, and listing the fillings of a few tens of them
   could take forever.
 

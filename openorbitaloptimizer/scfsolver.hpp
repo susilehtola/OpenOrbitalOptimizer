@@ -902,6 +902,10 @@ namespace OpenOrbitalOptimizer {
     /// consults this to skip verifying already-full ODA steps.
     bool last_oda_via_collapsed_ = false;
 
+    /// True when the most recent ODA step had a cluster with too many
+    /// fillings to search, and offered only its even filling.
+    bool last_oda_filled_evenly_ = false;
+
     /// Internal holder for computing deltaE
     Tbase old_energy_ = Tbase(0);
 
@@ -2754,6 +2758,7 @@ namespace OpenOrbitalOptimizer {
       else
         fillings = aufbau_fillings_(new_orbital_energies);
 
+      last_oda_filled_evenly_ = false;
       // Full-vertex enumeration, on first use.
       bool full_enumerated = reuse_skeletons;
       auto enumerate_full_skeletons = [&]() {
@@ -2766,10 +2771,12 @@ namespace OpenOrbitalOptimizer {
           full_skeletons[iparticle] = HelperRoutines::vertex_skeletons<Tbase>(
               fillings[iparticle], occupation_change_threshold_, limit,
               evenly_filled);
-          if(evenly_filled > 0)
+          if(evenly_filled > 0) {
+            last_oda_filled_evenly_ = true;
             log_(5, "Particle type %i: more than %i ways to fill the "
                     "degenerate orbitals, occupying them evenly.\n",
                  (int) iparticle, (int) limit);
+          }
         }
       };
 
@@ -6241,6 +6248,26 @@ namespace OpenOrbitalOptimizer {
       }
     }
 
+    /// Whether a particle type with a single skeleton has a cluster in
+    /// it, which is then occupied evenly. One partially filled orbital
+    /// is what an incomplete particle leaves, two or more are a cluster.
+    bool has_even_cluster_(const SkeletonOccupations & skeletons) const {
+      for(size_t iparticle = 0; iparticle < skeletons.size(); iparticle++) {
+        if(skeletons[iparticle].size() != 1) continue;
+        const size_t offset = particle_block_offset(iparticle);
+        size_t partial = 0;
+        for(size_t iblock = 0; iblock < skeletons[iparticle][0].size(); iblock++) {
+          const Tbase capacity = maximum_occupation_(offset + iblock);
+          for(Tbase n : skeletons[iparticle][0][iblock])
+            if(n > occupation_change_threshold_
+               && n < capacity - occupation_change_threshold_)
+              partial++;
+        }
+        if(partial >= 2) return true;
+      }
+      return false;
+    }
+
     /// Occupations at a point of that polytope: the promoted skeleton
     /// carries the slack 1 - sum(lambda), the axes carry the rest, and
     /// a particle offering only one skeleton contributes it whole.
@@ -6726,7 +6753,10 @@ namespace OpenOrbitalOptimizer {
         skeletons = std::move(enumerated);
       }
 
-      // Nothing to clean if the polytope has no dimensions. That means
+      // Nothing to clean if the polytope has no dimensions, unless a
+      // cluster with too many fillings to search is occupied evenly:
+      // that is one filling out of many, and the refinement below can
+      // improve on it without listing the others. Otherwise
       // no degenerate cluster is fractionally filled, so the occupations
       // are already the only Aufbau filling available and no amount of
       // relaxing will change them. Worth checking before anything else:
@@ -6738,7 +6768,7 @@ namespace OpenOrbitalOptimizer {
         std::vector<size_t> off, len;
         std::vector<std::pair<size_t, size_t>> axis;
         skeleton_axis_layout_(skeletons, off, len, axis);
-        if(axis.empty()) {
+        if(axis.empty() && !has_even_cluster_(skeletons)) {
           log_(5, "Aufbau cleanup: no fractionally filled degenerate "
                   "cluster, so the occupations are already Aufbau; "
                   "nothing to do.\n");
@@ -7989,6 +8019,7 @@ namespace OpenOrbitalOptimizer {
     void run_oda_step_(RunState & rs) {
       log_(5, "Optimal damping step\n");
       announce_step_(rs, "ODA");
+      const Tbase energy_before = get_energy();
       bool oda_ok = optimal_damping_step();
       // Size the orbital-rotation burst: explicit orbital_rotation_steps_after_oda_ if the
       // user has set it, otherwise the count of orbital-rotation
@@ -8022,7 +8053,17 @@ namespace OpenOrbitalOptimizer {
         rs.step = rs.pick_next({StepKind::OrbitalRotation, StepKind::DIIS}, StepKind::ODA);
         rs.rotation_steps_remaining = (rs.step == StepKind::OrbitalRotation) ? orbital_rotation_burst : 0;
       }
-      if(rs.step == StepKind::OrbitalRotation && rs.rotation_steps_remaining > 1)
+      if(rs.step == StepKind::OrbitalRotation && last_oda_filled_evenly_
+         && energy_before - get_energy() < minimum_useful_descent_()) {
+        // Mixing in the even filling has nothing left to give, and
+        // repeating it only pulls the occupations about and keeps the
+        // orbital gradient from converging. Converge the orbitals at
+        // these occupations instead; the Aufbau cleanup then settles
+        // how the cluster is divided.
+        log_(5, "Even filling gains nothing more; converging the orbitals.\n");
+        rs.rotation_steps_remaining = maximum_iterations_;
+        rs.burst = BurstWatch();
+      } else if(rs.step == StepKind::OrbitalRotation && rs.rotation_steps_remaining > 1)
         start_burst_watch_(rs.burst);
       else
         rs.burst = BurstWatch();
