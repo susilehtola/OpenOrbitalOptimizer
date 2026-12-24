@@ -878,9 +878,14 @@ namespace OpenOrbitalOptimizer {
     };
     mutable PseudoCanonCache pseudo_canon_cache_;
 
+    /// Largest degenerate cluster, in orbitals, whose vertices the
+    /// damping step enumerates without first trying one collapsed
+    /// skeleton in their place. Four orbitals have at most six vertices.
+    static constexpr size_t largest_enumerated_cluster_ = 4;
+
     /// Set by ``optimal_damping_step`` when the collapsed skeleton
-    /// pass accepted the step; cleared when the fallback full pass
-    /// runs. ``run()``'s convergence-time full-polytope check
+    /// pass accepted the step; cleared when the full pass improves on
+    /// it. ``run()``'s convergence-time full-polytope check
     /// consults this to skip verifying already-full ODA steps.
     bool last_oda_via_collapsed_ = false;
 
@@ -2737,7 +2742,7 @@ namespace OpenOrbitalOptimizer {
         fillings = aufbau_fillings_(new_orbital_energies);
 
       // Lazy full-vertex enumeration, invoked only when force_full,
-      // enumerate_only, or after the collapsed attempt fails to descend.
+      // enumerate_only, or when the collapsed attempt does not suffice.
       bool full_enumerated = reuse_skeletons;
       auto enumerate_full_skeletons = [&]() {
         if(full_enumerated) return;
@@ -2756,15 +2761,19 @@ namespace OpenOrbitalOptimizer {
         return false;
       }
 
-      // Skeleton-set attempts. When the full enumeration would yield
-      // more skeletons than there are particle types (i.e. at least
-      // one particle has a degenerate group whose integer occupation
-      // patterns produce multiple vertices), first try a "smudged"
-      // pass with one collapsed skeleton per particle (built lazily in
-      // O(N_group) without enumerating 2^N_group vertices when skeletons
-      // are not reused). Only if the collapsed attempt fails to descend
-      // do we enumerate and run the full-skeleton pass. Trust-region
-      // refits are only enabled on the fallback full-skeleton pass.
+      // Skeleton-set attempts. The number of ways to fill a degenerate
+      // cluster grows combinatorially with its size, and each costs a
+      // Fock build. When a particle type has a large cluster, first try
+      // a "smudged" pass with one collapsed skeleton per particle, which
+      // spreads the particles of the cluster evenly over its orbitals
+      // and is built without enumerating the vertices. A small cluster
+      // goes straight to its few vertices: the collapsed skeleton fixes
+      // how the cluster is divided, which is what the step is there to
+      // determine.
+      //
+      // The full-skeleton pass runs when the collapsed one fails to
+      // descend or gains too little to stand for it, see below.
+      // Trust-region refits are only enabled on the full-skeleton pass.
       bool try_collapsed = false;
       if(!force_full) {
         if(reuse_skeletons) {
@@ -2774,30 +2783,40 @@ namespace OpenOrbitalOptimizer {
           try_collapsed = (full_npars > n_particle_types);
         } else {
           for(const auto & filling : fillings)
-            try_collapsed = try_collapsed || !filling.clusters.empty();
+            for(const auto & cluster : filling.clusters)
+              try_collapsed = try_collapsed
+                || cluster.orbitals.size() > largest_enumerated_cluster_;
         }
       }
       const size_t n_attempts = try_collapsed ? 2 : 1;
 
       SkeletonOccupations trial_occupations_per_particle(n_particle_types);
       last_oda_via_collapsed_ = false;
+      // Particle types whose skeletons the collapsed pass stands in for
+      std::vector<bool> collapsed_particle(n_particle_types, false);
       bool overall_succ = false;
-      for(size_t iattempt = 0; iattempt < n_attempts && !overall_succ; iattempt++) {
+      bool finished = false;
+      for(size_t iattempt = 0; iattempt < n_attempts && !finished; iattempt++) {
         const bool this_attempt_is_collapsed = (try_collapsed && iattempt == 0);
         const bool refits_enabled = (iattempt == n_attempts - 1);
 
         if(this_attempt_is_collapsed) {
           if(reuse_skeletons) {
             trial_occupations_per_particle = full_skeletons;
-            for(auto & trials : trial_occupations_per_particle)
-              if(trials.size() >= 2)
+            for(size_t iparticle = 0; iparticle < n_particle_types; iparticle++) {
+              auto & trials = trial_occupations_per_particle[iparticle];
+              collapsed_particle[iparticle] = trials.size() >= 2;
+              if(collapsed_particle[iparticle])
                 trials = { HelperRoutines::mean_skeleton<Tbase>(trials) };
+            }
           } else {
             trial_occupations_per_particle.assign(n_particle_types, {});
-            for(size_t iparticle = 0; iparticle < n_particle_types; iparticle++)
+            for(size_t iparticle = 0; iparticle < n_particle_types; iparticle++) {
+              collapsed_particle[iparticle] = !fillings[iparticle].clusters.empty();
               if(!fillings[iparticle].closed.empty())
                 trial_occupations_per_particle[iparticle].push_back(
                     HelperRoutines::proportional_skeleton<Tbase>(fillings[iparticle]));
+            }
           }
         } else {
           enumerate_full_skeletons();
@@ -2859,7 +2878,7 @@ namespace OpenOrbitalOptimizer {
         }
 
         if(iattempt > 0)
-          log_(5, "Collapsed polytope did not descend; retrying with full skeleton set.\n");
+          log_(5, "Collapsed polytope did not settle the step; trying the full skeleton set.\n");
         size_t npars = 0;
         for(auto & trial: trial_occupations_per_particle)
           npars += trial.size();
@@ -3604,9 +3623,30 @@ namespace OpenOrbitalOptimizer {
           }
         }
 
-        if(succ && this_attempt_is_collapsed)
-          last_oda_via_collapsed_ = true;
-        overall_succ = succ;
+        if(succ)
+          last_oda_via_collapsed_ = this_attempt_is_collapsed;
+        overall_succ = overall_succ || succ;
+
+        // The collapsed pass stands for the full one only if it made
+        // real progress with a collapsed skeleton. A step that leaves
+        // those unused has moved only the other particle types and says
+        // nothing about how a cluster is to be divided, and a gain at
+        // the noise level can repeat for as long as the SCF runs. The
+        // step stays in the history either way, for the full pass to
+        // improve on.
+        finished = succ;
+        if(succ && this_attempt_is_collapsed) {
+          bool collapsed_used = false;
+          Index axis = 0;
+          for(size_t iparticle = 0; iparticle < n_particle_types; iparticle++) {
+            if(trial_occupations_per_particle[iparticle].empty()) continue;
+            if(collapsed_particle[iparticle] && x_accepted(axis) > Tbase(100) * eps)
+              collapsed_used = true;
+            axis++;
+          }
+          finished = collapsed_used
+            && E_orig - eval_accepted.second.first > minimum_useful_descent_();
+        }
       }  // end for(iattempt)
 
       if(overall_succ) {
