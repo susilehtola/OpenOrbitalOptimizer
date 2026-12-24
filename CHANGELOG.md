@@ -17,6 +17,10 @@
   could take forever.
 
 #### Enhancements
+* The solver no longer reports convergence while the partially filled
+  orbitals still differ in energy and the optimal-damping step can lower
+  the energy. The orbital gradient could converge before the occupations
+  did, most often with several rotation steps after each damping step.
 * The optimal-damping step divides a degenerate Fermi level correctly
   where it could stop short before, and takes fewer Fock builds.
   It searches the fillings directly, instead of first trying the

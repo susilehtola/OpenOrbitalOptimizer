@@ -268,6 +268,23 @@ endif()
     COMMAND $<TARGET_FILE:openorbopt-polytope-and-weight-bounds>
   )
 
+  # Convergence to the global minimum of convex energies built around a
+  # known density matrix with fractional occupations.
+  add_executable(
+    openorbopt-fractional-minimiser
+    fractional_minimiser.cpp
+  )
+  target_link_libraries(
+    openorbopt-fractional-minimiser
+    PRIVATE
+    OpenOrbitalOptimizer::OpenOrbitalOptimizer
+  )
+  openorbopt_apply_test_options(openorbopt-fractional-minimiser)
+  add_test(
+    NAME openorbopt/fractional-minimiser
+    COMMAND $<TARGET_FILE:openorbopt-fractional-minimiser>
+  )
+
   # Conventions of the ARH curvature pairs, checked against
   # numerically differentiated gradients on a model whose two particle
   # types are coupled.
@@ -677,6 +694,7 @@ openorbopt_label_tests(integration
   openorbopt/degenerate-occupations
   openorbopt/occupation-probe-bounds
   openorbopt/polytope-and-weight-bounds
+  openorbopt/fractional-minimiser
   openorbopt/configuration-search-and-filling
   openorbopt/arh-hessian
   openorbopt/fixed-block-counts

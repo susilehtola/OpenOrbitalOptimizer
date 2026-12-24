@@ -7750,6 +7750,30 @@ namespace OpenOrbitalOptimizer {
       }
     }
 
+    /// Take an optimal-damping step from an iterate whose orbital
+    /// gradient has converged. Returns true, with the next step chosen,
+    /// if it lowered the energy by more than the noise.
+    bool resume_with_damping_(RunState & rs) {
+      const Tbase E_before = get_energy();
+      const bool descended = optimal_damping_step();
+      const Tbase actual_descent = E_before - get_energy();
+      const Tbase min_useful_descent = minimum_useful_descent_();
+      if(descended && actual_descent > min_useful_descent) {
+        log_(5, "Optimal damping found a %e Eh descent after "
+                "convergence; resuming SCF.\n", (double) (actual_descent));
+        // Same preference as after a normal ODA step: relax at the
+        // new occupations before revisiting DIIS.
+        rs.step = rs.pick_next({StepKind::OrbitalRotation, StepKind::DIIS},
+                             StepKind::ODA);
+        return true;
+      }
+      if(descended)
+        log_(5, "Optimal damping descent %e below noise threshold %e; "
+                "treating as converged.\n",
+                (double) (actual_descent), (double) (min_useful_descent));
+      return false;
+    }
+
     /// Handle an iterate whose orbital gradient has converged:
     /// settle the occupations, and decide whether the run is over.
     LoopAction finish_converged_(RunState & rs) {
@@ -7759,6 +7783,21 @@ namespace OpenOrbitalOptimizer {
       // it does not cost energy.
       const bool cleanup_adopted =
         aufbau_cleanup_step(rs.allowed, /*must_stay_converged=*/true);
+
+      // The orbital gradient says nothing about how the particles are
+      // divided, and can converge while the partially filled levels
+      // still differ in energy. The cleanup cannot always equalise
+      // them, but as long as the damping step can lower the energy
+      // the run is not over. This looks at the residual because the
+      // occupation test below exempts levels inside the Fermi-level
+      // window, whatever their spread. The energy to be gained is
+      // quadratic in the residual, with a curvature of the order of
+      // one, so a residual below the square root of the smallest
+      // useful descent is not worth the Fock builds.
+      if(rs.allowed.oda && aufbau_convergence_threshold_ >= Tbase(0)
+         && fermi_level_error() > std::sqrt(minimum_useful_descent_())
+         && resume_with_damping_(rs))
+        return LoopAction::Resume;
 
       // Occupation space is judged after the cleanup, never
       // before: the cleanup is the step that puts the occupations
