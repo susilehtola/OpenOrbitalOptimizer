@@ -25,8 +25,8 @@
   so it can divide a wide degenerate shell completely.
   `kkt_occupation_trust_radius` is now the initial limit on the step.
   It also no longer stops while it is still converging:
-  `kkt_occupation_refinement_steps` counts only the sweeps that do not
-  halve the residual.
+  `kkt_occupation_refinement_steps` is the number of sweeps in a row
+  that may pass without halving the residual.
 * With both DIIS and ODA enabled, DIIS is switched off while ODA finds
   fractional occupations and no gap at the Fermi level. DIIS also hands
   over to ODA for one step when it first meets a degenerate Fermi level,

@@ -558,8 +558,8 @@ namespace OpenOrbitalOptimizer {
     /// switches it off.
     Setting<int> kkt_occupation_refinement_steps_{
         settings_, "kkt_occupation_refinement_steps",
-        "sweeps of KKT occupation refinement after the cleanup, not counting "
-        "those that halve the residual (0 = off)",
+        "sweeps in a row the KKT occupation refinement may take without "
+        "halving its residual (0 = off)",
         12};
 
     /// Residual below which the occupations are taken to satisfy the
@@ -7490,20 +7490,23 @@ namespace OpenOrbitalOptimizer {
       KktRefinement refinement;
       refinement.entry_energy = get_energy();
       refinement.trust = kkt_occupation_trust_radius_;
-      // Sweeps that halve the smallest residual so far are not counted
-      // against the limit, so that the refinement does not stop while it
-      // is converging. They end by themselves at the threshold.
-      int counted = 0;
-      Tbase smallest_residual = std::numeric_limits<Tbase>::infinity();
+      // The limit is on the sweeps since the residual was last halved, so
+      // that the refinement does not stop while it is converging, also if
+      // halving takes several sweeps. A residual can be halved only a
+      // finite number of times, so the loop ends.
+      int since_halved = 0;
+      Tbase halved_residual = 0;
       for(int sweep = 0; ; sweep++) {
         const Tbase sweep_residual = fermi_level_error();
         log_(5, "KKT refinement: sweep %i, residual %e.\n", sweep,
              (double) sweep_residual);
         if(sweep_residual <= kkt_occupation_threshold_) break;
-        const bool converging = sweep > 0
-          && sweep_residual <= smallest_residual / Tbase(2);
-        if(!converging && ++counted > kkt_occupation_refinement_steps_) break;
-        smallest_residual = std::min(smallest_residual, sweep_residual);
+        if(sweep == 0 || (std::isfinite(sweep_residual)
+                          && sweep_residual <= halved_residual / Tbase(2))) {
+          halved_residual = sweep_residual;
+          since_halved = 0;
+        } else if(++since_halved >= kkt_occupation_refinement_steps_)
+          break;
 
         if(!refine_occupations_(allowed, sweep, refinement)) break;
       }
