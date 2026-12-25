@@ -2392,6 +2392,12 @@ namespace OpenOrbitalOptimizer {
       return ovl;
     }
 
+    /// How to occupy degenerate orbitals that have too many fillings to
+    /// list. The even filling lets the next Fock matrix resolve them, but
+    /// can be stationary by symmetry without being a minimum. In order of
+    /// energy the occupations are whole numbers.
+    enum class WideShell { Even, EvenAndInOrder, InOrder };
+
     /// Diagonalise the given Fock matrix, fill its orbitals, and see if
     /// that reduces the energy. Degenerate orbitals at the Fermi level
     /// leave the filling undetermined, and the lowest of the possible
@@ -2404,17 +2410,17 @@ namespace OpenOrbitalOptimizer {
 
     /// The same for a Fock matrix that has been diagonalised already
     bool attempt_orbitals_(const Orbitals<Torb> & new_orbitals,
-                           const OrbitalEnergies<Tbase> & new_orbital_energies) {
+                           const OrbitalEnergies<Tbase> & new_orbital_energies,
+                           WideShell wide = WideShell::EvenAndInOrder) {
       if(!frozen_occupations_) {
         bool filled_evenly = false;
         const auto skeletons =
-          skeleton_occupations_(new_orbital_energies, filled_evenly);
+          skeleton_occupations_(new_orbital_energies, filled_evenly, wide);
         bool ambiguous = filled_evenly;
         for(const auto & trials : skeletons)
           ambiguous = ambiguous || trials.size() > 1;
         if(ambiguous)
-          return attempt_fillings_(new_orbitals, skeletons,
-                                   update_occupations(new_orbital_energies));
+          return attempt_fillings_(new_orbitals, skeletons);
       }
 
       // Determine new occupations
@@ -2432,31 +2438,13 @@ namespace OpenOrbitalOptimizer {
     /// the others, so that the cost is the sum of their numbers of
     /// fillings and not the product; this can miss a combination that is
     /// low only because of the interaction between the types.
-    ///
-    /// A shell with too many fillings to list is occupied evenly. That can
-    /// be stationary by symmetry without being a minimum, so the filling
-    /// in order of energy, ``in_order``, is compared to it.
     bool attempt_fillings_(const Orbitals<Torb> & orbitals,
-                           SkeletonOccupations skeletons,
-                           const OrbitalOccupations<Tbase> & in_order) {
+                           const SkeletonOccupations & skeletons) {
       size_t combinations = 1;
       const size_t limit = (size_t) std::max(
           0, optimal_damping_maximum_fillings_.get());
       bool joint = true;
-      for(size_t iparticle = 0; iparticle < skeletons.size(); iparticle++) {
-        auto & trials = skeletons[iparticle];
-        const size_t offset = particle_block_offset(iparticle);
-        if(trials.size() == 1) {
-          OrbitalOccupations<Tbase> ordered(
-              in_order.begin() + offset,
-              in_order.begin() + offset + trials[0].size());
-          bool same = true;
-          for(size_t iblock = 0; iblock < ordered.size(); iblock++)
-            same = same && (ordered[iblock].size() == 0
-              || (ordered[iblock] - trials[0][iblock]).cwiseAbs().maxCoeff()
-                 <= occupation_change_threshold_);
-          if(!same) trials.push_back(std::move(ordered));
-        }
+      for(const auto & trials : skeletons) {
         combinations *= std::max<size_t>(trials.size(), 1);
         joint = joint && (limit == 0 || combinations <= limit);
         if(!joint) combinations = 1;
@@ -2632,13 +2620,23 @@ namespace OpenOrbitalOptimizer {
       return false;
     }
 
+    /// The occupations of the blocks of one particle type, filled in order
+    /// of energy.
+    std::vector<Vector<Tbase>> fill_in_order_(
+        const OrbitalEnergies<Tbase> & orbital_energies,
+        size_t iparticle) const {
+      const auto occupations = update_occupations(orbital_energies);
+      const auto first = occupations.begin() + particle_block_offset(iparticle);
+      return {first, first + number_of_blocks_per_particle_type_(iparticle)};
+    }
+
     /// Every way to fill the degenerate orbitals at the Fermi level, per
-    /// particle type, or their even filling where there are more than
-    /// ``optimal_damping_maximum_fillings``. ``filled_evenly`` tells
-    /// whether that happened.
+    /// particle type. Where there are more than
+    /// ``optimal_damping_maximum_fillings``, ``filled_evenly`` is set and
+    /// ``wide`` tells what stands in for them.
     SkeletonOccupations skeleton_occupations_(
         const OrbitalEnergies<Tbase> & orbital_energies,
-        bool & filled_evenly) const {
+        bool & filled_evenly, WideShell wide = WideShell::Even) const {
       const auto fillings = aufbau_fillings_(orbital_energies);
       const size_t limit = (size_t) std::max(
           0, optimal_damping_maximum_fillings_.get());
@@ -2649,12 +2647,23 @@ namespace OpenOrbitalOptimizer {
         skeletons.push_back(HelperRoutines::vertex_skeletons<Tbase>(
             fillings[iparticle], occupation_change_threshold_, limit,
             evenly_filled));
-        if(evenly_filled > 0) {
-          filled_evenly = true;
-          log_(5, "Particle type %i: more than %i ways to fill the "
-                  "degenerate orbitals, occupying them evenly.\n",
-               (int) iparticle, (int) limit);
+        if(evenly_filled == 0) continue;
+        if(wide == WideShell::InOrder) {
+          skeletons.back() = {fill_in_order_(orbital_energies, iparticle)};
+          continue;
         }
+        filled_evenly = true;
+        log_(5, "Particle type %i: more than %i ways to fill the "
+                "degenerate orbitals, occupying them evenly.\n",
+             (int) iparticle, (int) limit);
+        if(wide == WideShell::Even) continue;
+        auto ordered = fill_in_order_(orbital_energies, iparticle);
+        bool same = true;
+        for(size_t iblock = 0; iblock < ordered.size(); iblock++)
+          same = same && (ordered[iblock].size() == 0
+            || (ordered[iblock] - skeletons.back()[0][iblock])
+                 .cwiseAbs().maxCoeff() <= occupation_change_threshold_);
+        if(!same) skeletons.back().push_back(std::move(ordered));
       }
       return skeletons;
     }
@@ -6579,6 +6588,26 @@ namespace OpenOrbitalOptimizer {
       return best_energy;
     }
 
+    /// Compare the even filling of a shell too wide to search to the
+    /// filling in order of energy, with the orbitals relaxed at it, and
+    /// move there if that is lower. The even filling can be stationary by
+    /// symmetry without being a minimum, and no step that follows the
+    /// gradient leaves it then.
+    void leave_even_filling_(const AllowedMethods & allowed) {
+      const HistorySnapshot snapshot = save_history_();
+      const Tbase even_energy = get_energy();
+      const auto diagonalized = compute_orbitals(get_fock_matrix());
+      initialize_with_orbitals(diagonalized.first,
+                               update_occupations(diagonalized.second));
+      relax_orbitals_at_fixed_occupations_(allowed);
+      const Tbase change = get_energy() - even_energy;
+      const bool lower = change < -minimum_useful_descent_();
+      log_(5, "Aufbau cleanup: filling the degenerate orbitals in order"
+              " instead of evenly changes the energy by %e, %s.\n",
+           (double) change, lower ? "accepted" : "rejected");
+      if(!lower) restore_history_(snapshot);
+    }
+
     /// Replace the converged iterate's occupations with an Aufbau
     /// filling, relaxing the orbitals at those occupations before
     /// judging whether the swap was worth making.
@@ -6797,7 +6826,9 @@ namespace OpenOrbitalOptimizer {
       // belong. The conditions fermi_level_error measures are linear
       // in that displacement and settle it directly -- the same job as
       // this routine's, finished with the instrument that can see it.
-      kkt_occupation_refinement_(allowed);
+      const bool refined = kkt_occupation_refinement_(allowed);
+      if(!refined && has_even_cluster_(skeletons))
+        leave_even_filling_(allowed);
       if(must_stay_converged && !converged()) {
         // The refinement settles the occupations, and moving them is
         // an orbital perturbation: the orbitals that were stationary
@@ -7690,7 +7721,12 @@ namespace OpenOrbitalOptimizer {
           const auto fock = get_fock_matrix();
           orbital_history_.clear();
           clear_diis_caches_();
-          attempt_fock(fock);
+          const auto diagonalized = compute_orbitals(fock);
+          // Orbital rotations cannot change the occupations, so they have
+          // to start from whole numbers.
+          attempt_orbitals_(diagonalized.first, diagonalized.second,
+                            rs.allowed.diis ? WideShell::EvenAndInOrder
+                                            : WideShell::InOrder);
         }
       } else if(guess_filled_evenly_) {
         // Damping can start from the average, but where the orbitals stay
@@ -7698,7 +7734,7 @@ namespace OpenOrbitalOptimizer {
         // whole-number fillings as well.
         const auto diagonalized = compute_orbitals(get_fock_matrix());
         if(fermi_level_degenerate_(diagonalized.second))
-          attempt_fock(get_fock_matrix());
+          attempt_orbitals_(diagonalized.first, diagonalized.second);
       }
 
       // Freeze the roundoff noise floor of the DIIS residual from the

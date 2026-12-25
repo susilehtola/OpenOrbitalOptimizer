@@ -367,46 +367,113 @@ void check_wide_symmetric_shell_is_left() {
   }
 }
 
-/// Two shells in different blocks share two particles, 29/24 and 19/24.
-/// The even guess has no orbital gradient, and a whole-number step from
-/// it raises the energy, so only a damping step leaves it.
-void check_first_step_leaves_the_average() {
-  Vector<double> e0(2), e1(2);
-  e0 << -1.0, 2.0;
-  e1 << -0.5, 2.5;
-  Matrix<double> A = Matrix<double>::Zero(4, 4);
-  A(0, 0) = A(2, 2) = 1.2;
-  Matrix<double> guess = Matrix<double>::Zero(2, 2);
-  guess(0, 0) = -0.5;
-  guess(1, 1) = 2.0;
-  for (const char * methods : {"DIIS + ODA + LBFGS", "DIIS + ODA + ARH",
-                               "ODA + LBFGS", "ODA + CG"}) {
-    auto s = make_diagonal_solver(2 * IndexVector::Ones(1),
-                                  2.0 * Vector<double>::Ones(1), 2.0,
-                                  {e0, e1}, A);
+/// The same where every orbital of the shell mixes with an empty one. A
+/// whole-number filling is then only lower once the orbitals have relaxed,
+/// so the comparison at the start does not find it.
+void check_wide_relaxing_shell_is_left() {
+  const int n = 6;
+  auto run = [&](const char * methods, bool quartic,
+                 const Matrix<double> & guess) {
+    SCFSolver<double, double> s(
+        IndexVector::Ones(1), Vector<double>::Ones(1),
+        3.0 * Vector<double>::Ones(1),
+        [&](const DensityMatrix<double, double> & dm) {
+          const Matrix<double> D = dm.first[0] * dm.second[0].asDiagonal()
+            * dm.first[0].transpose();
+          Matrix<double> F = Matrix<double>::Zero(2 * n, 2 * n);
+          double E = 0.0;
+          for (int i = 0; i < n; ++i) {
+            const double d = D(i, i), x = 2.0 * D(i, n + i);
+            E += -0.5 * d + 0.4 * D(n + i, n + i) + 0.3 * x + 0.9 * x * x;
+            F(i, i) = -0.5;
+            F(n + i, n + i) = 0.4;
+            F(i, n + i) = F(n + i, i) = 0.3 + 1.8 * x;
+            if (quartic) {
+              E -= 0.4 * std::pow(d - 0.5, 4);
+              F(i, i) -= 1.6 * std::pow(d - 0.5, 3);
+            } else {
+              E -= 0.05 * d * d;
+              F(i, i) -= 0.1 * d;
+            }
+          }
+          return FockBuilderReturn<double, double>(E, {F});
+        },
+        {"block"});
     s.set(std::string("verbosity"), 0);
     s.set(std::string("methods"), std::string(methods));
-    s.initialize_with_fock({guess, guess});
-    check_run(s, "first step", methods, -169.0 / 480.0);
+    s.initialize_with_fock({guess});
+    s.run();
+    return s.get_energy();
+  };
+  Vector<double> even(2 * n), ordered(2 * n);
+  for (int i = 0; i < n; ++i) {
+    even(i) = -0.5;
+    ordered(i) = i < n / 2 ? -1.0 : -0.5;
+    even(n + i) = ordered(n + i) = 0.4;
+  }
+  for (bool quartic : {false, true}) {
+    const double expected =
+      run("LBFGS", quartic, Matrix<double>(ordered.asDiagonal()));
+    for (const char * methods : all_methods) {
+      const double energy =
+        run(methods, quartic, Matrix<double>(even.asDiagonal()));
+      std::printf("  wide relaxing shell, %s: E - E0 = %.3e\n", methods,
+                  energy - expected);
+      REQUIRE(energy - expected < 1e-9);
+    }
   }
 }
 
-/// A run that takes no step leaves the guess as it was, so the next one
-/// still has to treat it as one.
+/// Two orbitals in different blocks share two particles. The energy is
+/// -0.2 x^2 + 0.4 x^4, where x is half the difference of their
+/// occupations. The even guess satisfies every convergence criterion and
+/// moving a whole particle raises the energy, but a damping step finds the
+/// minima at x = 1/2 and -1/2.
+void check_first_step_leaves_the_average() {
+  for (const char * methods : {"DIIS + ODA + LBFGS", "DIIS + ODA + ARH",
+                               "ODA + LBFGS", "ODA + CG"}) {
+    SCFSolver<double, double> s(
+        2 * IndexVector::Ones(1), 2.0 * Vector<double>::Ones(2),
+        2.0 * Vector<double>::Ones(1),
+        [](const DensityMatrix<double, double> & dm) {
+          const double x = 0.5 * (dm.second[0](0) - dm.second[1](0));
+          const double slope = -0.4 * x + 1.6 * x * x * x;
+          return FockBuilderReturn<double, double>(
+              -0.2 * x * x + 0.4 * x * x * x * x,
+              {Matrix<double>::Constant(1, 1, 0.5 * slope),
+               Matrix<double>::Constant(1, 1, -0.5 * slope)});
+        },
+        {"first", "second"});
+    s.set(std::string("verbosity"), 0);
+    s.set(std::string("methods"), std::string(methods));
+    s.initialize_with_fock({Matrix<double>::Zero(1, 1),
+                            Matrix<double>::Zero(1, 1)});
+    check_run(s, "first step", methods, -0.025);
+  }
+}
+
+/// A run that takes no step leaves the guess as it was, and so does an
+/// entry that does not replace it, so the next run still has to treat it
+/// as one. The guess is degenerate but the levels it gives are not.
 void check_second_run_leaves_the_average() {
-  const Vector<double> e = Vector<double>::Zero(2);
-  const Matrix<double> A = -0.1 * Matrix<double>::Identity(2, 2);
+  Vector<double> e(2);
+  e << -0.2, 0.0;
   for (const char * methods : {"CG", "LBFGS", "ARH", "DIIS"}) {
     auto s = make_diagonal_solver(IndexVector::Ones(1),
-                                  Vector<double>::Ones(1), 1.0, {e}, A);
+                                  Vector<double>::Ones(1), 1.0, {e},
+                                  Matrix<double>::Zero(2, 2));
     s.set(std::string("verbosity"), 0);
     s.set(std::string("methods"), std::string("ODA + LBFGS"));
     s.initialize_with_fock({Matrix<double>::Zero(2, 2)});
     s.set(std::string("maximum_iterations"), 0);
     s.run();
+    Vector<double> excited(2);
+    excited << 0.0, 1.0;
+    REQUIRE(!s.add_entry({{Matrix<double>::Identity(2, 2)}, {excited}}));
+    REQUIRE(std::abs(s.get_energy() + 0.1) < 1e-12);
     s.set(std::string("maximum_iterations"), 128);
     s.set(std::string("methods"), std::string(methods));
-    check_run(s, "second run", methods, -0.05);
+    check_run(s, "second run", methods, -0.2);
   }
 }
 
@@ -416,6 +483,7 @@ int main() {
   check_lowest_filling_is_found();
   check_coupled_types_are_searched_together();
   check_wide_symmetric_shell_is_left();
+  check_wide_relaxing_shell_is_left();
   check_first_step_leaves_the_average();
   check_second_run_leaves_the_average();
   check_wide_cluster();

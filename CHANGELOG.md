@@ -37,7 +37,11 @@
     - DIIS steps, and the start of runs without ODA, compare the ways to
       fill orbitals that are degenerate at the Fermi level and take the
       lowest in energy, at one Fock build each. Above
-      ``optimal_damping_maximum_fillings`` they are filled evenly.
+      ``optimal_damping_maximum_fillings`` the even filling is compared
+      to the one in order of energy. Runs with orbital rotations only
+      always start from the latter.
+    - A run that ends with such a shell filled evenly checks once whether
+      filling it in order and relaxing the orbitals lowers the energy.
 * The optimal-damping step divides a degenerate Fermi level correctly
   where it could stop short before, and takes fewer Fock builds.
   It searches the fillings directly, instead of first trying the
