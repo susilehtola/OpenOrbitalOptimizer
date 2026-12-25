@@ -17,6 +17,11 @@
   could take forever.
 
 #### Enhancements
+* Runs no longer stall just above the convergence threshold because
+  roundoff decides which energy is lowest. Among energies closer than a
+  tenth of the threshold, a new iterate is also accepted if its orbital
+  or occupation gradient is clearly smaller and the other is not clearly
+  larger.
 * The optimal-damping step divides a degenerate Fermi level correctly
   where it could stop short before, and takes fewer Fock builds.
   It searches the fillings directly, instead of first trying the

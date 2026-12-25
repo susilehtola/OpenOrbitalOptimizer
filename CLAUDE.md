@@ -23,6 +23,7 @@ The library is templated on two types: `SCFSolver<Torb, Tbase>` where `Torb` is 
 - `tests/atomicsolver.hpp` — radial basis abstractions (GTO + STO) used only by `atomtest`.
 - `tests/settings_roundtrip.cpp` — runtime coverage of the string-keyed settings façade: `options()` catalog round-trip, unknown/wrong-type key rejection, `print_settings`, citation, and the log-sink callback.
 - `tests/degenerate_occupations.cpp` — Aufbau cleanup on a Fermi level degenerate across more than two orbitals (polytope dimension > 1), and on one too wide to search, which is occupied evenly.
+- `tests/iterate_selection.cpp` — which history entry becomes the current iterate: a lower energy, or an energy equal to within the noise with a clearly smaller orbital or occupation gradient.
 - `tests/arh_hessian.cpp` — validates ARH curvature-pair conventions against numerically differentiated gradients on a coupled two-particle-type model.
 - `tests/fixed_block_counts.cpp` — verifies that `fixed_number_of_particles_per_block()` pins per-block electron counts across DIIS, ODA, orbital rotations, and post-convergence checks while preserving within-block Aufbau and degeneracy handling.
 - `tests/lowrank_and_eig.cpp` — unit tests for `sym_eig`, `spectral_norm_antihermitian` (including the exact eigensolve fallback on clustered spectra), `apply_expm_antihermitian_lowrank`, zero-GEMM `diis_error_norm` (including verbosity 20/30 diagnostics), and large degenerate-frontier ODA.
@@ -53,7 +54,7 @@ ctest --output-on-failure --test-dir objdir
 
 A pre-existing `objdir/` is checked into the working tree and is the conventional build directory.
 
-Test dependencies (only when `OpenOrbitalOptimizer_BUILD_TESTING=ON`, the default for top-level builds): Armadillo for the compatibility shim, and Libxc, IntegratorXX and nlohmann_json for the atomic driver only. The last three are found quietly: without them the driver and its four runs are skipped and the remaining 22 tests still configure, build and pass. CI installs them via conda-forge.
+Test dependencies (only when `OpenOrbitalOptimizer_BUILD_TESTING=ON`, the default for top-level builds): Armadillo for the compatibility shim, and Libxc, IntegratorXX and nlohmann_json for the atomic driver only. The last three are found quietly: without them the driver and its four runs are skipped and the remaining 23 tests still configure, build and pass. CI installs them via conda-forge.
 
 Tests are labelled by tier, so a subset can be run on its own:
 ```bash
@@ -69,7 +70,7 @@ CTest targets defined in `tests/CMakeLists.txt`:
 - `openorbopt/atomtest/run1` — closed-shell oxygen with PBE/cc-pVDZ.
 - `openorbopt/atomtest/run2` — open-shell oxygen (M=3) with PBE/cc-pVDZ.
 - `openorbopt/atomtest/iron-unrestricted`, `openorbopt/atomtest/iron-restricted` — transition-metal fractional-occupation tests with `ODA + ARH`.
-- `openorbopt/settings/roundtrip`, `openorbopt/degenerate-occupations`, `openorbopt/occupation-probe-bounds`, `openorbopt/polytope-and-weight-bounds`, `openorbopt/configuration-search-and-filling`, `openorbopt/arh-hessian`, `openorbopt/fixed-block-counts`, `openorbopt/lowrank-eig`, `openorbopt/parallel-determinism` — standalone solver unit and determinism tests.
+- `openorbopt/settings/roundtrip`, `openorbopt/degenerate-occupations`, `openorbopt/iterate-selection`, `openorbopt/occupation-probe-bounds`, `openorbopt/polytope-and-weight-bounds`, `openorbopt/configuration-search-and-filling`, `openorbopt/arh-hessian`, `openorbopt/fixed-block-counts`, `openorbopt/lowrank-eig`, `openorbopt/parallel-determinism` — standalone solver unit and determinism tests.
 - `openorbopt/unit/polytope-qp`, `openorbopt/unit/simplex-weights`, `openorbopt/unit/skeletons`, `openorbopt/unit/occupation-newton` — kernel unit tests, each compiled against a single stateless header.
 - `openorbopt/cmake/subproject`, `openorbopt/cmake/package` — configure, build and run `tests/cmake/consumer` against this tree.
 - `openorbopt/armadillo-storage-order` — the shim's storage-order contract, compiled with `EIGEN_DEFAULT_TO_ROW_MAJOR`.
