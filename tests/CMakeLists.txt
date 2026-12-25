@@ -285,6 +285,23 @@ endif()
     COMMAND $<TARGET_FILE:openorbopt-fractional-minimiser>
   )
 
+  # The model energies the tests share, and a program that compares solver
+  # settings on them. The program is built so that it keeps compiling, but
+  # not run.
+  foreach(program IN ITEMS energies benchmark)
+    add_executable(openorbopt-model-${program} model_${program}.cpp)
+    target_link_libraries(
+      openorbopt-model-${program}
+      PRIVATE
+      OpenOrbitalOptimizer::OpenOrbitalOptimizer
+    )
+    openorbopt_apply_test_options(openorbopt-model-${program})
+  endforeach()
+  add_test(
+    NAME openorbopt/model-energies
+    COMMAND $<TARGET_FILE:openorbopt-model-energies>
+  )
+
   # Conventions of the ARH curvature pairs, checked against
   # numerically differentiated gradients on a model whose two particle
   # types are coupled.
@@ -695,6 +712,7 @@ openorbopt_label_tests(integration
   openorbopt/occupation-probe-bounds
   openorbopt/polytope-and-weight-bounds
   openorbopt/fractional-minimiser
+  openorbopt/model-energies
   openorbopt/configuration-search-and-filling
   openorbopt/arh-hessian
   openorbopt/fixed-block-counts
