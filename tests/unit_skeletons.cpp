@@ -27,9 +27,10 @@ using OpenOrbitalOptimizer::Index;
 using OpenOrbitalOptimizer::Vector;
 using OpenOrbitalOptimizer::HelperRoutines::AufbauFilling;
 using OpenOrbitalOptimizer::HelperRoutines::enumerate_cluster_vertices;
-using OpenOrbitalOptimizer::HelperRoutines::mean_skeleton;
-using OpenOrbitalOptimizer::HelperRoutines::proportional_skeleton;
 using OpenOrbitalOptimizer::HelperRoutines::vertex_skeletons;
+
+/// Receives the number of clusters left undivided
+size_t even_clusters = 0;
 
 template <class T> using Fills = std::vector<std::vector<T>>;
 
@@ -46,7 +47,7 @@ Fills<T> enumerate(const std::vector<T> & capacities, T particles, T tol) {
   for (T c : capacities) total += c;
   Fills<T> vertices;
   enumerate_cluster_vertices(
-      capacities, particles, total, tol,
+      capacities, particles, total, tol, /*max_vertices=*/0,
       [&](const std::vector<T> & fills) { vertices.push_back(fills); });
   return vertices;
 }
@@ -144,7 +145,7 @@ AufbauFilling<double> two_cluster_filling() {
 void check_product() {
   std::printf("Product over clusters\n");
   const auto filling = two_cluster_filling();
-  const auto skeletons = vertex_skeletons(filling, 1e-6);
+  const auto skeletons = vertex_skeletons(filling, 1e-6, 0, even_clusters);
   // 3 ways to place a pair, times 3 * 2 ways to place a pair and a single
   REQUIRE(skeletons.size() == 18);
   for (const auto & s : skeletons) {
@@ -162,10 +163,44 @@ void check_product() {
               || skeletons[i][1] != skeletons[j][1]);
 
   // With equal capacities the even filling is the mean of the vertices.
-  const auto even = proportional_skeleton(filling);
-  const auto mean = mean_skeleton(skeletons);
-  for (size_t b = 0; b < 2; ++b)
-    REQUIRE((even[b] - mean[b]).cwiseAbs().maxCoeff() < 1e-12);
+  const auto even = vertex_skeletons(filling, 1e-6, 1, even_clusters);
+  for (size_t b = 0; b < 2; ++b) {
+    Vector<double> mean = Vector<double>::Zero(skeletons[0][b].size());
+    for (const auto & s : skeletons) mean += s[b] / double(skeletons.size());
+    REQUIRE((even[0][b] - mean).cwiseAbs().maxCoeff() < 1e-12);
+  }
+}
+
+/// A cluster with more fillings than allowed is occupied evenly, without
+/// listing them first: thirty orbitals sharing ten particles have thirty
+/// million.
+void check_limit() {
+  std::printf("Limit on the number of fillings\n");
+  AufbauFilling<double> wide;
+  wide.closed = {Vector<double>::Zero(30)};
+  AufbauFilling<double>::Cluster cluster;
+  for (Index i = 0; i < 30; ++i) cluster.orbitals.push_back({0, i, 1.0});
+  cluster.particles = 10.0;
+  cluster.total_capacity = 30.0;
+  wide.clusters = {cluster};
+  const auto even = vertex_skeletons(wide, 1e-6, 35, even_clusters);
+  REQUIRE(even_clusters == 1);
+  REQUIRE(even.size() == 1);
+  REQUIRE((even[0][0].array() - 1.0 / 3.0).abs().maxCoeff() < 1e-12);
+
+  // The 3 and 6 fillings of the two clusters multiply to 18
+  const auto filling = two_cluster_filling();
+  REQUIRE(vertex_skeletons(filling, 1e-6, 18, even_clusters).size() == 18);
+  REQUIRE(even_clusters == 0);
+  const auto first = vertex_skeletons(filling, 1e-6, 17, even_clusters);
+  REQUIRE(even_clusters == 1);
+  REQUIRE(first.size() == 3);
+  for (const auto & s : first) {
+    REQUIRE(std::abs(s[1](1) - 1.0) < 1e-12);
+    REQUIRE(std::abs(s[1].sum() - 5.0) < 1e-12);
+  }
+  REQUIRE(vertex_skeletons(filling, 1e-6, 1, even_clusters).size() == 1);
+  REQUIRE(even_clusters == 2);
 }
 
 void check_unequal_proportional() {
@@ -177,20 +212,20 @@ void check_unequal_proportional() {
   cluster.particles = 4.0;
   cluster.total_capacity = 8.0;
   filling.clusters = {cluster};
-  const auto even = proportional_skeleton(filling);
-  REQUIRE(std::abs(even[0](0) - 1.0) < 1e-12);
-  REQUIRE(std::abs(even[1](0) - 3.0) < 1e-12);
+  const auto even = vertex_skeletons(filling, 1e-6, 1, even_clusters);
+  REQUIRE(even.size() == 1);
+  REQUIRE(std::abs(even[0][0](0) - 1.0) < 1e-12);
+  REQUIRE(std::abs(even[0][1](0) - 3.0) < 1e-12);
 }
 
 void check_no_cluster() {
   std::printf("Fillings without a cluster or without particles\n");
   AufbauFilling<double> filling;
-  REQUIRE(vertex_skeletons(filling, 1e-6).empty());
+  REQUIRE(vertex_skeletons(filling, 1e-6, 0, even_clusters).empty());
   filling.closed = {Vector<double>::Constant(2, 1.0)};
-  const auto skeletons = vertex_skeletons(filling, 1e-6);
+  const auto skeletons = vertex_skeletons(filling, 1e-6, 0, even_clusters);
   REQUIRE(skeletons.size() == 1);
   REQUIRE(skeletons[0][0] == filling.closed[0]);
-  REQUIRE(proportional_skeleton(filling)[0] == filling.closed[0]);
 }
 
 /// Particle numbers about ``tol`` short of a full orbital, where partial
@@ -205,7 +240,7 @@ void check_tolerance_boundary() {
   cluster.particles = 0.75;
   cluster.total_capacity = 2.0;
   filling.clusters = {cluster};
-  const auto skeletons = vertex_skeletons(filling, tol);
+  const auto skeletons = vertex_skeletons(filling, tol, 0, even_clusters);
   REQUIRE(skeletons.size() == 2);
   for (const auto & s : skeletons)
     REQUIRE(std::abs(s[0].sum() - 0.75) < 1e-12);
@@ -228,7 +263,7 @@ void check_tolerance_boundary() {
   cluster.particles = 0.29900000000000004;
   cluster.total_capacity = 3 * 0.1;
   filling.clusters = {cluster};
-  const auto even = vertex_skeletons(filling, 0.001);
+  const auto even = vertex_skeletons(filling, 0.001, 0, even_clusters);
   REQUIRE(even.size() == 1);
   if (!even.empty())
     REQUIRE(std::abs(even[0][0].sum() - 0.29900000000000004) < 1e-12);
@@ -241,6 +276,7 @@ int main() {
   check_all_vertices<float>("float");
   check_large_cluster();
   check_product();
+  check_limit();
   check_unequal_proportional();
   check_no_cluster();
   check_tolerance_boundary();

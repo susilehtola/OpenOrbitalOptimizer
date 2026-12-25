@@ -558,9 +558,9 @@ void test_diis_norm_and_diagnostics(const char * label) {
 void test_large_degenerate_oda() {
   // Regression test for a near-degenerate frontier wider than 63 orbitals:
   // 75 orbitals (5 deeply bound + 70 near-degenerate frontier orbitals) with
-  // 20 particles (15 sharing the 70-orbital frontier). Exercises the collapsed
-  // ODA pass without bitmask enumeration, verifying it descends without
-  // throwing and preserves particle number.
+  // 20 particles (15 sharing the 70-orbital frontier). They have too
+  // many fillings to search, so the ODA step occupies them evenly; it has
+  // to descend without throwing and preserve the particle number.
   const Index N = 75;
   IndexVector bpp(1);
   bpp(0) = 1;

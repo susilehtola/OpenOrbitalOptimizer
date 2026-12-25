@@ -294,18 +294,20 @@ void check_search_relaxes_only_its_start() {
 
 /// When the cleanup leaves the gradient above the threshold it relaxes
 /// the orbitals again, in up to four passes. At the roundoff floor a pass
-/// accepts no step and changes nothing, and the passes after it must not
-/// ask for the same builds again.
+/// accepts no step and changes nothing, and has to be the last. It can
+/// itself repeat the failed step that ended the pass before it, so no
+/// build may be asked for more than twice. Which runs get there is
+/// decided by roundoff, so this goes through a range of them.
 void check_recovery_passes_do_not_repeat() {
-  struct Case { int n_orbital; const char * methods; int start; };
   int entered = 0, builds = 0, repeats = 0;
-  for (const Case & c : {Case{3, "ODA + LBFGS", 0}, Case{4, "ODA + LBFGS", 1},
-                         Case{5, "ODA + LBFGS", 3}, Case{6, "ODA + ARH", 2}}) {
+  for (int n_orbital : {3, 4, 5, 6})
+  for (double u : {0.1, 1.0})
+  for (int start = 1; start <= 6; ++start) {
     BuilderWitness witness;
-    auto s = make_solver(c.n_orbital, /*n_particles=*/2.0, /*u=*/1.0,
+    auto s = make_solver(n_orbital, /*n_particles=*/2.0, u,
                          /*max_occ=*/1.0, witness);
     s.set(std::string("verbosity"), 5);
-    s.set(std::string("methods"), std::string(c.methods));
+    s.set(std::string("methods"), std::string("ODA + LBFGS"));
     // Close enough to roundoff for the line search to run out of descent
     s.set(std::string("convergence_threshold"), 1e-9);
     size_t first = 0;
@@ -316,28 +318,120 @@ void check_recovery_passes_do_not_repeat() {
       } else if (msg.find("cleanup: gradient now") != std::string::npos) {
         const auto & seen = witness.requests;
         builds += (int) (seen.size() - first);
-        for (size_t i = first; i < seen.size(); ++i)
+        for (size_t i = first; i < seen.size(); ++i) {
+          int before = 0;
           for (size_t j = first; j < i; ++j)
             if (seen[i].first[0] == seen[j].first[0]
-                && seen[i].second[0] == seen[j].second[0]) {
-              ++repeats;
-              break;
-            }
+                && seen[i].second[0] == seen[j].second[0])
+              ++before;
+          if (before > 1) ++repeats;
+        }
       }
     });
-    Matrix<double> guess = Matrix<double>::Constant(c.n_orbital, c.n_orbital,
-                                                    -1.0);
-    guess.diagonal().setZero();
-    if (c.start > 0)
-      for (int p = 0; p < c.n_orbital; ++p)
-        for (int q = 0; q < c.n_orbital; ++q)
-          guess(p, q) = std::cos(c.start * (p + 1.0) * (q + 1.0));
+    Matrix<double> guess(n_orbital, n_orbital);
+    for (int p = 0; p < n_orbital; ++p)
+      for (int q = 0; q < n_orbital; ++q)
+        guess(p, q) = std::cos(start * (p + 1.0) * (q + 1.0));
     s.initialize_with_fock({guess});
     s.run();
   }
   std::printf("  gradient recovery: entered %d times, %d builds, %d "
-              "repeated\n", entered, builds, repeats);
+              "asked for more than twice\n", entered, builds, repeats);
+  REQUIRE(entered > 0);
   REQUIRE(repeats == 0);
+}
+
+/// The damping step has to find how the particles of a degenerate
+/// cluster are divided, not stop at the even division it may try first.
+/// Five orbitals leave a cluster small enough to go straight to its
+/// vertices, six leave one that tries the even division. The energy is
+/// convex in the density, so every run has the same minimum.
+void check_damping_divides_the_cluster() {
+  for (int n_orbital : {5, 6}) {
+    for (const char * methods : {"ODA + LBFGS", "ODA + CG"})
+      for (int start : {1, 2, 3}) {
+        double energy[2];
+        for (int reference : {0, 1}) {
+          BuilderWitness witness;
+          auto s = make_solver(n_orbital, /*n_particles=*/2.0, /*u=*/0.1,
+                               /*max_occ=*/1.0, witness);
+          s.set(std::string("verbosity"), 0);
+          s.set(std::string("methods"),
+                std::string(reference ? "ODA + ARH" : methods));
+          Matrix<double> guess(n_orbital, n_orbital);
+          for (int p = 0; p < n_orbital; ++p)
+            for (int q = 0; q < n_orbital; ++q)
+              guess(p, q) = std::cos(start * (p + 1.0) * (q + 1.0));
+          s.initialize_with_fock({guess});
+          s.run();
+          REQUIRE(s.converged());
+          energy[reference] = s.get_energy();
+        }
+        std::printf("  cluster division, %s n_orbital=%d start=%d: "
+                    "dE = %.3e\n", methods, n_orbital, start,
+                    energy[0] - energy[1]);
+        REQUIRE(std::abs(energy[0] - energy[1]) < 1e-7);
+      }
+  }
+}
+
+/// The even division counts only if the damping step moves towards it.
+/// Here a second particle type without a degenerate cluster relaxes
+/// slowly enough to lower the energy step after step on its own, and the
+/// cluster next to it has to be divided all the same.
+void check_damping_divides_the_cluster_beside_another_type() {
+  const int n_chain = 12, n_cluster = 6;
+  Matrix<double> chain = Matrix<double>::Zero(n_chain, n_chain);
+  for (int p = 0; p < n_chain; ++p) {
+    chain(p, p) = 0.05 * p;
+    if (p > 0) chain(p, p - 1) = chain(p - 1, p) = -0.03;
+  }
+  const int start = 4;
+  auto make_guess = [](int n_orbital) {
+    Matrix<double> guess(n_orbital, n_orbital);
+    for (int p = 0; p < n_orbital; ++p)
+      for (int q = 0; q < n_orbital; ++q)
+        guess(p, q) = std::cos(start * (p + 1.0) * (q + 1.0));
+    return guess;
+  };
+
+  double reference = 0.0;
+  for (const char * methods : {"ODA + ARH", "ODA + LBFGS", "ODA + CG"}) {
+    BuilderWitness chain_witness, cluster_witness;
+    auto chain_builder =
+      make_fock_builder(n_chain, chain, /*u=*/0.4, /*max_occ=*/1.0,
+                        /*n_particles=*/1.0, chain_witness);
+    auto cluster_builder =
+      make_fock_builder(n_cluster, make_core_hamiltonian(n_cluster),
+                        /*u=*/0.1, /*max_occ=*/1.0, /*n_particles=*/2.0,
+                        cluster_witness);
+    // The two types do not interact, so the energy is the sum
+    FockBuilder<double, double> builder =
+      [&](const DensityMatrix<double, double> & dm) {
+        auto a = chain_builder({{dm.first[0]}, {dm.second[0]}});
+        auto b = cluster_builder({{dm.first[1]}, {dm.second[1]}});
+        return FockBuilderReturn<double, double>{
+            a.first + b.first, {a.second[0], b.second[0]}};
+      };
+
+    IndexVector blocks_per_particle = IndexVector::Ones(2);
+    Vector<double> maxocc = Vector<double>::Ones(2);
+    Vector<double> nparticles(2);
+    nparticles << 1.0, 2.0;
+    SCFSolver<double, double> s(blocks_per_particle, maxocc, nparticles,
+                                builder, {"chain", "cluster"});
+    s.set(std::string("verbosity"), 0);
+    s.set(std::string("methods"), std::string(methods));
+    s.initialize_with_fock({make_guess(n_chain), make_guess(n_cluster)});
+    s.run();
+    if (std::string(methods) == "ODA + ARH")
+      reference = s.get_energy();
+    std::printf("  cluster beside another type, %s: %d builds, "
+                "dE = %.3e\n", methods, cluster_witness.calls,
+                s.get_energy() - reference);
+    REQUIRE(s.converged());
+    REQUIRE(std::abs(s.get_energy() - reference) < 1e-7);
+  }
 }
 
 }  // namespace
@@ -667,6 +761,8 @@ int main() {
   check_vertices_are_built_once();
   check_search_relaxes_only_its_start();
   check_recovery_passes_do_not_repeat();
+  check_damping_divides_the_cluster();
+  check_damping_divides_the_cluster_beside_another_type();
 
   if (ooo_test::failures) {
     std::printf("%i checks failed\n", ooo_test::failures);
