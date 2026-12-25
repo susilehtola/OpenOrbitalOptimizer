@@ -1015,9 +1015,10 @@ namespace OpenOrbitalOptimizer {
   };
 
   template &lt;class Tbase, class Emit&gt;
-  void enumerate_cluster_vertices(const std::vector&lt;Tbase&gt; &amp; capacities,
+  bool enumerate_cluster_vertices(const std::vector&lt;Tbase&gt; &amp; capacities,
                                   Tbase particles, Tbase total_capacity,
-                                  Tbase tol, Emit &amp;&amp; emit) {
+                                  Tbase tol, size_t max_vertices,
+                                  Emit &amp;&amp; emit) {
     const size_t N_group = capacities.size();
     const Tbase qstep = std::max(
         tol, Tbase(1e-12) * std::max(Tbase(1), total_capacity));
@@ -1032,12 +1033,17 @@ namespace OpenOrbitalOptimizer {
     };
     std::unordered_set&lt;std::vector&lt;long long&gt;, VecLongHash&gt; seen_fills;
     std::vector&lt;long long&gt; qkey(N_group);
+    bool complete = true;
 
     auto try_emit = [&amp;](const std::vector&lt;Tbase&gt; &amp; fills) {
       for(size_t k = 0; k &lt; N_group; k++)
         qkey[k] = std::llround(static_cast&lt;double&gt;(fills[k] / qstep));
       if(!seen_fills.insert(qkey).second)
         return;
+      if(max_vertices &gt; 0 &amp;&amp; seen_fills.size() &gt; max_vertices) {
+        complete = false;
+        return;
+      }
       emit(fills);
     };
 
@@ -1050,6 +1056,8 @@ namespace OpenOrbitalOptimizer {
 
     auto dfs = [&amp;](auto &amp;&amp; self, size_t idx, Tbase filled,
                    Tbase max_excl_cap) -&gt; void {
+      if(!complete)
+        return;
       if(idx == 0) {
         const Tbase residual = particles - filled;
         if(std::abs(residual) &lt; tol) {
@@ -1093,24 +1101,15 @@ namespace OpenOrbitalOptimizer {
       }
     };
     dfs(dfs, N_group, Tbase(0), Tbase(0));
-  }
-
-  template &lt;class Tbase&gt;
-  std::vector&lt;Vector&lt;Tbase&gt;&gt; proportional_skeleton(
-      const AufbauFilling&lt;Tbase&gt; &amp; filling) {
-    auto occupations = filling.closed;
-    for(const auto &amp; cluster : filling.clusters) {
-      const Tbase fraction = cluster.particles / cluster.total_capacity;
-      for(const auto &amp; orbital : cluster.orbitals)
-        occupations[orbital.block](orbital.index) = orbital.capacity * fraction;
-    }
-    return occupations;
+    return complete;
   }
 
   template &lt;class Tbase&gt;
   std::vector&lt;std::vector&lt;Vector&lt;Tbase&gt;&gt;&gt; vertex_skeletons(
-      const AufbauFilling&lt;Tbase&gt; &amp; filling, Tbase tol) {
+      const AufbauFilling&lt;Tbase&gt; &amp; filling, Tbase tol,
+      size_t max_skeletons, size_t &amp; evenly_filled) {
     std::vector&lt;std::vector&lt;Vector&lt;Tbase&gt;&gt;&gt; skeletons;
+    evenly_filled = 0;
     if(filling.closed.empty())
       return skeletons;
     skeletons.push_back(filling.closed);
@@ -1120,12 +1119,19 @@ namespace OpenOrbitalOptimizer {
       for(const auto &amp; orbital : cluster.orbitals)
         capacities.push_back(orbital.capacity);
       std::vector&lt;std::vector&lt;Tbase&gt;&gt; vertices;
-      enumerate_cluster_vertices(
-          capacities, cluster.particles, cluster.total_capacity, tol,
-          [&amp;](const std::vector&lt;Tbase&gt; &amp; fills) { vertices.push_back(fills); });
+      // The product so far is within the limit, so this is at least one
+      const size_t max_vertices = max_skeletons / skeletons.size();
+      if(!enumerate_cluster_vertices(
+             capacities, cluster.particles, cluster.total_capacity, tol,
+             max_vertices, [&amp;](const std::vector&lt;Tbase&gt; &amp; fills) {
+               vertices.push_back(fills);
+             })) {
+        vertices.clear();
+        evenly_filled++;
+      }
       // A particle number within roundoff of ``tol`` from a full orbital
       // can fall between the partial and the full fillings. Spread the
-      // particles evenly then, rather than lose them.
+      // particles evenly then too, rather than lose them.
       if(vertices.empty()) {
         const Tbase fraction = cluster.particles / cluster.total_capacity;
         for(Tbase &amp; capacity : capacities)
@@ -1148,18 +1154,6 @@ namespace OpenOrbitalOptimizer {
       skeletons = std::move(extended);
     }
     return skeletons;
-  }
-
-  template &lt;class Tbase&gt;
-  std::vector&lt;Vector&lt;Tbase&gt;&gt; mean_skeleton(
-      const std::vector&lt;std::vector&lt;Vector&lt;Tbase&gt;&gt;&gt; &amp; skeletons) {
-    auto mean = skeletons[0];
-    for(size_t s = 1; s &lt; skeletons.size(); s++)
-      for(size_t b = 0; b &lt; mean.size(); b++)
-        mean[b] += skeletons[s][b];
-    for(size_t b = 0; b &lt; mean.size(); b++)
-      mean[b] /= Tbase(skeletons.size());
-    return mean;
   }
 
   } // namespace HelperRoutines

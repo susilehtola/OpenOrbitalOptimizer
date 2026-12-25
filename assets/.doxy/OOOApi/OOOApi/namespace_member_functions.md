@@ -44,15 +44,9 @@
 * **join\_columns** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))
 
 
-## m
-
-* **mean\_skeleton** ([**OpenOrbitalOptimizer::HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md))
-
-
 ## p
 
 * **project\_onto\_unit\_simplex** ([**OpenOrbitalOptimizer::HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md))
-* **proportional\_skeleton** ([**OpenOrbitalOptimizer::HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md))
 
 
 ## s

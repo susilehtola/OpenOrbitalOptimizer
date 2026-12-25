@@ -1337,8 +1337,19 @@
   can still be used from older versions.
 
 #### New Features
+* ``optimal_damping_maximum_fillings`` sets how many ways of filling the
+  degenerate orbitals at the Fermi level the optimal-damping step
+  searches over, 10 by default for each particle type. Beyond that the
+  orbitals are occupied evenly, and the Aufbau cleanup settles the
+  occupations once the orbitals have converged. Many degenerate orbitals usually come
+  from a crude guess, and listing the fillings of a few tens of them
+  could take forever.
 
 #### Enhancements
+* The optimal-damping step divides a degenerate Fermi level correctly
+  where it could stop short before, and takes fewer Fock builds.
+  It searches the fillings directly, instead of first trying the
+  particles spread evenly over the degenerate orbitals.
 * The Aufbau cleanup no longer relaxes the orbitals at a corner of the
   occupation polytope when ``relaxed_occupation_refinements`` is zero,
   its default. The corner is only needed by the refinement walk. The

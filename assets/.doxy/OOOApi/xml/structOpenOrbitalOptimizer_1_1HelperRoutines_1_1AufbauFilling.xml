@@ -46,7 +46,7 @@
     </briefdescription>
     <detaileddescription>
 <para>The Aufbau filling of one particle type, with the degenerate clusters the Fermi level lands in left open.</para>
-<para>How the particles of a cluster are shared among its orbitals is what the optimal-damping step searches over, so this records the cluster rather than a choice: <computeroutput>vertex_skeletons</computeroutput> lists every extremal way to fill it, <computeroutput>proportional_skeleton</computeroutput> spreads the particles evenly. </para>
+<para>How the particles of a cluster are shared among its orbitals is what the optimal-damping step searches over, so this records the cluster rather than a choice: <computeroutput>vertex_skeletons</computeroutput> lists every extremal way to fill it, or spreads the particles evenly if there are too many. </para>
     </detaileddescription>
     <location file="openorbitaloptimizer/skeletons.hpp" line="34" column="3" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="34" bodyend="51"/>
     <listofallmembers>

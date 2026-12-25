@@ -330,7 +330,7 @@
         </inbodydescription>
         <location file="openorbitaloptimizer/simplex_weights.hpp" line="46" column="16" bodyfile="openorbitaloptimizer/simplex_weights.hpp" bodystart="46" bodyend="203"/>
       </memberdef>
-      <memberdef kind="function" id="skeletons_8hpp_1a89702e7370ca2e7160d7ed8b78b2a565" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+      <memberdef kind="function" id="skeletons_8hpp_1a55d6496ba3d7277cebd4fab6e52f9772" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
           <param>
             <type>class Tbase</type>
@@ -339,9 +339,9 @@
             <type>class Emit</type>
           </param>
         </templateparamlist>
-        <type>void</type>
-        <definition>void OpenOrbitalOptimizer::HelperRoutines::enumerate_cluster_vertices</definition>
-        <argsstring>(const std::vector&lt; Tbase &gt; &amp;capacities, Tbase particles, Tbase total_capacity, Tbase tol, Emit &amp;&amp;emit)</argsstring>
+        <type>bool</type>
+        <definition>bool OpenOrbitalOptimizer::HelperRoutines::enumerate_cluster_vertices</definition>
+        <argsstring>(const std::vector&lt; Tbase &gt; &amp;capacities, Tbase particles, Tbase total_capacity, Tbase tol, size_t max_vertices, Emit &amp;&amp;emit)</argsstring>
         <name>enumerate_cluster_vertices</name>
         <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::enumerate_cluster_vertices</qualifiedname>
         <param>
@@ -361,6 +361,10 @@
           <declname>tol</declname>
         </param>
         <param>
+          <type>size_t</type>
+          <declname>max_vertices</declname>
+        </param>
+        <param>
           <type>Emit &amp;&amp;</type>
           <declname>emit</declname>
         </param>
@@ -368,37 +372,14 @@
         </briefdescription>
         <detaileddescription>
 <para>Enumerate the extremal vertices of a single degenerate cluster&apos;s filling polytope V = { n in R^N : 0 &lt;= n_k &lt;= c_k, sum_k n_k = m } via branch-and-bound DFS with O(K * N_group) compact-key deduplication (no 63-orbital bitmask ceiling, no O(K^2) full-block comparisons). Each vertex has a subset S fully filled (n_k = c_k) and at most one residual index carrying m - sum_{k in S} c_k.</para>
-<para><computeroutput>emit</computeroutput> is called with the occupations of each vertex. Two occupations closer than <computeroutput>tol</computeroutput> count as equal. </para>
+<para><computeroutput>emit</computeroutput> is called with the occupations of each vertex. Two occupations closer than <computeroutput>tol</computeroutput> count as equal.</para>
+<para>Their number grows combinatorially with the size of the cluster, so the walk gives up, returning false, once there turn out to be more than <computeroutput>max_vertices</computeroutput> of them. Zero means no limit. </para>
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/skeletons.hpp" line="63" column="8" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="63" bodyend="141"/>
+        <location file="openorbitaloptimizer/skeletons.hpp" line="67" column="8" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="67" bodyend="154"/>
       </memberdef>
-      <memberdef kind="function" id="skeletons_8hpp_1a5fb6ae8c828c37090e78ec310f2b0e14" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
-        <templateparamlist>
-          <param>
-            <type>class Tbase</type>
-          </param>
-        </templateparamlist>
-        <type>std::vector&lt; <ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt; &gt;</type>
-        <definition>std::vector&lt; Vector&lt; Tbase &gt; &gt; OpenOrbitalOptimizer::HelperRoutines::proportional_skeleton</definition>
-        <argsstring>(const AufbauFilling&lt; Tbase &gt; &amp;filling)</argsstring>
-        <name>proportional_skeleton</name>
-        <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::proportional_skeleton</qualifiedname>
-        <param>
-          <type>const <ref refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling" kindref="compound">AufbauFilling</ref>&lt; Tbase &gt; &amp;</type>
-          <declname>filling</declname>
-        </param>
-        <briefdescription>
-        </briefdescription>
-        <detaileddescription>
-<para><computeroutput>filling</computeroutput> with the particles of each cluster spread over its orbitals in proportion to their capacities. This lies strictly inside the polytope, conserves the particle number, and coincides with the centroid of the vertices when the capacities are equal. </para>
-        </detaileddescription>
-        <inbodydescription>
-        </inbodydescription>
-        <location file="openorbitaloptimizer/skeletons.hpp" line="148" column="15" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="148" bodyend="157"/>
-      </memberdef>
-      <memberdef kind="function" id="skeletons_8hpp_1a6dbcf0305831a6d33128113b89df14d7" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+      <memberdef kind="function" id="skeletons_8hpp_1a1221858ad5238cb3dcef83514ee94fa9" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
           <param>
             <type>class Tbase</type>
@@ -406,7 +387,7 @@
         </templateparamlist>
         <type>std::vector&lt; std::vector&lt; <ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt; &gt; &gt;</type>
         <definition>std::vector&lt; std::vector&lt; Vector&lt; Tbase &gt; &gt; &gt; OpenOrbitalOptimizer::HelperRoutines::vertex_skeletons</definition>
-        <argsstring>(const AufbauFilling&lt; Tbase &gt; &amp;filling, Tbase tol)</argsstring>
+        <argsstring>(const AufbauFilling&lt; Tbase &gt; &amp;filling, Tbase tol, size_t max_skeletons, size_t &amp;evenly_filled)</argsstring>
         <name>vertex_skeletons</name>
         <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::vertex_skeletons</qualifiedname>
         <param>
@@ -417,38 +398,23 @@
           <type>Tbase</type>
           <declname>tol</declname>
         </param>
-        <briefdescription>
-        </briefdescription>
-        <detaileddescription>
-<para>Every way to fill the clusters of <computeroutput>filling</computeroutput> extremally: the product, over the clusters, of the vertices of each. A filling without clusters has one skeleton, and one without particles none. </para>
-        </detaileddescription>
-        <inbodydescription>
-        </inbodydescription>
-        <location file="openorbitaloptimizer/skeletons.hpp" line="163" column="15" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="163" bodyend="203"/>
-      </memberdef>
-      <memberdef kind="function" id="skeletons_8hpp_1a3be85c616be6592bab122a2604c39984" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
-        <templateparamlist>
-          <param>
-            <type>class Tbase</type>
-          </param>
-        </templateparamlist>
-        <type>std::vector&lt; <ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt; &gt;</type>
-        <definition>std::vector&lt; Vector&lt; Tbase &gt; &gt; OpenOrbitalOptimizer::HelperRoutines::mean_skeleton</definition>
-        <argsstring>(const std::vector&lt; std::vector&lt; Vector&lt; Tbase &gt; &gt; &gt; &amp;skeletons)</argsstring>
-        <name>mean_skeleton</name>
-        <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::mean_skeleton</qualifiedname>
         <param>
-          <type>const std::vector&lt; std::vector&lt; <ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt; &gt; &gt; &amp;</type>
-          <declname>skeletons</declname>
+          <type>size_t</type>
+          <declname>max_skeletons</declname>
+        </param>
+        <param>
+          <type>size_t &amp;</type>
+          <declname>evenly_filled</declname>
         </param>
         <briefdescription>
-<para>Mean of a non-empty set of skeletons. </para>
         </briefdescription>
         <detaileddescription>
+<para>Every way to fill the clusters of <computeroutput>filling</computeroutput> extremally: the product, over the clusters, of the vertices of each. A filling without clusters has one skeleton, and one without particles none.</para>
+<para>A cluster that would take the product beyond <computeroutput>max_skeletons</computeroutput> is not divided; its particles are spread over its orbitals in proportion to their capacities instead. Zero means no limit. <computeroutput>evenly_filled</computeroutput> receives the number of such clusters. </para>
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/skeletons.hpp" line="207" column="15" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="207" bodyend="216"/>
+        <location file="openorbitaloptimizer/skeletons.hpp" line="165" column="15" bodyfile="openorbitaloptimizer/skeletons.hpp" bodystart="165" bodyend="214"/>
       </memberdef>
     </sectiondef>
     <briefdescription>

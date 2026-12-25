@@ -39,7 +39,6 @@
 |  std::map&lt; std::pair&lt; size\_t, size\_t &gt;, Tbase &gt; | [**density\_diff**](#variable-density_diff)  <br> |
 |  std::map&lt; std::pair&lt; size\_t, size\_t &gt;, Tbase &gt; | [**diis\_matrix**](#variable-diis_matrix)  <br> |
 |  OrbitalHistory&lt; Torb, Tbase &gt; | [**history**](#variable-history)  <br> |
-|  bool | [**last\_oda\_collapsed**](#variable-last_oda_collapsed)   = `false`<br> |
 |  LBFGSState | [**lbfgs**](#variable-lbfgs)  <br> |
 |  Tbase | [**old\_energy**](#variable-old_energy)   = `0`<br> |
 |  [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; | [**previous\_direction**](#variable-previous_direction)  <br> |
@@ -148,19 +147,6 @@ std::map<std::pair<size_t, size_t>, Tbase> OpenOrbitalOptimizer::SCFSolver< Torb
 
 ```C++
 OrbitalHistory<Torb, Tbase> OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::HistorySnapshot::history;
-```
-
-
-
-
-<hr>
-
-
-
-### variable last\_oda\_collapsed 
-
-```C++
-bool OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::HistorySnapshot::last_oda_collapsed;
 ```
 
 

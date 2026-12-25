@@ -300,6 +300,11 @@ namespace OpenOrbitalOptimizer {
         "max trust-region refits inside optimal_damping_step after acceptance (0 disables)",
         3};
 
+    Setting<int> optimal_damping_maximum_fillings_{
+        settings_, "optimal_damping_maximum_fillings",
+        "most fillings of a degenerate Fermi level to search before "
+        "occupying it evenly (0 = no limit)", 10};
+
     Setting<int> maximum_iterations_{
         settings_, "maximum_iterations",
         "outer SCF iteration cap", 128};
@@ -490,7 +495,7 @@ namespace OpenOrbitalOptimizer {
     };
     mutable PseudoCanonCache pseudo_canon_cache_;
 
-    bool last_oda_via_collapsed_ = false;
+    bool last_oda_filled_evenly_ = false;
 
     Tbase old_energy_ = Tbase(0);
 
@@ -1787,34 +1792,32 @@ namespace OpenOrbitalOptimizer {
       return add_entry(std::make_pair(new_orbitals, new_occupations));
     }
 
-    bool optimal_damping_step(bool force_full = false) {
+    bool optimal_damping_step() {
       std::pair<DensityMatrix<Torb, Tbase>, FockBuilderReturn<Torb, Tbase>>
         best_evaluated;
-      return optimal_damping_step_(force_full, /*exclude_reference=*/false,
+      return optimal_damping_step_(/*exclude_reference=*/false,
                                    best_evaluated);
     }
 
-    bool optimal_damping_step_(bool force_full,
-                               bool exclude_reference,
+    bool optimal_damping_step_(bool exclude_reference,
                                std::pair<DensityMatrix<Torb, Tbase>,
                                          FockBuilderReturn<Torb, Tbase>>
                                  & best_evaluated) {
       SkeletonOccupations unused_skeletons;
-      return optimal_damping_step_impl_(force_full, exclude_reference,
-                                        best_evaluated, unused_skeletons,
+      return optimal_damping_step_impl_(exclude_reference, best_evaluated,
+                                        unused_skeletons,
                                         /*keep_skeletons=*/false,
                                         /*enumerate_only=*/false);
     }
 
-    bool optimal_damping_step_(bool force_full,
-                               bool exclude_reference,
+    bool optimal_damping_step_(bool exclude_reference,
                                std::pair<DensityMatrix<Torb, Tbase>,
                                          FockBuilderReturn<Torb, Tbase>>
                                  & best_evaluated,
                                SkeletonOccupations & skeletons,
                                bool enumerate_only = false) {
-      return optimal_damping_step_impl_(force_full, exclude_reference,
-                                        best_evaluated, skeletons,
+      return optimal_damping_step_impl_(exclude_reference, best_evaluated,
+                                        skeletons,
                                         /*keep_skeletons=*/true,
                                         enumerate_only);
     }
@@ -1945,8 +1948,7 @@ namespace OpenOrbitalOptimizer {
       return filling;
     }
 
-    bool optimal_damping_step_impl_(bool force_full,
-                                    bool exclude_reference,
+    bool optimal_damping_step_impl_(bool exclude_reference,
                                     std::pair<DensityMatrix<Torb, Tbase>,
                                               FockBuilderReturn<Torb, Tbase>>
                                       & best_evaluated,
@@ -1966,892 +1968,835 @@ namespace OpenOrbitalOptimizer {
       if(exclude_reference)
         reference_orbitals = new_orbitals;
 
-      // Skeleton occupations per particle type: [iparticle][itrial][iblock_within_particle]
       const size_t n_particle_types = number_of_blocks_per_particle_type_.size();
-      SkeletonOccupations full_skeletons(n_particle_types);
-
       const bool reuse_skeletons = keep_skeletons && !skeletons.empty();
-      const bool caller_wants_skeletons = keep_skeletons && skeletons.empty();
-      std::vector<HelperRoutines::AufbauFilling<Tbase>> fillings;
-      if(reuse_skeletons)
-        full_skeletons = skeletons;
-      else
-        fillings = aufbau_fillings_(new_orbital_energies);
-
-      // Lazy full-vertex enumeration, invoked only when force_full,
-      // enumerate_only, or after the collapsed attempt fails to descend.
-      bool full_enumerated = reuse_skeletons;
-      auto enumerate_full_skeletons = [&]() {
-        if(full_enumerated) return;
-        full_enumerated = true;
-        for(size_t iparticle = 0; iparticle < n_particle_types; iparticle++)
-          full_skeletons[iparticle] = HelperRoutines::vertex_skeletons<Tbase>(
-              fillings[iparticle], occupation_change_threshold_);
-      };
+      // Skeleton occupations per particle type: [iparticle][itrial][iblock_within_particle]
+      SkeletonOccupations trial_occupations_per_particle(n_particle_types);
+      last_oda_filled_evenly_ = false;
+      if(reuse_skeletons) {
+        trial_occupations_per_particle = skeletons;
+      } else {
+        const auto fillings = aufbau_fillings_(new_orbital_energies);
+        const size_t limit = (size_t) std::max(
+            0, optimal_damping_maximum_fillings_.get());
+        for(size_t iparticle = 0; iparticle < n_particle_types; iparticle++) {
+          size_t evenly_filled = 0;
+          trial_occupations_per_particle[iparticle] =
+            HelperRoutines::vertex_skeletons<Tbase>(
+              fillings[iparticle], occupation_change_threshold_, limit,
+              evenly_filled);
+          if(evenly_filled > 0) {
+            last_oda_filled_evenly_ = true;
+            log_(5, "Particle type %i: more than %i ways to fill the "
+                    "degenerate orbitals, occupying them evenly.\n",
+                 (int) iparticle, (int) limit);
+          }
+        }
+        if(keep_skeletons)
+          skeletons = trial_occupations_per_particle;
+      }
 
       // Everything past this point evaluates densities. A caller that
       // only wanted to know the shape of the polytope enumerates and stops here.
-      if(enumerate_only) {
-        enumerate_full_skeletons();
-        if(caller_wants_skeletons)
-          skeletons = full_skeletons;
+      if(enumerate_only)
+        return false;
+
+      if(exclude_reference) {
+        // Reparametrise the polytope so the current density drops
+        // out of it. One skeleton is promoted to the lambda = 0
+        // vertex and removed from the axes, which leaves n skeletons
+        // described by n-1 parameters -- the simplex they span,
+        // exactly. Promoting a skeleton without removing it would
+        // describe the same simplex with n parameters, and the extra
+        // one does nothing: raising its lambda while the slack
+        // 1 - sum(lambda) falls moves no density, so the model
+        // Hessian would carry a zero mode and the axis vertex would
+        // cost a Fock build to re-evaluate the reference.
+        //
+        // The polytope keeps its shape, {lambda >= 0,
+        // sum(lambda) <= 1}, so the QP, the cubic rays and the
+        // backoff scaling need no special case. Every vertex is then
+        // an Aufbau filling of one common set of orbitals, so every
+        // point in it is a convex combination of those and has them
+        // as its natural orbitals. Mixing densities that carry
+        // *different* orbitals is what makes natural occupations
+        // depart from Aufbau, and the current density is the only
+        // ingredient that would.
+        for(size_t iparticle = 0;
+            iparticle < trial_occupations_per_particle.size(); iparticle++) {
+          auto & trials = trial_occupations_per_particle[iparticle];
+          if(trials.empty()) continue;
+          const size_t offset = particle_block_offset(iparticle);
+          for(size_t iblock = 0; iblock < trials[0].size(); iblock++)
+            reference_occupations[offset + iblock] = trials[0][iblock];
+          trials.erase(trials.begin());
+        }
+        auto reference_build = evaluate_fock_(
+            std::make_pair(reference_orbitals, reference_occupations));
+        reference_energy = reference_build.first;
+        // The Fock matrix has to move with the energy. Everything
+        // below expands about the reference point: the gradient is
+        // tr(F_orig * (P_i - P_orig)) and the off-diagonal curvature
+        // tr((F_j - F_orig) * (P_i - P_orig)). Leaving F_orig on the
+        // density this vertex replaced pairs one point's energy with
+        // another point's Fock matrix, so the expansion is about
+        // neither of them.
+        reference_fock = reference_build.second;
+        // The promoted vertex is a genuine density; let it compete
+        // for the solution like any other trial this step evaluates.
+        add_entry(std::make_pair(reference_orbitals, reference_occupations),
+                  reference_build);
+        best_evaluated = std::make_pair(
+            std::make_pair(reference_orbitals, reference_occupations),
+            reference_build);
+        log_(5, "Aufbau cleanup: lambda = 0 vertex set to a skeleton, "
+                "energy % .10f\n", (double) (reference_energy));
+      }
+
+      size_t npars = 0;
+      for(auto & trial: trial_occupations_per_particle)
+        npars += trial.size();
+      // Record the polytope dimension so the outer SCF state machine
+      // can size its post-ODA orbital-rotation burst when the user has not overridden
+      // orbital_rotation_steps_after_oda_.
+      last_polytope_dimension_ = npars;
+      log_(5, "%i parameters in optimal damping\n", (int) npars);
+      log_flush_();
+      if(npars==0) {
+        last_active_rotation_count_ = compute_active_rotation_count();
         return false;
       }
 
-      // Skeleton-set attempts. When the full enumeration would yield
-      // more skeletons than there are particle types (i.e. at least
-      // one particle has a degenerate group whose integer occupation
-      // patterns produce multiple vertices), first try a "smudged"
-      // pass with one collapsed skeleton per particle (built lazily in
-      // O(N_group) without enumerating 2^N_group vertices when skeletons
-      // are not reused). Only if the collapsed attempt fails to descend
-      // do we enumerate and run the full-skeleton pass. Trust-region
-      // refits are only enabled on the fallback full-skeleton pass.
-      bool try_collapsed = false;
-      if(!force_full) {
-        if(reuse_skeletons) {
-          size_t full_npars = 0;
-          for(const auto & trial : full_skeletons)
-            full_npars += trial.size();
-          try_collapsed = (full_npars > n_particle_types);
-        } else {
-          for(const auto & filling : fillings)
-            try_collapsed = try_collapsed || !filling.clusters.empty();
-        }
-      }
-      const size_t n_attempts = try_collapsed ? 2 : 1;
+      // Build mixed density from a parameter vector lambda. Per
+      // particle type, the lambda subvector has one entry per skeleton;
+      // the residual (1 - sum) goes to the reference density.
+      auto interpolate_density = [this, exclude_reference, &reference_orbitals, &reference_occupations, &new_orbitals, &trial_occupations_per_particle](const Vector<Tbase> & lambda) {
+        Orbitals<Torb> interp_orbs(reference_orbitals.size());
+        OrbitalOccupations<Tbase> interp_occs(reference_orbitals.size());
 
-      SkeletonOccupations trial_occupations_per_particle(n_particle_types);
-      last_oda_via_collapsed_ = false;
-      bool overall_succ = false;
-      for(size_t iattempt = 0; iattempt < n_attempts && !overall_succ; iattempt++) {
-        const bool this_attempt_is_collapsed = (try_collapsed && iattempt == 0);
-        const bool refits_enabled = (iattempt == n_attempts - 1);
-
-        if(this_attempt_is_collapsed) {
-          if(reuse_skeletons) {
-            trial_occupations_per_particle = full_skeletons;
-            for(auto & trials : trial_occupations_per_particle)
-              if(trials.size() >= 2)
-                trials = { HelperRoutines::mean_skeleton<Tbase>(trials) };
-          } else {
-            trial_occupations_per_particle.assign(n_particle_types, {});
-            for(size_t iparticle = 0; iparticle < n_particle_types; iparticle++)
-              if(!fillings[iparticle].closed.empty())
-                trial_occupations_per_particle[iparticle].push_back(
-                    HelperRoutines::proportional_skeleton<Tbase>(fillings[iparticle]));
-          }
-        } else {
-          enumerate_full_skeletons();
-          if(caller_wants_skeletons)
-            skeletons = full_skeletons;
-          trial_occupations_per_particle = std::move(full_skeletons);
-        }
-
-        if(exclude_reference) {
-          // Reparametrise the polytope so the current density drops
-          // out of it. One skeleton is promoted to the lambda = 0
-          // vertex and removed from the axes, which leaves n skeletons
-          // described by n-1 parameters -- the simplex they span,
-          // exactly. Promoting a skeleton without removing it would
-          // describe the same simplex with n parameters, and the extra
-          // one does nothing: raising its lambda while the slack
-          // 1 - sum(lambda) falls moves no density, so the model
-          // Hessian would carry a zero mode and the axis vertex would
-          // cost a Fock build to re-evaluate the reference.
-          //
-          // The polytope keeps its shape, {lambda >= 0,
-          // sum(lambda) <= 1}, so the QP, the cubic rays and the
-          // backoff scaling need no special case. Every vertex is then
-          // an Aufbau filling of one common set of orbitals, so every
-          // point in it is a convex combination of those and has them
-          // as its natural orbitals. Mixing densities that carry
-          // *different* orbitals is what makes natural occupations
-          // depart from Aufbau, and the current density is the only
-          // ingredient that would.
-          for(size_t iparticle = 0;
-              iparticle < trial_occupations_per_particle.size(); iparticle++) {
-            auto & trials = trial_occupations_per_particle[iparticle];
-            if(trials.empty()) continue;
-            const size_t offset = particle_block_offset(iparticle);
-            for(size_t iblock = 0; iblock < trials[0].size(); iblock++)
-              reference_occupations[offset + iblock] = trials[0][iblock];
-            trials.erase(trials.begin());
-          }
-          auto reference_build = evaluate_fock_(
-              std::make_pair(reference_orbitals, reference_occupations));
-          reference_energy = reference_build.first;
-          // The Fock matrix has to move with the energy. Everything
-          // below expands about the reference point: the gradient is
-          // tr(F_orig * (P_i - P_orig)) and the off-diagonal curvature
-          // tr((F_j - F_orig) * (P_i - P_orig)). Leaving F_orig on the
-          // density this vertex replaced pairs one point's energy with
-          // another point's Fock matrix, so the expansion is about
-          // neither of them.
-          reference_fock = reference_build.second;
-          // The promoted vertex is a genuine density; let it compete
-          // for the solution like any other trial this step evaluates.
-          add_entry(std::make_pair(reference_orbitals, reference_occupations),
-                    reference_build);
-          best_evaluated = std::make_pair(
-              std::make_pair(reference_orbitals, reference_occupations),
-              reference_build);
-          log_(5, "Aufbau cleanup: lambda = 0 vertex set to a skeleton, "
-                  "energy % .10f\n", (double) (reference_energy));
-        }
-
-        if(iattempt > 0)
-          log_(5, "Collapsed polytope did not descend; retrying with full skeleton set.\n");
-        size_t npars = 0;
-        for(auto & trial: trial_occupations_per_particle)
-          npars += trial.size();
-        // Record the polytope dimension so the outer SCF state machine
-        // can size its post-ODA orbital-rotation burst when the user has not overridden
-        // orbital_rotation_steps_after_oda_.
-        last_polytope_dimension_ = npars;
-        log_(5, "%i parameters in optimal damping (attempt %s)\n", (int) npars,
-             n_attempts > 1
-               ? (iattempt == 0 ? "collapsed" : "full")
-               : "full");
-        log_flush_();
-        if(npars==0)
-          continue;
-
-        // Build mixed density from a parameter vector lambda. Per
-        // particle type, the lambda subvector has one entry per skeleton;
-        // the residual (1 - sum) goes to the reference density.
-        auto interpolate_density = [this, exclude_reference, &reference_orbitals, &reference_occupations, &new_orbitals, &trial_occupations_per_particle](const Vector<Tbase> & lambda) {
-          Orbitals<Torb> interp_orbs(reference_orbitals.size());
-          OrbitalOccupations<Tbase> interp_occs(reference_orbitals.size());
-
-          size_t iparam=0;
-          for(Index iparticle=0; iparticle<number_of_blocks_per_particle_type_.size(); iparticle++) {
-            size_t ntrial = trial_occupations_per_particle[iparticle].size();
-            if(ntrial==0) {
-              // No axes for this particle, so its density is the
-              // lambda = 0 vertex and nothing interpolates. Copy the
-              // reference across rather than falling through, which
-              // would leave this particle's blocks default-constructed
-              // and hand back a density with holes in it.
-              for(size_t iblock_particle = 0;
-                  iblock_particle < (size_t)number_of_blocks_per_particle_type_(iparticle);
-                  iblock_particle++) {
-                size_t iblock = iblock_particle + particle_block_offset(iparticle);
-                interp_orbs[iblock] = reference_orbitals[iblock];
-                interp_occs[iblock] = reference_occupations[iblock];
-              }
-              continue;
+        size_t iparam=0;
+        for(Index iparticle=0; iparticle<number_of_blocks_per_particle_type_.size(); iparticle++) {
+          size_t ntrial = trial_occupations_per_particle[iparticle].size();
+          if(ntrial==0) {
+            // No axes for this particle, so its density is the
+            // lambda = 0 vertex and nothing interpolates. Copy the
+            // reference across rather than falling through, which
+            // would leave this particle's blocks default-constructed
+            // and hand back a density with holes in it.
+            for(size_t iblock_particle = 0;
+                iblock_particle < (size_t)number_of_blocks_per_particle_type_(iparticle);
+                iblock_particle++) {
+              size_t iblock = iblock_particle + particle_block_offset(iparticle);
+              interp_orbs[iblock] = reference_orbitals[iblock];
+              interp_occs[iblock] = reference_occupations[iblock];
             }
-            // Project this particle's lambda block onto its simplex
-            // {lambda >= 0, sum(lambda) <= 1} before using it.
-            //
-            // The QP solver enforces that simplex only to the accuracy
-            // of its constrained linear solve, so an ill-conditioned
-            // reduced Hessian -- exactly what a starting density
-            // projected between two different basis sets produces --
-            // can leave sum(lambda) above 1 by of order cond * eps.
-            // Any overshoot hands old_dm a negative weight and makes
-            // the mixed density non-positive-semidefinite, which then
-            // surfaces far downstream as a negative natural occupation.
-            // Nothing in the algorithm wants lambda outside the
-            // simplex: the trial loop only ever scales candidates
-            // *down*, so clamping here loses no intended step.
-            Vector<Tbase> lam_p = lambda.segment(iparam, ntrial);
-            HelperRoutines::project_onto_unit_simplex<Tbase>(lam_p);
-            const Tbase lambda_sum = lam_p.sum();
-            const Tbase simplex_tol =
-                std::max<Tbase>(Tbase(10), Tbase(ntrial))
-                * std::numeric_limits<Tbase>::epsilon();
-            const Tbase w_old = std::max(Tbase(0), Tbase(1) - lambda_sum);
-            const bool at_new_vertex = (Tbase(1) - lambda_sum <= simplex_tol);
-            const bool at_old_vertex = (lambda_sum <= simplex_tol);
-            const Index nblocks_p = number_of_blocks_per_particle_type_(iparticle);
-            const size_t block_offset_p = particle_block_offset(iparticle);
-            std::vector<std::string> block_errors(static_cast<size_t>(nblocks_p));
+            continue;
+          }
+          // Project this particle's lambda block onto its simplex
+          // {lambda >= 0, sum(lambda) <= 1} before using it.
+          //
+          // The QP solver enforces that simplex only to the accuracy
+          // of its constrained linear solve, so an ill-conditioned
+          // reduced Hessian -- exactly what a starting density
+          // projected between two different basis sets produces --
+          // can leave sum(lambda) above 1 by of order cond * eps.
+          // Any overshoot hands old_dm a negative weight and makes
+          // the mixed density non-positive-semidefinite, which then
+          // surfaces far downstream as a negative natural occupation.
+          // Nothing in the algorithm wants lambda outside the
+          // simplex: the trial loop only ever scales candidates
+          // *down*, so clamping here loses no intended step.
+          Vector<Tbase> lam_p = lambda.segment(iparam, ntrial);
+          HelperRoutines::project_onto_unit_simplex<Tbase>(lam_p);
+          const Tbase lambda_sum = lam_p.sum();
+          const Tbase simplex_tol =
+              std::max<Tbase>(Tbase(10), Tbase(ntrial))
+              * std::numeric_limits<Tbase>::epsilon();
+          const Tbase w_old = std::max(Tbase(0), Tbase(1) - lambda_sum);
+          const bool at_new_vertex = (Tbase(1) - lambda_sum <= simplex_tol);
+          const bool at_old_vertex = (lambda_sum <= simplex_tol);
+          const Index nblocks_p = number_of_blocks_per_particle_type_(iparticle);
+          const size_t block_offset_p = particle_block_offset(iparticle);
+          std::vector<std::string> block_errors(static_cast<size_t>(nblocks_p));
 
 #ifdef _OPENMP
 #pragma omp parallel for schedule(dynamic) if(nblocks_p > 1)
 #endif
-            for(Index ibp = 0; ibp < nblocks_p; ibp++) {
-              const size_t iblock_particle = static_cast<size_t>(ibp);
-              size_t iblock = iblock_particle + block_offset_p;
-              if(empty_block(iblock))
-                continue;
-
-              Vector<Tbase> new_occ = lam_p(0)*trial_occupations_per_particle[iparticle][0][iblock_particle];
-              for(size_t itrial=1; itrial<ntrial; itrial++)
-                new_occ += lam_p(itrial)*trial_occupations_per_particle[iparticle][itrial][iblock_particle];
-
-              const Tbase eps_occ   = std::numeric_limits<Tbase>::epsilon();
-              const Tbase occ_scale = std::max(Tbase(1), maximum_occupation_(iblock));
-              const Tbase fail_tol  = std::sqrt(std::sqrt(eps_occ)) * occ_scale;
-              const Tbase target_trace =
-                  w_old * reference_occupations[iblock].sum() + new_occ.sum();
-
-              // Fast path when the mixed density is already diagonal in a
-              // single orthonormal basis: canonical ODA axis vertices
-              // (1 - lambda_sum == 0), lambda == 0, or exclude_reference
-              // (where reference_orbitals == new_orbitals).
-              if(at_new_vertex &&
-                 new_orbitals[iblock].rows() == new_orbitals[iblock].cols()) {
-                sort_natural_orbitals_descending_(
-                    new_orbitals[iblock], new_occ,
-                    interp_orbs[iblock], interp_occs[iblock]);
-              } else if(at_old_vertex &&
-                        reference_orbitals[iblock].rows() == reference_orbitals[iblock].cols()) {
-                sort_natural_orbitals_descending_(
-                    reference_orbitals[iblock], reference_occupations[iblock],
-                    interp_orbs[iblock], interp_occs[iblock]);
-              } else if(exclude_reference &&
-                        new_orbitals[iblock].rows() == new_orbitals[iblock].cols()) {
-                Vector<Tbase> comb_occ =
-                    w_old * reference_occupations[iblock] + new_occ;
-                sort_natural_orbitals_descending_(
-                    new_orbitals[iblock], comb_occ,
-                    interp_orbs[iblock], interp_occs[iblock]);
-              } else {
-                // Interior mixture of two distinct orbital bases. Use the
-                // low-rank QR + r x r eigensolve path whenever total active
-                // rank r < N / 3, falling back to dense natural_orbitals_
-                // otherwise.
-                const Index N = new_orbitals[iblock].rows();
-                const Tbase act_tol = Tbase(10) * maximum_occupation_(iblock) * eps_occ;
-                const auto & ref_occ_b = reference_occupations[iblock];
-                Index k_old = 0;
-                for(Index k = 0; k < ref_occ_b.size(); k++)
-                  if(std::abs(w_old * ref_occ_b(k)) > act_tol) ++k_old;
-                Index k_new = 0;
-                for(Index k = 0; k < new_occ.size(); k++)
-                  if(std::abs(new_occ(k)) > act_tol) ++k_new;
-                const Index r = k_old + k_new;
-
-                if(r == 0) {
-                  if(new_orbitals[iblock].rows() == new_orbitals[iblock].cols())
-                    interp_orbs[iblock] = new_orbitals[iblock];
-                  else
-                    interp_orbs[iblock] = Matrix<Torb>::Identity(N, N);
-                  interp_occs[iblock] = Vector<Tbase>::Zero(N);
-                } else if(r * 3 < N) {
-                  Matrix<Torb> A(N, r);
-                  Vector<Tbase> signs(r);
-                  Index col = 0;
-                  for(Index k = 0; k < ref_occ_b.size(); k++) {
-                    const Tbase wn = w_old * ref_occ_b(k);
-                    if(std::abs(wn) > act_tol) {
-                      A.col(col) = std::sqrt(std::abs(wn)) * reference_orbitals[iblock].col(k);
-                      signs(col) = (wn >= Tbase(0)) ? Tbase(1) : Tbase(-1);
-                      ++col;
-                    }
-                  }
-                  for(Index k = 0; k < new_occ.size(); k++) {
-                    const Tbase wn = new_occ(k);
-                    if(std::abs(wn) > act_tol) {
-                      A.col(col) = std::sqrt(std::abs(wn)) * new_orbitals[iblock].col(k);
-                      signs(col) = (wn >= Tbase(0)) ? Tbase(1) : Tbase(-1);
-                      ++col;
-                    }
-                  }
-                  natural_orbitals_lowrank_(A, signs, Tbase(0),
-                                            interp_orbs[iblock], interp_occs[iblock]);
-                } else {
-                  Matrix<Torb> old_dm = build_density_block_(
-                      reference_orbitals[iblock], reference_occupations[iblock],
-                      maximum_occupation_(iblock));
-                  Matrix<Torb> new_dm = build_density_block_(
-                      new_orbitals[iblock], new_occ, maximum_occupation_(iblock));
-                  Matrix<Torb> mix_dm = w_old * old_dm + new_dm;
-                  // Nothing is snapped to zero here: see
-                  // conserve_block_occupations_ for why discarding small
-                  // occupations is not free.
-                  natural_orbitals_(mix_dm, Tbase(0),
-                                    interp_orbs[iblock], interp_occs[iblock]);
-                }
-              }
-
-              // Capture non-negativity violation rather than throwing across
-              // an OpenMP barrier; rethrow deterministically after the loop.
-              if(interp_occs[iblock].size() > 0 &&
-                 interp_occs[iblock].minCoeff() < -fail_tol) {
-                std::ostringstream oss;
-                oss << "Negative natural occupation numbers in block " << iblock
-                    << "!\n" << interp_occs[iblock];
-                block_errors[iblock_particle] = oss.str();
-                continue;
-              }
-              // The target trace comes from the ingredients, not from
-              // mix_dm: the orbitals are orthonormal, so each block's
-              // density has the trace its occupation vector sums to,
-              // and reading it off the inputs keeps the target free of
-              // the very roundoff being corrected for.
-              conserve_block_occupations_(interp_occs[iblock], target_trace);
-            }
-            for(Index ibp = 0; ibp < nblocks_p; ibp++) {
-              if(!block_errors[static_cast<size_t>(ibp)].empty())
-                throw std::logic_error(block_errors[static_cast<size_t>(ibp)]);
-            }
-            iparam += ntrial;
-          }
-          if(iparam != (size_t)lambda.size())
-            throw std::logic_error("Indexing inconsistency in optimal_damping_step\n");
-
-          return std::make_pair(interp_orbs, interp_occs);
-        };
-
-        // Trace of ``(D_a - D_b) F`` over blocks [b_begin, b_end) given
-        // pre-materialised Hermitian density blocks: since D_a - D_b is
-        // Hermitian, Re(tr((D_a - D_b) F)) equals Re(vec(D_a - D_b)^dagger
-        // vec(F)), evaluated as a contiguous unit-stride dot product with
-        // zero temporary matrix allocation.
-        auto trace_diff_range = [this](const std::vector<Matrix<Torb>> & D_a,
-                                       const std::vector<Matrix<Torb>> & D_b,
-                                       const FockMatrix<Torb> & fock,
-                                       size_t b_begin, size_t b_end) {
-          Tbase tr = Tbase(0);
-          for(size_t iblock = b_begin; iblock < b_end; iblock++) {
+          for(Index ibp = 0; ibp < nblocks_p; ibp++) {
+            const size_t iblock_particle = static_cast<size_t>(ibp);
+            size_t iblock = iblock_particle + block_offset_p;
             if(empty_block(iblock))
               continue;
-            const Index sz = fock[iblock].size();
-            const Eigen::Map<const Vector<Torb>> va(D_a[iblock].data(), sz);
-            const Eigen::Map<const Vector<Torb>> vb(D_b[iblock].data(), sz);
-            const Eigen::Map<const Vector<Torb>> vf(fock[iblock].data(), sz);
-            tr += std::real((va - vb).dot(vf));
-          }
-          return tr;
-        };
-        auto trace_diff = [&trace_diff_range](
-                              const std::vector<Matrix<Torb>> & D_a,
-                              const std::vector<Matrix<Torb>> & D_b,
-                              const FockMatrix<Torb> & fock) {
-          return trace_diff_range(D_a, D_b, fock, 0, fock.size());
-        };
 
-        Vector<Tbase> x0 = Vector<Tbase>::Zero(npars);
-        const Tbase E_orig = reference_energy;
-        const auto & F_orig = reference_fock;
-        const DensityMatrix<Torb,Tbase> P_orig = std::make_pair(reference_orbitals, reference_occupations);
+            Vector<Tbase> new_occ = lam_p(0)*trial_occupations_per_particle[iparticle][0][iblock_particle];
+            for(size_t itrial=1; itrial<ntrial; itrial++)
+              new_occ += lam_p(itrial)*trial_occupations_per_particle[iparticle][itrial][iblock_particle];
 
-        // Evaluate each canonical vertex (one lambda_i = 1, others 0).
-        // The axis-vertex densities all share the same orbitals
-        // (new_orbitals) and differ only in their occupation vectors,
-        // so they go through the batched Fock-builder helper which the
-        // caller can override to amortise integral / grid setup.
-        std::vector<DensityMatrix<Torb,Tbase>> axis_densities(npars);
-        for(size_t idim=0; idim<npars; idim++) {
-          x0.setZero();
-          x0(idim) = Tbase(1);
-          axis_densities[idim] = interpolate_density(x0);
-        }
-        auto axis_fock = evaluate_batch_(axis_densities);
+            const Tbase eps_occ   = std::numeric_limits<Tbase>::epsilon();
+            const Tbase occ_scale = std::max(Tbase(1), maximum_occupation_(iblock));
+            const Tbase fail_tol  = std::sqrt(std::sqrt(eps_occ)) * occ_scale;
+            const Tbase target_trace =
+                w_old * reference_occupations[iblock].sum() + new_occ.sum();
 
-        std::vector<std::pair<DensityMatrix<Torb,Tbase>,FockBuilderReturn<Torb,Tbase>>> evaluations(npars);
-        for(size_t idim=0; idim<npars; idim++) {
-          evaluations[idim] = std::make_pair(std::move(axis_densities[idim]),
-                                             std::move(axis_fock[idim]));
-          log_(5, "Roothaan step in dimension %i yields energy % .10f change %e\n",
-                 (int) idim, (double) (evaluations[idim].second.first), (double) (evaluations[idim].second.first - E_orig));
-        }
+            // Fast path when the mixed density is already diagonal in a
+            // single orthonormal basis: canonical ODA axis vertices
+            // (1 - lambda_sum == 0), lambda == 0, or exclude_reference
+            // (where reference_orbitals == new_orbitals).
+            if(at_new_vertex &&
+               new_orbitals[iblock].rows() == new_orbitals[iblock].cols()) {
+              sort_natural_orbitals_descending_(
+                  new_orbitals[iblock], new_occ,
+                  interp_orbs[iblock], interp_occs[iblock]);
+            } else if(at_old_vertex &&
+                      reference_orbitals[iblock].rows() == reference_orbitals[iblock].cols()) {
+              sort_natural_orbitals_descending_(
+                  reference_orbitals[iblock], reference_occupations[iblock],
+                  interp_orbs[iblock], interp_occs[iblock]);
+            } else if(exclude_reference &&
+                      new_orbitals[iblock].rows() == new_orbitals[iblock].cols()) {
+              Vector<Tbase> comb_occ =
+                  w_old * reference_occupations[iblock] + new_occ;
+              sort_natural_orbitals_descending_(
+                  new_orbitals[iblock], comb_occ,
+                  interp_orbs[iblock], interp_occs[iblock]);
+            } else {
+              // Interior mixture of two distinct orbital bases. Use the
+              // low-rank QR + r x r eigensolve path whenever total active
+              // rank r < N / 3, falling back to dense natural_orbitals_
+              // otherwise.
+              const Index N = new_orbitals[iblock].rows();
+              const Tbase act_tol = Tbase(10) * maximum_occupation_(iblock) * eps_occ;
+              const auto & ref_occ_b = reference_occupations[iblock];
+              Index k_old = 0;
+              for(Index k = 0; k < ref_occ_b.size(); k++)
+                if(std::abs(w_old * ref_occ_b(k)) > act_tol) ++k_old;
+              Index k_new = 0;
+              for(Index k = 0; k < new_occ.size(); k++)
+                if(std::abs(new_occ(k)) > act_tol) ++k_new;
+              const Index r = k_old + k_new;
 
-        const Tbase eps = std::numeric_limits<Tbase>::epsilon();
-        // The candidates below often sit on a canonical vertex, whose
-        // Fock build is already in hand. The QP returns a vertex only to
-        // roundoff, so this uses the noise level of the refits below.
-        auto evaluate = [this, &interpolate_density, &evaluations, eps](
-                            const Vector<Tbase> & lambda) {
-          for(Index k = 0; k < lambda.size(); k++) {
-            const Vector<Tbase> vertex = Vector<Tbase>::Unit(lambda.size(), k);
-            if((lambda - vertex).template lpNorm<Eigen::Infinity>()
-               < Tbase(100) * eps)
-              return evaluations[k];
-          }
-          auto dm = interpolate_density(lambda);
-          auto fock = evaluate_fock_(dm);
-          return std::make_pair(std::move(dm), std::move(fock));
-        };
-
-        // Build a second-order Taylor model of the energy on the product
-        // of per-particle simplices around lambda = 0:
-        //   E(lambda) ~= E_orig + g^T lambda + 0.5 lambda^T H lambda.
-        // Gradient: g_i = tr(F_orig * (P_i - P_orig)).
-        // Diagonal Hessian: H_ii = 2*(E_i - E_orig - g_i), the Hermite
-        //   quadratic fit through (0, E_orig, g_i) and (1, E_i).
-        // Off-diagonal Hessian: H_ij ~= tr((F_j - F_orig) * (P_i - P_orig)),
-        //   exact when the energy is quadratic in P (Hartree-Fock) and a
-        //   second-order finite difference otherwise; symmetrized over (i,j).
-        // No additional Fock evaluations beyond the npars axis vertices.
-        //
-        // Materialise D_orig and each D_axis[i] once; the trace-diff
-        // helper then does O(npars^2) elementwise-product traces on
-        // those cached blocks rather than rebuilding a density matrix
-        // per call.
-        const std::vector<Matrix<Torb>> D_orig = build_density_blocks_(P_orig);
-        std::vector<std::vector<Matrix<Torb>>> D_axis(npars);
-        for(size_t i=0; i<npars; i++)
-          D_axis[i] = build_density_blocks_(evaluations[i].first);
-
-        // Map each axis parameter to its owning particle type, local trial
-        // index, and block slice [b_begin, b_end). Because axis i leaves all
-        // other particle types at D_orig, D_axis[i] - D_orig vanishes outside
-        // that particle's blocks.
-        std::vector<size_t> axis_particle(npars);
-        std::vector<size_t> axis_trial(npars);
-        std::vector<size_t> axis_b_begin(npars);
-        std::vector<size_t> axis_b_end(npars);
-        {
-          size_t idx_ax = 0;
-          for(size_t p = 0; p < n_particle_types; p++) {
-            const size_t b0 = static_cast<size_t>(particle_block_offset(p));
-            const size_t b1 = b0 + static_cast<size_t>(number_of_blocks_per_particle_type_(p));
-            for(size_t t = 0; t < trial_occupations_per_particle[p].size(); t++) {
-              axis_particle[idx_ax] = p;
-              axis_trial[idx_ax] = t;
-              axis_b_begin[idx_ax] = b0;
-              axis_b_end[idx_ax] = b1;
-              ++idx_ax;
-            }
-          }
-        }
-
-        Vector<Tbase> grad(npars);
-        const Index npars_idx = static_cast<Index>(npars);
-#ifdef _OPENMP
-#pragma omp parallel for schedule(dynamic) if(npars_idx > 1)
-#endif
-        for(Index ii = 0; ii < npars_idx; ii++) {
-          const size_t i = static_cast<size_t>(ii);
-          grad(i) = trace_diff_range(D_axis[i], D_orig, F_orig,
-                                     axis_b_begin[i], axis_b_end[i]);
-        }
-        // Precompute T_mat(i, j) = tr((D_axis[i] - D_orig) * F_j) once in
-        // parallel (summed only over axis i's particle blocks). This supplies
-        // both the off-diagonal Hessian entries and all 1D axis slopes at t=1
-        // in npars^2 traces total without loss of precision.
-        Matrix<Tbase> T_mat(npars, npars);
-#ifdef _OPENMP
-#pragma omp parallel for schedule(dynamic) if(npars_idx > 1)
-#endif
-        for(Index ii = 0; ii < npars_idx; ii++) {
-          const size_t i = static_cast<size_t>(ii);
-          for(size_t j = 0; j < npars; j++)
-            T_mat(i, j) = trace_diff_range(D_axis[i], D_orig,
-                                           evaluations[j].second.second,
-                                           axis_b_begin[i], axis_b_end[i]);
-        }
-        Matrix<Tbase> hess(npars, npars);
-        for(size_t i = 0; i < npars; i++) {
-          Tbase E_i = evaluations[i].second.first;
-          hess(i, i) = 2*(E_i - E_orig - grad(i));
-          for(size_t j = i + 1; j < npars; j++) {
-            Tbase from_j = T_mat(i, j) - grad(i);
-            Tbase from_i = T_mat(j, i) - grad(j);
-            hess(i, j) = (Tbase(1)/Tbase(2))*(from_j + from_i);
-            hess(j, i) = hess(i, j);
-          }
-        }
-
-        // Particle layout for the polytope: each active particle's lambda
-        // sub-vector lives on its own simplex {lambda >= 0, sum(lambda) <= 1}.
-        std::vector<size_t> particle_off, particle_len;
-        {
-          size_t off = 0;
-          for(Index p=0; p<number_of_blocks_per_particle_type_.size(); p++) {
-            size_t nt = trial_occupations_per_particle[p].size();
-            if(nt > 0) {
-              particle_off.push_back(off);
-              particle_len.push_back(nt);
-            }
-            off += nt;
-          }
-        }
-        // Minimise the quadratic model on the product-of-simplices
-        // polytope via the active-set QP solver. The previous code
-        // enumerated every face of the polytope (product over particles
-        // of 2^(n_p+1)-1 faces), which is intractable when degenerate
-        // groups span several blocks and produce npars in the tens.
-        auto model_value = [&](const Vector<Tbase> & lam) {
-          return E_orig + grad.dot(lam) + (Tbase(1)/Tbase(2))*(lam.transpose()*hess*lam).value();
-        };
-        (void) model_value;
-        Vector<Tbase> lam_opt;
-        Tbase model_min;
-        std::tie(lam_opt, model_min) = HelperRoutines::solve_polytope_qp(
-            hess, grad, E_orig, particle_off, particle_len);
-        log_(5, "Quadratic model minimum at lambda = (");
-        for(Index i=0; i<lam_opt.size(); i++)
-          log_(5, "%s%g", i ? "," : "", (double) (lam_opt(i)));
-        log_(5, "), model energy change %e\n", (double) (model_min - E_orig));
-
-        // Candidate list: (lambda, tag, model-predicted energy at lambda).
-        // The QP model gives one; along each 1D axis and each pair-
-        // diagonal edge we also fit a cubic Hermite polynomial through
-        // the two endpoint energies and the two endpoint slopes. Those
-        // four data exactly determine a cubic and cost no Fock builds
-        // beyond the npars axis vertices already evaluated. Interior
-        // minima of each 1D cubic become candidates, scored by that
-        // polynomial's own value at the root (the multi-dimensional
-        // quadratic underestimates 1D non-linearity along the ray).
-        //
-        // A quartic is deliberately NOT used. Along a linear ray in
-        // density space the Hartree-Fock energy is exactly quadratic, so
-        // the cubic already carries a spare order for the
-        // exchange-correlation non-linearity. More to the point, no
-        // genuinely independent fifth datum is available for free:
-        //   * H_ii = 2 (E_1 - E_0 - g_0) is itself the Hermite quadratic
-        //     through the same three data, so imposing it makes the
-        //     quartic's residual vanish identically -- it adds nothing.
-        //   * E'(1) - E'(0) is a function of two constraints the fit
-        //     already carries; its residual equals -a3/2 of this very
-        //     cubic, i.e. the same information redistributed.
-        // Both would also form that residual as a difference of two
-        // total energies, so near convergence they amplify roundoff into
-        // spurious stationary points. A real fifth datum would need a
-        // midpoint energy (an extra Fock build per ray) or the
-        // exchange-correlation kernel, which the Fock-builder interface
-        // does not expose.
-        struct Candidate {
-          Vector<Tbase> lam;
-          std::string tag;
-          Tbase model_score;
-        };
-        std::vector<Candidate> candidates;
-        if(lam_opt.template lpNorm<Eigen::Infinity>() > 100*eps)
-          candidates.push_back({lam_opt, "model min", model_min});
-
-        // Fit the cubic through (0, E0, dE0) and (1, E1, dE1) and emit a
-        // candidate at each interior minimum. ``place`` writes the root
-        // into the lambda vector for the ray being probed.
-        auto add_cubic_candidates =
-            [&](Tbase E0, Tbase dE0, Tbase E1, Tbase dE1,
-                const std::string & tag, auto && place) {
-          auto c = HelperRoutines::fit_cubic_polynomial_with_derivatives<Tbase>(
-                       E0, dE0, Tbase(1), E1, dE1);
-          std::pair<Tbase, Tbase> zeros;
-          try {
-            zeros = std::apply(HelperRoutines::cubic_polynomial_zeros<Tbase>, c);
-          } catch(std::logic_error &) {
-            return;   // constant derivative, or no real stationary point
-          }
-          const std::array<Tbase, 4> coeffs = {std::get<0>(c), std::get<1>(c),
-                                               std::get<2>(c), std::get<3>(c)};
-          bool emitted = false;
-          Tbase first_root = Tbase(0);
-          for(Tbase z : {zeros.first, zeros.second}) {
-            if(!(z > 100*eps && z < Tbase(1) - 100*eps))
-              continue;
-            // Keep minima only: f''(z) = 2 a2 + 6 a3 z > 0. The other
-            // root of the derivative is a maximum and is never a useful
-            // trial step. This is the same test the sigma line search
-            // applies to its cubic fits.
-            if(!(Tbase(2)*coeffs[2] + Tbase(6)*coeffs[3]*z > Tbase(0)))
-              continue;
-            // cubic_polynomial_zeros returns a doubled root when the
-            // cubic degenerates to a quadratic; do not emit it twice.
-            if(emitted && std::abs(z - first_root) <= 100*eps)
-              continue;
-            Vector<Tbase> xc = Vector<Tbase>::Zero(npars);
-            place(z, xc);
-            candidates.push_back({std::move(xc), tag,
-                                  HelperRoutines::evaluate_polynomial<Tbase, 4>(coeffs, z)});
-            emitted = true;
-            first_root = z;
-          }
-        };
-
-        for(size_t i=0; i<npars; i++) {
-          Tbase E_i = evaluations[i].second.first;
-          Tbase g_i = grad(i);
-          add_cubic_candidates(E_orig, g_i, E_i, T_mat(i, i),
-                               std::string("cubic axis ") + std::to_string(i),
-                               [i](Tbase z, Vector<Tbase> & xc) { xc(i) = z; });
-        }
-        // Pair-diagonal cubics along each edge from vertex e_i to vertex
-        // e_j, parameterised by t with lambda = (1-t) e_i + t e_j.
-        //
-        // For intra-particle edges (axis_particle[i] == axis_particle[j]),
-        // both vertices share the exact same orthonormal basis new_orbitals
-        // and differ only on the small set of varying orbitals (typically the
-        // degenerate cluster). Computing
-        //   tr((D_j - D_i) * F) = sum_v (n_j(v) - n_i(v)) * Re(c_v^dag F c_v)
-        // differences the occupations directly (preserving full relative
-        // accuracy even for coalescing skeletons, with zero core-orbital
-        // cancellation) in O(npars * N_var * N^2 + npars^2 * N_var) instead
-        // of npars*(npars-1) full N^2 traces. Inter-particle edges use
-        // direct trace_diff(D_axis[j], D_axis[i], F) in parallel.
-        bool all_new_orbs_square = true;
-        for(size_t b = 0; b < new_orbitals.size(); b++) {
-          if(!empty_block(b) && new_orbitals[b].rows() != new_orbitals[b].cols()) {
-            all_new_orbs_square = false;
-            break;
-          }
-        }
-        using VaryingOrb = std::tuple<size_t, size_t, Index>; // (iblock, local_block, iorb)
-        std::vector<std::vector<VaryingOrb>> varying_orbs(n_particle_types);
-        std::vector<std::vector<Tbase>> eps_var(npars);
-        if(all_new_orbs_square) {
-          for(size_t p = 0; p < n_particle_types; p++) {
-            const auto & trials_p = trial_occupations_per_particle[p];
-            if(trials_p.size() < 2) continue;
-            const size_t b0 = static_cast<size_t>(particle_block_offset(p));
-            const size_t nb = static_cast<size_t>(number_of_blocks_per_particle_type_(p));
-            for(size_t bp = 0; bp < nb; bp++) {
-              const size_t iblock = b0 + bp;
-              if(empty_block(iblock)) continue;
-              const Index norb = trials_p[0][bp].size();
-              for(Index iorb = 0; iorb < norb; iorb++) {
-                const Tbase n0 = trials_p[0][bp](iorb);
-                bool varies = false;
-                for(size_t t = 1; t < trials_p.size(); t++) {
-                  if(trials_p[t][bp](iorb) != n0) {
-                    varies = true;
-                    break;
+              if(r == 0) {
+                if(new_orbitals[iblock].rows() == new_orbitals[iblock].cols())
+                  interp_orbs[iblock] = new_orbitals[iblock];
+                else
+                  interp_orbs[iblock] = Matrix<Torb>::Identity(N, N);
+                interp_occs[iblock] = Vector<Tbase>::Zero(N);
+              } else if(r * 3 < N) {
+                Matrix<Torb> A(N, r);
+                Vector<Tbase> signs(r);
+                Index col = 0;
+                for(Index k = 0; k < ref_occ_b.size(); k++) {
+                  const Tbase wn = w_old * ref_occ_b(k);
+                  if(std::abs(wn) > act_tol) {
+                    A.col(col) = std::sqrt(std::abs(wn)) * reference_orbitals[iblock].col(k);
+                    signs(col) = (wn >= Tbase(0)) ? Tbase(1) : Tbase(-1);
+                    ++col;
                   }
                 }
-                if(varies)
-                  varying_orbs[p].emplace_back(iblock, bp, iorb);
+                for(Index k = 0; k < new_occ.size(); k++) {
+                  const Tbase wn = new_occ(k);
+                  if(std::abs(wn) > act_tol) {
+                    A.col(col) = std::sqrt(std::abs(wn)) * new_orbitals[iblock].col(k);
+                    signs(col) = (wn >= Tbase(0)) ? Tbase(1) : Tbase(-1);
+                    ++col;
+                  }
+                }
+                natural_orbitals_lowrank_(A, signs, Tbase(0),
+                                          interp_orbs[iblock], interp_occs[iblock]);
+              } else {
+                Matrix<Torb> old_dm = build_density_block_(
+                    reference_orbitals[iblock], reference_occupations[iblock],
+                    maximum_occupation_(iblock));
+                Matrix<Torb> new_dm = build_density_block_(
+                    new_orbitals[iblock], new_occ, maximum_occupation_(iblock));
+                Matrix<Torb> mix_dm = w_old * old_dm + new_dm;
+                // Nothing is snapped to zero here: see
+                // conserve_block_occupations_ for why discarding small
+                // occupations is not free.
+                natural_orbitals_(mix_dm, Tbase(0),
+                                  interp_orbs[iblock], interp_occs[iblock]);
               }
             }
+
+            // Capture non-negativity violation rather than throwing across
+            // an OpenMP barrier; rethrow deterministically after the loop.
+            if(interp_occs[iblock].size() > 0 &&
+               interp_occs[iblock].minCoeff() < -fail_tol) {
+              std::ostringstream oss;
+              oss << "Negative natural occupation numbers in block " << iblock
+                  << "!\n" << interp_occs[iblock];
+              block_errors[iblock_particle] = oss.str();
+              continue;
+            }
+            // The target trace comes from the ingredients, not from
+            // mix_dm: the orbitals are orthonormal, so each block's
+            // density has the trace its occupation vector sums to,
+            // and reading it off the inputs keeps the target free of
+            // the very roundoff being corrected for.
+            conserve_block_occupations_(interp_occs[iblock], target_trace);
           }
-          // Evaluate Re(c_v^dag F_k c_v) once per vertex k for its particle's
-          // varying orbitals.
+          for(Index ibp = 0; ibp < nblocks_p; ibp++) {
+            if(!block_errors[static_cast<size_t>(ibp)].empty())
+              throw std::logic_error(block_errors[static_cast<size_t>(ibp)]);
+          }
+          iparam += ntrial;
+        }
+        if(iparam != (size_t)lambda.size())
+          throw std::logic_error("Indexing inconsistency in optimal_damping_step\n");
+
+        return std::make_pair(interp_orbs, interp_occs);
+      };
+
+      // Trace of ``(D_a - D_b) F`` over blocks [b_begin, b_end) given
+      // pre-materialised Hermitian density blocks: since D_a - D_b is
+      // Hermitian, Re(tr((D_a - D_b) F)) equals Re(vec(D_a - D_b)^dagger
+      // vec(F)), evaluated as a contiguous unit-stride dot product with
+      // zero temporary matrix allocation.
+      auto trace_diff_range = [this](const std::vector<Matrix<Torb>> & D_a,
+                                     const std::vector<Matrix<Torb>> & D_b,
+                                     const FockMatrix<Torb> & fock,
+                                     size_t b_begin, size_t b_end) {
+        Tbase tr = Tbase(0);
+        for(size_t iblock = b_begin; iblock < b_end; iblock++) {
+          if(empty_block(iblock))
+            continue;
+          const Index sz = fock[iblock].size();
+          const Eigen::Map<const Vector<Torb>> va(D_a[iblock].data(), sz);
+          const Eigen::Map<const Vector<Torb>> vb(D_b[iblock].data(), sz);
+          const Eigen::Map<const Vector<Torb>> vf(fock[iblock].data(), sz);
+          tr += std::real((va - vb).dot(vf));
+        }
+        return tr;
+      };
+      auto trace_diff = [&trace_diff_range](
+                            const std::vector<Matrix<Torb>> & D_a,
+                            const std::vector<Matrix<Torb>> & D_b,
+                            const FockMatrix<Torb> & fock) {
+        return trace_diff_range(D_a, D_b, fock, 0, fock.size());
+      };
+
+      Vector<Tbase> x0 = Vector<Tbase>::Zero(npars);
+      const Tbase E_orig = reference_energy;
+      const auto & F_orig = reference_fock;
+      const DensityMatrix<Torb,Tbase> P_orig = std::make_pair(reference_orbitals, reference_occupations);
+
+      // Evaluate each canonical vertex (one lambda_i = 1, others 0).
+      // The axis-vertex densities all share the same orbitals
+      // (new_orbitals) and differ only in their occupation vectors,
+      // so they go through the batched Fock-builder helper which the
+      // caller can override to amortise integral / grid setup.
+      std::vector<DensityMatrix<Torb,Tbase>> axis_densities(npars);
+      for(size_t idim=0; idim<npars; idim++) {
+        x0.setZero();
+        x0(idim) = Tbase(1);
+        axis_densities[idim] = interpolate_density(x0);
+      }
+      auto axis_fock = evaluate_batch_(axis_densities);
+
+      std::vector<std::pair<DensityMatrix<Torb,Tbase>,FockBuilderReturn<Torb,Tbase>>> evaluations(npars);
+      for(size_t idim=0; idim<npars; idim++) {
+        evaluations[idim] = std::make_pair(std::move(axis_densities[idim]),
+                                           std::move(axis_fock[idim]));
+        log_(5, "Roothaan step in dimension %i yields energy % .10f change %e\n",
+               (int) idim, (double) (evaluations[idim].second.first), (double) (evaluations[idim].second.first - E_orig));
+      }
+
+      const Tbase eps = std::numeric_limits<Tbase>::epsilon();
+      // The candidates below often sit on a canonical vertex, whose
+      // Fock build is already in hand. The QP returns a vertex only to
+      // roundoff, so this uses the noise level of the refits below.
+      auto evaluate = [this, &interpolate_density, &evaluations, eps](
+                          const Vector<Tbase> & lambda) {
+        for(Index k = 0; k < lambda.size(); k++) {
+          const Vector<Tbase> vertex = Vector<Tbase>::Unit(lambda.size(), k);
+          if((lambda - vertex).template lpNorm<Eigen::Infinity>()
+             < Tbase(100) * eps)
+            return evaluations[k];
+        }
+        auto dm = interpolate_density(lambda);
+        auto fock = evaluate_fock_(dm);
+        return std::make_pair(std::move(dm), std::move(fock));
+      };
+
+      // Build a second-order Taylor model of the energy on the product
+      // of per-particle simplices around lambda = 0:
+      //   E(lambda) ~= E_orig + g^T lambda + 0.5 lambda^T H lambda.
+      // Gradient: g_i = tr(F_orig * (P_i - P_orig)).
+      // Diagonal Hessian: H_ii = 2*(E_i - E_orig - g_i), the Hermite
+      //   quadratic fit through (0, E_orig, g_i) and (1, E_i).
+      // Off-diagonal Hessian: H_ij ~= tr((F_j - F_orig) * (P_i - P_orig)),
+      //   exact when the energy is quadratic in P (Hartree-Fock) and a
+      //   second-order finite difference otherwise; symmetrized over (i,j).
+      // No additional Fock evaluations beyond the npars axis vertices.
+      //
+      // Materialise D_orig and each D_axis[i] once; the trace-diff
+      // helper then does O(npars^2) elementwise-product traces on
+      // those cached blocks rather than rebuilding a density matrix
+      // per call.
+      const std::vector<Matrix<Torb>> D_orig = build_density_blocks_(P_orig);
+      std::vector<std::vector<Matrix<Torb>>> D_axis(npars);
+      for(size_t i=0; i<npars; i++)
+        D_axis[i] = build_density_blocks_(evaluations[i].first);
+
+      // Map each axis parameter to its owning particle type, local trial
+      // index, and block slice [b_begin, b_end). Because axis i leaves all
+      // other particle types at D_orig, D_axis[i] - D_orig vanishes outside
+      // that particle's blocks.
+      std::vector<size_t> axis_particle(npars);
+      std::vector<size_t> axis_trial(npars);
+      std::vector<size_t> axis_b_begin(npars);
+      std::vector<size_t> axis_b_end(npars);
+      {
+        size_t idx_ax = 0;
+        for(size_t p = 0; p < n_particle_types; p++) {
+          const size_t b0 = static_cast<size_t>(particle_block_offset(p));
+          const size_t b1 = b0 + static_cast<size_t>(number_of_blocks_per_particle_type_(p));
+          for(size_t t = 0; t < trial_occupations_per_particle[p].size(); t++) {
+            axis_particle[idx_ax] = p;
+            axis_trial[idx_ax] = t;
+            axis_b_begin[idx_ax] = b0;
+            axis_b_end[idx_ax] = b1;
+            ++idx_ax;
+          }
+        }
+      }
+
+      Vector<Tbase> grad(npars);
+      const Index npars_idx = static_cast<Index>(npars);
 #ifdef _OPENMP
 #pragma omp parallel for schedule(dynamic) if(npars_idx > 1)
 #endif
-          for(Index ki = 0; ki < npars_idx; ki++) {
-            const size_t k = static_cast<size_t>(ki);
-            const size_t p = axis_particle[k];
-            const auto & vorbs = varying_orbs[p];
-            eps_var[k].resize(vorbs.size());
-            const auto & F_k = evaluations[k].second.second;
-            for(size_t v = 0; v < vorbs.size(); v++) {
-              const size_t iblock = std::get<0>(vorbs[v]);
-              const Index iorb = std::get<2>(vorbs[v]);
-              const auto c_v = new_orbitals[iblock].col(iorb);
-              eps_var[k][v] = std::real(c_v.dot(F_k[iblock] * c_v));
+      for(Index ii = 0; ii < npars_idx; ii++) {
+        const size_t i = static_cast<size_t>(ii);
+        grad(i) = trace_diff_range(D_axis[i], D_orig, F_orig,
+                                   axis_b_begin[i], axis_b_end[i]);
+      }
+      // Precompute T_mat(i, j) = tr((D_axis[i] - D_orig) * F_j) once in
+      // parallel (summed only over axis i's particle blocks). This supplies
+      // both the off-diagonal Hessian entries and all 1D axis slopes at t=1
+      // in npars^2 traces total without loss of precision.
+      Matrix<Tbase> T_mat(npars, npars);
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic) if(npars_idx > 1)
+#endif
+      for(Index ii = 0; ii < npars_idx; ii++) {
+        const size_t i = static_cast<size_t>(ii);
+        for(size_t j = 0; j < npars; j++)
+          T_mat(i, j) = trace_diff_range(D_axis[i], D_orig,
+                                         evaluations[j].second.second,
+                                         axis_b_begin[i], axis_b_end[i]);
+      }
+      Matrix<Tbase> hess(npars, npars);
+      for(size_t i = 0; i < npars; i++) {
+        Tbase E_i = evaluations[i].second.first;
+        hess(i, i) = 2*(E_i - E_orig - grad(i));
+        for(size_t j = i + 1; j < npars; j++) {
+          Tbase from_j = T_mat(i, j) - grad(i);
+          Tbase from_i = T_mat(j, i) - grad(j);
+          hess(i, j) = (Tbase(1)/Tbase(2))*(from_j + from_i);
+          hess(j, i) = hess(i, j);
+        }
+      }
+
+      // Particle layout for the polytope: each active particle's lambda
+      // sub-vector lives on its own simplex {lambda >= 0, sum(lambda) <= 1}.
+      std::vector<size_t> particle_off, particle_len;
+      {
+        size_t off = 0;
+        for(Index p=0; p<number_of_blocks_per_particle_type_.size(); p++) {
+          size_t nt = trial_occupations_per_particle[p].size();
+          if(nt > 0) {
+            particle_off.push_back(off);
+            particle_len.push_back(nt);
+          }
+          off += nt;
+        }
+      }
+      // Minimise the quadratic model on the product-of-simplices
+      // polytope via the active-set QP solver. The previous code
+      // enumerated every face of the polytope (product over particles
+      // of 2^(n_p+1)-1 faces), which is intractable when degenerate
+      // groups span several blocks and produce npars in the tens.
+      auto model_value = [&](const Vector<Tbase> & lam) {
+        return E_orig + grad.dot(lam) + (Tbase(1)/Tbase(2))*(lam.transpose()*hess*lam).value();
+      };
+      (void) model_value;
+      Vector<Tbase> lam_opt;
+      Tbase model_min;
+      std::tie(lam_opt, model_min) = HelperRoutines::solve_polytope_qp(
+          hess, grad, E_orig, particle_off, particle_len);
+      log_(5, "Quadratic model minimum at lambda = (");
+      for(Index i=0; i<lam_opt.size(); i++)
+        log_(5, "%s%g", i ? "," : "", (double) (lam_opt(i)));
+      log_(5, "), model energy change %e\n", (double) (model_min - E_orig));
+
+      // Candidate list: (lambda, tag, model-predicted energy at lambda).
+      // The QP model gives one; along each 1D axis and each pair-
+      // diagonal edge we also fit a cubic Hermite polynomial through
+      // the two endpoint energies and the two endpoint slopes. Those
+      // four data exactly determine a cubic and cost no Fock builds
+      // beyond the npars axis vertices already evaluated. Interior
+      // minima of each 1D cubic become candidates, scored by that
+      // polynomial's own value at the root (the multi-dimensional
+      // quadratic underestimates 1D non-linearity along the ray).
+      //
+      // A quartic is deliberately NOT used. Along a linear ray in
+      // density space the Hartree-Fock energy is exactly quadratic, so
+      // the cubic already carries a spare order for the
+      // exchange-correlation non-linearity. More to the point, no
+      // genuinely independent fifth datum is available for free:
+      //   * H_ii = 2 (E_1 - E_0 - g_0) is itself the Hermite quadratic
+      //     through the same three data, so imposing it makes the
+      //     quartic's residual vanish identically -- it adds nothing.
+      //   * E'(1) - E'(0) is a function of two constraints the fit
+      //     already carries; its residual equals -a3/2 of this very
+      //     cubic, i.e. the same information redistributed.
+      // Both would also form that residual as a difference of two
+      // total energies, so near convergence they amplify roundoff into
+      // spurious stationary points. A real fifth datum would need a
+      // midpoint energy (an extra Fock build per ray) or the
+      // exchange-correlation kernel, which the Fock-builder interface
+      // does not expose.
+      struct Candidate {
+        Vector<Tbase> lam;
+        std::string tag;
+        Tbase model_score;
+      };
+      std::vector<Candidate> candidates;
+      if(lam_opt.template lpNorm<Eigen::Infinity>() > 100*eps)
+        candidates.push_back({lam_opt, "model min", model_min});
+
+      // Fit the cubic through (0, E0, dE0) and (1, E1, dE1) and emit a
+      // candidate at each interior minimum. ``place`` writes the root
+      // into the lambda vector for the ray being probed.
+      auto add_cubic_candidates =
+          [&](Tbase E0, Tbase dE0, Tbase E1, Tbase dE1,
+              const std::string & tag, auto && place) {
+        auto c = HelperRoutines::fit_cubic_polynomial_with_derivatives<Tbase>(
+                     E0, dE0, Tbase(1), E1, dE1);
+        std::pair<Tbase, Tbase> zeros;
+        try {
+          zeros = std::apply(HelperRoutines::cubic_polynomial_zeros<Tbase>, c);
+        } catch(std::logic_error &) {
+          return;   // constant derivative, or no real stationary point
+        }
+        const std::array<Tbase, 4> coeffs = {std::get<0>(c), std::get<1>(c),
+                                             std::get<2>(c), std::get<3>(c)};
+        bool emitted = false;
+        Tbase first_root = Tbase(0);
+        for(Tbase z : {zeros.first, zeros.second}) {
+          if(!(z > 100*eps && z < Tbase(1) - 100*eps))
+            continue;
+          // Keep minima only: f''(z) = 2 a2 + 6 a3 z > 0. The other
+          // root of the derivative is a maximum and is never a useful
+          // trial step. This is the same test the sigma line search
+          // applies to its cubic fits.
+          if(!(Tbase(2)*coeffs[2] + Tbase(6)*coeffs[3]*z > Tbase(0)))
+            continue;
+          // cubic_polynomial_zeros returns a doubled root when the
+          // cubic degenerates to a quadratic; do not emit it twice.
+          if(emitted && std::abs(z - first_root) <= 100*eps)
+            continue;
+          Vector<Tbase> xc = Vector<Tbase>::Zero(npars);
+          place(z, xc);
+          candidates.push_back({std::move(xc), tag,
+                                HelperRoutines::evaluate_polynomial<Tbase, 4>(coeffs, z)});
+          emitted = true;
+          first_root = z;
+        }
+      };
+
+      for(size_t i=0; i<npars; i++) {
+        Tbase E_i = evaluations[i].second.first;
+        Tbase g_i = grad(i);
+        add_cubic_candidates(E_orig, g_i, E_i, T_mat(i, i),
+                             std::string("cubic axis ") + std::to_string(i),
+                             [i](Tbase z, Vector<Tbase> & xc) { xc(i) = z; });
+      }
+      // Pair-diagonal cubics along each edge from vertex e_i to vertex
+      // e_j, parameterised by t with lambda = (1-t) e_i + t e_j.
+      //
+      // For intra-particle edges (axis_particle[i] == axis_particle[j]),
+      // both vertices share the exact same orthonormal basis new_orbitals
+      // and differ only on the small set of varying orbitals (typically the
+      // degenerate cluster). Computing
+      //   tr((D_j - D_i) * F) = sum_v (n_j(v) - n_i(v)) * Re(c_v^dag F c_v)
+      // differences the occupations directly (preserving full relative
+      // accuracy even for coalescing skeletons, with zero core-orbital
+      // cancellation) in O(npars * N_var * N^2 + npars^2 * N_var) instead
+      // of npars*(npars-1) full N^2 traces. Inter-particle edges use
+      // direct trace_diff(D_axis[j], D_axis[i], F) in parallel.
+      bool all_new_orbs_square = true;
+      for(size_t b = 0; b < new_orbitals.size(); b++) {
+        if(!empty_block(b) && new_orbitals[b].rows() != new_orbitals[b].cols()) {
+          all_new_orbs_square = false;
+          break;
+        }
+      }
+      using VaryingOrb = std::tuple<size_t, size_t, Index>; // (iblock, local_block, iorb)
+      std::vector<std::vector<VaryingOrb>> varying_orbs(n_particle_types);
+      std::vector<std::vector<Tbase>> eps_var(npars);
+      if(all_new_orbs_square) {
+        for(size_t p = 0; p < n_particle_types; p++) {
+          const auto & trials_p = trial_occupations_per_particle[p];
+          if(trials_p.size() < 2) continue;
+          const size_t b0 = static_cast<size_t>(particle_block_offset(p));
+          const size_t nb = static_cast<size_t>(number_of_blocks_per_particle_type_(p));
+          for(size_t bp = 0; bp < nb; bp++) {
+            const size_t iblock = b0 + bp;
+            if(empty_block(iblock)) continue;
+            const Index norb = trials_p[0][bp].size();
+            for(Index iorb = 0; iorb < norb; iorb++) {
+              const Tbase n0 = trials_p[0][bp](iorb);
+              bool varies = false;
+              for(size_t t = 1; t < trials_p.size(); t++) {
+                if(trials_p[t][bp](iorb) != n0) {
+                  varies = true;
+                  break;
+                }
+              }
+              if(varies)
+                varying_orbs[p].emplace_back(iblock, bp, iorb);
             }
           }
         }
+        // Evaluate Re(c_v^dag F_k c_v) once per vertex k for its particle's
+        // varying orbitals.
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic) if(npars_idx > 1)
+#endif
+        for(Index ki = 0; ki < npars_idx; ki++) {
+          const size_t k = static_cast<size_t>(ki);
+          const size_t p = axis_particle[k];
+          const auto & vorbs = varying_orbs[p];
+          eps_var[k].resize(vorbs.size());
+          const auto & F_k = evaluations[k].second.second;
+          for(size_t v = 0; v < vorbs.size(); v++) {
+            const size_t iblock = std::get<0>(vorbs[v]);
+            const Index iorb = std::get<2>(vorbs[v]);
+            const auto c_v = new_orbitals[iblock].col(iorb);
+            eps_var[k][v] = std::real(c_v.dot(F_k[iblock] * c_v));
+          }
+        }
+      }
 
-        std::vector<std::pair<size_t, size_t>> edge_pairs;
-        edge_pairs.reserve(npars * (npars > 0 ? npars - 1 : 0) / 2);
-        for(size_t i = 0; i < npars; i++)
-          for(size_t j = i + 1; j < npars; j++)
-            edge_pairs.emplace_back(i, j);
-        std::vector<std::pair<Tbase, Tbase>> edge_slopes(edge_pairs.size());
-        const Index nedges_idx = static_cast<Index>(edge_pairs.size());
+      std::vector<std::pair<size_t, size_t>> edge_pairs;
+      edge_pairs.reserve(npars * (npars > 0 ? npars - 1 : 0) / 2);
+      for(size_t i = 0; i < npars; i++)
+        for(size_t j = i + 1; j < npars; j++)
+          edge_pairs.emplace_back(i, j);
+      std::vector<std::pair<Tbase, Tbase>> edge_slopes(edge_pairs.size());
+      const Index nedges_idx = static_cast<Index>(edge_pairs.size());
 #ifdef _OPENMP
 #pragma omp parallel for schedule(dynamic) if(nedges_idx > 1)
 #endif
-        for(Index ei = 0; ei < nedges_idx; ei++) {
-          const size_t e = static_cast<size_t>(ei);
-          const size_t i = edge_pairs[e].first;
-          const size_t j = edge_pairs[e].second;
-          if(all_new_orbs_square && axis_particle[i] == axis_particle[j]) {
-            const size_t p = axis_particle[i];
-            const size_t ti = axis_trial[i];
-            const size_t tj = axis_trial[j];
-            const auto & vorbs = varying_orbs[p];
-            Tbase s_i = Tbase(0);
-            Tbase s_j = Tbase(0);
-            for(size_t v = 0; v < vorbs.size(); v++) {
-              const size_t bp = std::get<1>(vorbs[v]);
-              const Index iorb = std::get<2>(vorbs[v]);
-              const Tbase dn =
-                  trial_occupations_per_particle[p][tj][bp](iorb)
-                  - trial_occupations_per_particle[p][ti][bp](iorb);
-              s_i += dn * eps_var[i][v];
-              s_j += dn * eps_var[j][v];
-            }
-            edge_slopes[e].first = s_i;
-            edge_slopes[e].second = s_j;
-          } else {
-            const auto & F_i = evaluations[i].second.second;
-            const auto & F_j = evaluations[j].second.second;
-            edge_slopes[e].first = trace_diff(D_axis[j], D_axis[i], F_i);
-            edge_slopes[e].second = trace_diff(D_axis[j], D_axis[i], F_j);
+      for(Index ei = 0; ei < nedges_idx; ei++) {
+        const size_t e = static_cast<size_t>(ei);
+        const size_t i = edge_pairs[e].first;
+        const size_t j = edge_pairs[e].second;
+        if(all_new_orbs_square && axis_particle[i] == axis_particle[j]) {
+          const size_t p = axis_particle[i];
+          const size_t ti = axis_trial[i];
+          const size_t tj = axis_trial[j];
+          const auto & vorbs = varying_orbs[p];
+          Tbase s_i = Tbase(0);
+          Tbase s_j = Tbase(0);
+          for(size_t v = 0; v < vorbs.size(); v++) {
+            const size_t bp = std::get<1>(vorbs[v]);
+            const Index iorb = std::get<2>(vorbs[v]);
+            const Tbase dn =
+                trial_occupations_per_particle[p][tj][bp](iorb)
+                - trial_occupations_per_particle[p][ti][bp](iorb);
+            s_i += dn * eps_var[i][v];
+            s_j += dn * eps_var[j][v];
           }
+          edge_slopes[e].first = s_i;
+          edge_slopes[e].second = s_j;
+        } else {
+          const auto & F_i = evaluations[i].second.second;
+          const auto & F_j = evaluations[j].second.second;
+          edge_slopes[e].first = trace_diff(D_axis[j], D_axis[i], F_i);
+          edge_slopes[e].second = trace_diff(D_axis[j], D_axis[i], F_j);
         }
-        for(size_t e = 0; e < edge_pairs.size(); e++) {
-          const size_t i = edge_pairs[e].first;
-          const size_t j = edge_pairs[e].second;
-          Tbase E_i = evaluations[i].second.first;
-          Tbase E_j = evaluations[j].second.first;
-          add_cubic_candidates(E_i, edge_slopes[e].first, E_j, edge_slopes[e].second,
-                               std::string("cubic edge ") + std::to_string(i) + "-" + std::to_string(j),
-                               [i,j](Tbase z, Vector<Tbase> & xc) {
-                                 xc(i) = Tbase(1) - z;
-                                 xc(j) = z;
-                               });
+      }
+      for(size_t e = 0; e < edge_pairs.size(); e++) {
+        const size_t i = edge_pairs[e].first;
+        const size_t j = edge_pairs[e].second;
+        Tbase E_i = evaluations[i].second.first;
+        Tbase E_j = evaluations[j].second.first;
+        add_cubic_candidates(E_i, edge_slopes[e].first, E_j, edge_slopes[e].second,
+                             std::string("cubic edge ") + std::to_string(i) + "-" + std::to_string(j),
+                             [i,j](Tbase z, Vector<Tbase> & xc) {
+                               xc(i) = Tbase(1) - z;
+                               xc(j) = z;
+                             });
+      }
+
+      // Rank candidates by their model-predicted energy so the trial
+      // loop tries the most-promising step first. For HF the model
+      // is exact along any linear ray, so the top candidate is the
+      // true minimum and a single Fock build lands the ODA step; for
+      // DFT the ordering is still an accurate heuristic near
+      // convergence, cutting the trial loop from O(N) Fock builds to
+      // one whenever the model doesn't lie.
+      std::sort(candidates.begin(), candidates.end(),
+                [](const Candidate & a, const Candidate & b) {
+                  return a.model_score < b.model_score;
+                });
+
+      if(verbosity_ >= 5) {
+        size_t n_model = 0, n_axis = 0, n_edge = 0;
+        for(const auto & cand : candidates) {
+          if(cand.tag == "model min") n_model++;
+          else if(cand.tag.rfind("cubic axis", 0) == 0) n_axis++;
+          else if(cand.tag.rfind("cubic edge", 0) == 0) n_edge++;
         }
+        log_(5, "Trial loop: %zu candidates (%zu quadratic-model + "
+               "%zu cubic-axis + %zu cubic-edge); ordered by "
+               "predicted energy so the first Fock build usually "
+               "lands the ODA step.\n",
+               candidates.size(), n_model, n_axis, n_edge);
+      }
 
-        // Rank candidates by their model-predicted energy so the trial
-        // loop tries the most-promising step first. For HF the model
-        // is exact along any linear ray, so the top candidate is the
-        // true minimum and a single Fock build lands the ODA step; for
-        // DFT the ordering is still an accurate heuristic near
-        // convergence, cutting the trial loop from O(N) Fock builds to
-        // one whenever the model doesn't lie.
-        std::sort(candidates.begin(), candidates.end(),
-                  [](const Candidate & a, const Candidate & b) {
-                    return a.model_score < b.model_score;
-                  });
-
-        if(verbosity_ >= 5) {
-          size_t n_model = 0, n_axis = 0, n_edge = 0;
-          for(const auto & cand : candidates) {
-            if(cand.tag == "model min") n_model++;
-            else if(cand.tag.rfind("cubic axis", 0) == 0) n_axis++;
-            else if(cand.tag.rfind("cubic edge", 0) == 0) n_edge++;
+      // Trial loop: at each backoff scale, evaluate candidates in
+      // ranked order and stop at the first descent step. When the
+      // model is accurate (always for HF along a linear ray, and
+      // typically for DFT near convergence) the first candidate wins
+      // and only a single Fock build runs per ODA step. Rejected
+      // candidates still feed the orbital history via add_entry, so
+      // subsequent DIIS iterations see the trial densities.
+      //
+      // The loop is deliberately not gated on the model's own
+      // predicted gain, the way the refit below is. It looks like it
+      // should be: near convergence a polytope whose quadratic model
+      // predicts 3.5e-10 Eh can run eight candidates over six
+      // backoff scales and spend 67 Fock builds to arrive back at
+      // the energy it started from. But those builds are not idle --
+      // the rejected trials enter the history, and the extrapolation
+      // then has iterates to work with that it otherwise would not.
+      // Gating the loop on a predicted gain below
+      // minimum_useful_descent_() saved a third of the builds on La+
+      // M=3 and cost convergence on Fe M=5 and La+ M=3 outright, on
+      // both core types.
+      bool succ = false;
+      Vector<Tbase> x_accepted;
+      std::pair<DensityMatrix<Torb,Tbase>,FockBuilderReturn<Torb,Tbase>> eval_accepted;
+      for(int scalefac=0; scalefac<=5; scalefac++) {
+        Tbase scale = std::pow(Tbase(2), -scalefac);
+        for(const auto & cand : candidates) {
+          Vector<Tbase> x_scaled = scale * cand.lam;
+          auto eval = evaluate(x_scaled);
+          // Only the excluded-reference path wants this, and there
+          // best_evaluated was seeded from the promoted vertex above,
+          // so the comparison always has something to compare to.
+          if(exclude_reference
+             && eval.second.first < best_evaluated.second.first)
+            best_evaluated = eval;
+          bool ok = add_entry(eval.first, eval.second);
+          if(ok) {
+            succ = true;
+            x_accepted = x_scaled;
+            eval_accepted = std::move(eval);
           }
-          log_(5, "Trial loop: %zu candidates (%zu quadratic-model + "
-                 "%zu cubic-axis + %zu cubic-edge); ordered by "
-                 "predicted energy so the first Fock build usually "
-                 "lands the ODA step.\n",
-                 candidates.size(), n_model, n_axis, n_edge);
+          log_(10, "ODA %s at scale %g gives E = % .10f, change %e%s\n",
+                 cand.tag.c_str(), (double) (scale), (double) (ok ? eval_accepted.second.first : eval.second.first),
+                 (double) ((ok ? eval_accepted.second.first : eval.second.first) - E_orig),
+                 ok ? " (accepted)" : "");
+          if(ok) break;
         }
+        if(succ) break;
+      }
 
-        // Trial loop: at each backoff scale, evaluate candidates in
-        // ranked order and stop at the first descent step. When the
-        // model is accurate (always for HF along a linear ray, and
-        // typically for DFT near convergence) the first candidate wins
-        // and only a single Fock build runs per ODA step. Rejected
-        // candidates still feed the orbital history via add_entry, so
-        // subsequent DIIS iterations see the trial densities.
-        //
-        // The loop is deliberately not gated on the model's own
-        // predicted gain, the way the refit below is. It looks like it
-        // should be: near convergence a polytope whose quadratic model
-        // predicts 3.5e-10 Eh can run eight candidates over six
-        // backoff scales and spend 67 Fock builds to arrive back at
-        // the energy it started from. But those builds are not idle --
-        // the rejected trials enter the history, and the extrapolation
-        // then has iterates to work with that it otherwise would not.
-        // Gating the loop on a predicted gain below
-        // minimum_useful_descent_() saved a third of the builds on La+
-        // M=3 and cost convergence on Fe M=5 and La+ M=3 outright, on
-        // both core types.
-        bool succ = false;
-        Vector<Tbase> x_accepted;
-        std::pair<DensityMatrix<Torb,Tbase>,FockBuilderReturn<Torb,Tbase>> eval_accepted;
-        for(int scalefac=0; scalefac<=5; scalefac++) {
-          Tbase scale = std::pow(Tbase(2), -scalefac);
-          for(const auto & cand : candidates) {
-            Vector<Tbase> x_scaled = scale * cand.lam;
-            auto eval = evaluate(x_scaled);
-            // Only the excluded-reference path wants this, and there
-            // best_evaluated was seeded from the promoted vertex above,
-            // so the comparison always has something to compare to.
-            if(exclude_reference
-               && eval.second.first < best_evaluated.second.first)
-              best_evaluated = eval;
-            bool ok = add_entry(eval.first, eval.second);
-            if(ok) {
-              succ = true;
-              x_accepted = x_scaled;
-              eval_accepted = std::move(eval);
-            }
-            log_(10, "ODA %s at scale %g gives E = % .10f, change %e%s\n",
-                   cand.tag.c_str(), (double) (scale), (double) (ok ? eval_accepted.second.first : eval.second.first),
-                   (double) ((ok ? eval_accepted.second.first : eval.second.first) - E_orig),
+      // Trust-region refinement: after the initial descent, re-anchor
+      // the polytope quadratic model at the accepted iterate using
+      // the gradient observed there (free -- F_accepted has just been
+      // computed) and re-solve the QP. Along a linear ray in density
+      // space the Hartree-Fock energy is exactly quadratic, so this
+      // converges in one refit; for DFT a few iterations catch the
+      // residual non-quadraticity that the initial axis-vertex data
+      // missed. Each refit costs one Fock build. The refined
+      // densities also flow through add_entry so DIIS sees them.
+      //
+      // Refinement stops when any of:
+      //   (a) the QP anchor barely moves (|dlambda|_inf < 100 eps);
+      //   (b) the actual energy drop this refit is below one tenth
+      //       of the SCF convergence threshold (further Fock builds
+      //       cannot influence the outer SCF stopping decision);
+      //   (c) the refit fails to descend;
+      //   (d) max_oda_refits_ iterations have been taken.
+      if(succ && max_oda_refits_ > 0) {
+        // Anchor for the "worth refining" test: use the improvement
+        // achieved by the accepted initial trial-loop step. Refits
+        // that squeeze at most one-tenth of the convergence threshold
+        // out of it cannot change the outer SCF's stopping decision.
+        const Tbase refit_progress_tol = minimum_useful_descent_();
+        for(int refit=0; refit < max_oda_refits_; refit++) {
+          const auto & F_at_x = eval_accepted.second.second;
+          Tbase E_at_x = eval_accepted.second.first;
+          Vector<Tbase> g_at_x(npars);
+          for(size_t i=0; i<npars; i++)
+            g_at_x(i) = trace_diff(D_axis[i], D_orig, F_at_x);
+          // Re-express the model anchored at x_accepted in the QP's
+          // canonical (E_const + g*lambda + 0.5 lambda^T H lambda)
+          // form. Expanding the Taylor around x_accepted:
+          //   E(lambda) = E_at_x + g_at_x . (lambda - x_accepted)
+          //             + 0.5 (lambda - x_accepted)^T H (lambda - x_accepted).
+          Vector<Tbase> g_eff = g_at_x - hess * x_accepted;
+          Tbase E_eff = E_at_x - g_at_x.dot(x_accepted)
+                      + Tbase(1)/Tbase(2) * (x_accepted.transpose() * hess * x_accepted).value();
+          Vector<Tbase> lam_new;
+          Tbase model_min_new;
+          std::tie(lam_new, model_min_new) = HelperRoutines::solve_polytope_qp(
+              hess, g_eff, E_eff, particle_off, particle_len);
+          Vector<Tbase> delta = lam_new - x_accepted;
+          Tbase delta_inf = delta.template lpNorm<Eigen::Infinity>();
+          if(delta_inf < Tbase(100) * eps) {
+            log_(10, "ODA refit %i: |dlambda|_inf = %e below noise, model has "
+                     "converged at the accepted iterate.\n", refit + 1, (double) (delta_inf));
+            break;
+          }
+          // Predicted improvement pre-check: if the QP's own model
+          // says the new anchor barely lowers the energy, we can bail
+          // without building the Fock. The model is exact for HF
+          // along a linear ray and typically accurate for DFT near
+          // convergence, so trusting its prediction here saves a Fock
+          // per idle refit call.
+          Tbase model_delta = model_min_new - E_at_x;
+          if(-model_delta < refit_progress_tol) {
+            log_(10, "ODA refit %i: model predicts progress %e below %e; "
+                     "skipping Fock build and exiting refinement.\n",
+                     refit + 1, (double) (-model_delta), (double) (refit_progress_tol));
+            break;
+          }
+          auto eval_new = evaluate(lam_new);
+          bool ok = add_entry(eval_new.first, eval_new.second);
+          Tbase E_new = eval_new.second.first;
+          Tbase delta_E = E_new - E_at_x;
+          log_(10, "ODA refit %i: |dlambda|_inf = %e, model E = % .10f, "
+                   "actual E = % .10f, change %e%s\n",
+                   refit + 1, (double) (delta_inf), (double) (model_min_new), (double) (E_new), (double) (delta_E),
                    ok ? " (accepted)" : "");
-            if(ok) break;
+          if(!ok) {
+            // Refined step didn't improve on the previously accepted
+            // one. Keep the previous accept and stop refining.
+            break;
           }
-          if(succ) break;
-        }
-
-        // Trust-region refinement: after the initial descent, re-anchor
-        // the polytope quadratic model at the accepted iterate using
-        // the gradient observed there (free -- F_accepted has just been
-        // computed) and re-solve the QP. Along a linear ray in density
-        // space the Hartree-Fock energy is exactly quadratic, so this
-        // converges in one refit; for DFT a few iterations catch the
-        // residual non-quadraticity that the initial axis-vertex data
-        // missed. Each refit costs one Fock build. The refined
-        // densities also flow through add_entry so DIIS sees them.
-        //
-        // Refinement stops when any of:
-        //   (a) the QP anchor barely moves (|dlambda|_inf < 100 eps);
-        //   (b) the actual energy drop this refit is below one tenth
-        //       of the SCF convergence threshold (further Fock builds
-        //       cannot influence the outer SCF stopping decision);
-        //   (c) the refit fails to descend;
-        //   (d) max_oda_refits_ iterations have been taken.
-        if(succ && refits_enabled && max_oda_refits_ > 0) {
-          // Anchor for the "worth refining" test: use the improvement
-          // achieved by the accepted initial trial-loop step. Refits
-          // that squeeze at most one-tenth of the convergence threshold
-          // out of it cannot change the outer SCF's stopping decision.
-          const Tbase refit_progress_tol = minimum_useful_descent_();
-          for(int refit=0; refit < max_oda_refits_; refit++) {
-            const auto & F_at_x = eval_accepted.second.second;
-            Tbase E_at_x = eval_accepted.second.first;
-            Vector<Tbase> g_at_x(npars);
-            for(size_t i=0; i<npars; i++)
-              g_at_x(i) = trace_diff(D_axis[i], D_orig, F_at_x);
-            // Re-express the model anchored at x_accepted in the QP's
-            // canonical (E_const + g*lambda + 0.5 lambda^T H lambda)
-            // form. Expanding the Taylor around x_accepted:
-            //   E(lambda) = E_at_x + g_at_x . (lambda - x_accepted)
-            //             + 0.5 (lambda - x_accepted)^T H (lambda - x_accepted).
-            Vector<Tbase> g_eff = g_at_x - hess * x_accepted;
-            Tbase E_eff = E_at_x - g_at_x.dot(x_accepted)
-                        + Tbase(1)/Tbase(2) * (x_accepted.transpose() * hess * x_accepted).value();
-            Vector<Tbase> lam_new;
-            Tbase model_min_new;
-            std::tie(lam_new, model_min_new) = HelperRoutines::solve_polytope_qp(
-                hess, g_eff, E_eff, particle_off, particle_len);
-            Vector<Tbase> delta = lam_new - x_accepted;
-            Tbase delta_inf = delta.template lpNorm<Eigen::Infinity>();
-            if(delta_inf < Tbase(100) * eps) {
-              log_(10, "ODA refit %i: |dlambda|_inf = %e below noise, model has "
-                       "converged at the accepted iterate.\n", refit + 1, (double) (delta_inf));
-              break;
-            }
-            // Predicted improvement pre-check: if the QP's own model
-            // says the new anchor barely lowers the energy, we can bail
-            // without building the Fock. The model is exact for HF
-            // along a linear ray and typically accurate for DFT near
-            // convergence, so trusting its prediction here saves a Fock
-            // per idle refit call.
-            Tbase model_delta = model_min_new - E_at_x;
-            if(-model_delta < refit_progress_tol) {
-              log_(10, "ODA refit %i: model predicts progress %e below %e; "
-                       "skipping Fock build and exiting refinement.\n",
-                       refit + 1, (double) (-model_delta), (double) (refit_progress_tol));
-              break;
-            }
-            auto eval_new = evaluate(lam_new);
-            bool ok = add_entry(eval_new.first, eval_new.second);
-            Tbase E_new = eval_new.second.first;
-            Tbase delta_E = E_new - E_at_x;
-            log_(10, "ODA refit %i: |dlambda|_inf = %e, model E = % .10f, "
-                     "actual E = % .10f, change %e%s\n",
-                     refit + 1, (double) (delta_inf), (double) (model_min_new), (double) (E_new), (double) (delta_E),
-                     ok ? " (accepted)" : "");
-            if(!ok) {
-              // Refined step didn't improve on the previously accepted
-              // one. Keep the previous accept and stop refining.
-              break;
-            }
-            x_accepted = lam_new;
-            eval_accepted = std::move(eval_new);
-            if(-delta_E < refit_progress_tol) {
-              // Improvement is smaller than a fraction of the SCF
-              // convergence threshold; further refits cannot influence
-              // the outer stopping decision. Take the last accepted
-              // iterate and let DIIS spend its Fock builds instead.
-              log_(10, "ODA refit %i: further refit progress %e below "
-                       "%e; exiting refinement loop.\n",
-                       refit + 1, (double) (-delta_E), (double) (refit_progress_tol));
-              break;
-            }
+          x_accepted = lam_new;
+          eval_accepted = std::move(eval_new);
+          if(-delta_E < refit_progress_tol) {
+            // Improvement is smaller than a fraction of the SCF
+            // convergence threshold; further refits cannot influence
+            // the outer stopping decision. Take the last accepted
+            // iterate and let DIIS spend its Fock builds instead.
+            log_(10, "ODA refit %i: further refit progress %e below "
+                     "%e; exiting refinement loop.\n",
+                     refit + 1, (double) (-delta_E), (double) (refit_progress_tol));
+            break;
           }
         }
+      }
 
-        if(succ && this_attempt_is_collapsed)
-          last_oda_via_collapsed_ = true;
-        overall_succ = succ;
-      }  // end for(iattempt)
-
-      if(overall_succ) {
+      if(succ) {
         // ODA has globally rearranged the orbital basis (and possibly
         // the occupation pattern), so the orbital-rotation history no
         // longer describes the current iterate.
@@ -2860,16 +2805,10 @@ namespace OpenOrbitalOptimizer {
         // "Density matrix difference ..." line twice per ODA iteration.
         clear_orbital_rotation_history_();
       }
-      // Honour the skeletons out-parameter contract whenever the caller passed
-      // an empty SkeletonOccupations reference, even if the collapsed pass succeeded.
-      if(caller_wants_skeletons && skeletons.empty()) {
-        enumerate_full_skeletons();
-        skeletons = full_skeletons;
-      }
       // Update the active-rotation count seen at the new iterate so the
       // outer state machine can size its orbital-rotation burst from it.
       last_active_rotation_count_ = compute_active_rotation_count();
-      return overall_succ;
+      return succ;
     }
 
     void cleanup() {
@@ -4814,6 +4753,23 @@ namespace OpenOrbitalOptimizer {
       }
     }
 
+    bool has_even_cluster_(const SkeletonOccupations & skeletons) const {
+      for(size_t iparticle = 0; iparticle < skeletons.size(); iparticle++) {
+        if(skeletons[iparticle].size() != 1) continue;
+        const size_t offset = particle_block_offset(iparticle);
+        size_t partial = 0;
+        for(size_t iblock = 0; iblock < skeletons[iparticle][0].size(); iblock++) {
+          const Tbase capacity = maximum_occupation_(offset + iblock);
+          for(Tbase n : skeletons[iparticle][0][iblock])
+            if(n > occupation_change_threshold_
+               && n < capacity - occupation_change_threshold_)
+              partial++;
+        }
+        if(partial >= 2) return true;
+      }
+      return false;
+    }
+
     OrbitalOccupations<Tbase> occupations_from_lambda_(
         const SkeletonOccupations & skeletons,
         const std::vector<std::pair<size_t, size_t>> & axis,
@@ -5202,12 +5158,15 @@ namespace OpenOrbitalOptimizer {
         std::pair<DensityMatrix<Torb, Tbase>, FockBuilderReturn<Torb, Tbase>>
           discard;
         SkeletonOccupations enumerated;
-        optimal_damping_step_(/*force_full=*/true, /*exclude_reference=*/true,
+        optimal_damping_step_(/*exclude_reference=*/true,
                               discard, enumerated, /*enumerate_only=*/true);
         skeletons = std::move(enumerated);
       }
 
-      // Nothing to clean if the polytope has no dimensions. That means
+      // Nothing to clean if the polytope has no dimensions, unless a
+      // cluster with too many fillings to search is occupied evenly:
+      // that is one filling out of many, and the refinement below can
+      // improve on it without listing the others. Otherwise
       // no degenerate cluster is fractionally filled, so the occupations
       // are already the only Aufbau filling available and no amount of
       // relaxing will change them. Worth checking before anything else:
@@ -5219,7 +5178,7 @@ namespace OpenOrbitalOptimizer {
         std::vector<size_t> off, len;
         std::vector<std::pair<size_t, size_t>> axis;
         skeleton_axis_layout_(skeletons, off, len, axis);
-        if(axis.empty()) {
+        if(axis.empty() && !has_even_cluster_(skeletons)) {
           log_(5, "Aufbau cleanup: no fractionally filled degenerate "
                   "cluster, so the occupations are already Aufbau; "
                   "nothing to do.\n");
@@ -5261,7 +5220,7 @@ namespace OpenOrbitalOptimizer {
         // therefore Aufbau.
         std::pair<DensityMatrix<Torb, Tbase>, FockBuilderReturn<Torb, Tbase>>
           best_aufbau;
-        optimal_damping_step_(/*force_full=*/true, /*exclude_reference=*/true,
+        optimal_damping_step_(/*exclude_reference=*/true,
                               best_aufbau, skeletons);
         if(best_aufbau.first.first.empty()) break;
 
@@ -5417,7 +5376,6 @@ namespace OpenOrbitalOptimizer {
       Vector<Tbase> previous_gradient;
       Vector<Tbase> previous_direction;
       std::vector<OrbitalRotation> previous_dofs;
-      bool last_oda_collapsed = false;
       Tbase old_energy = 0;
     };
 
@@ -5432,7 +5390,6 @@ namespace OpenOrbitalOptimizer {
       snapshot.previous_gradient = previous_orbital_gradient_;
       snapshot.previous_direction = previous_orbital_direction_;
       snapshot.previous_dofs = previous_orbital_dofs_;
-      snapshot.last_oda_collapsed = last_oda_via_collapsed_;
       snapshot.old_energy = old_energy_;
       return snapshot;
     }
@@ -5461,7 +5418,6 @@ namespace OpenOrbitalOptimizer {
       previous_orbital_gradient_ = snapshot.previous_gradient;
       previous_orbital_direction_ = snapshot.previous_direction;
       previous_orbital_dofs_ = snapshot.previous_dofs;
-      last_oda_via_collapsed_ = snapshot.last_oda_collapsed;
       old_energy_ = snapshot.old_energy;
     }
 
@@ -6141,36 +6097,6 @@ namespace OpenOrbitalOptimizer {
     }
 
     LoopAction finish_converged_(RunState & rs) {
-      // When the collapsed skeleton set has been driving descent
-      // for this SCF run, run one full-skeleton ODA step to
-      // confirm the reduced fixed point is also stationary in
-      // the full skeleton set. Skip the check when the last ODA
-      // step already used the full skeletons (nothing new to
-      // verify) or when ODA is disallowed. Sub-noise energy
-      // drops are rejected on the same tolerance the trust-
-      // region refit loop uses -- otherwise a "descent" of a few
-      // times machine epsilon per iteration keeps the SCF
-      // spinning at the arithmetic floor.
-      if(rs.allowed.oda && last_oda_via_collapsed_) {
-        const Tbase E_before = get_energy();
-        const bool descended = optimal_damping_step(/*force_full=*/true);
-        const Tbase actual_descent = E_before - get_energy();
-        const Tbase min_useful_descent = minimum_useful_descent_();
-        if(descended && actual_descent > min_useful_descent) {
-          log_(5, "Full-skeleton ODA found a %e Eh descent after "
-                  "convergence; resuming SCF.\n", (double) (actual_descent));
-          // Same post-ODA transition preference the state
-          // machine uses after a normal ODA step: relax at the
-          // new occupations before revisiting DIIS.
-          rs.step = rs.pick_next({StepKind::OrbitalRotation, StepKind::DIIS},
-                               StepKind::ODA);
-          return LoopAction::Resume;
-        }
-        if(descended)
-          log_(5, "Full-skeleton ODA descent %e below noise threshold %e; "
-                  "treating as converged.\n",
-                  (double) (actual_descent), (double) (min_useful_descent));
-      }
       // The iterate is a mixed density, whose natural occupations
       // are only Aufbau up to the residual mixing. Report the
       // Aufbau filling of the converged Fock matrix instead, when
@@ -6272,6 +6198,7 @@ namespace OpenOrbitalOptimizer {
     void run_oda_step_(RunState & rs) {
       log_(5, "Optimal damping step\n");
       announce_step_(rs, "ODA");
+      const Tbase energy_before = get_energy();
       bool oda_ok = optimal_damping_step();
       // Size the orbital-rotation burst: explicit orbital_rotation_steps_after_oda_ if the
       // user has set it, otherwise the count of orbital-rotation
@@ -6305,7 +6232,17 @@ namespace OpenOrbitalOptimizer {
         rs.step = rs.pick_next({StepKind::OrbitalRotation, StepKind::DIIS}, StepKind::ODA);
         rs.rotation_steps_remaining = (rs.step == StepKind::OrbitalRotation) ? orbital_rotation_burst : 0;
       }
-      if(rs.step == StepKind::OrbitalRotation && rs.rotation_steps_remaining > 1)
+      if(rs.step == StepKind::OrbitalRotation && last_oda_filled_evenly_
+         && energy_before - get_energy() < minimum_useful_descent_()) {
+        // Mixing in the even filling has nothing left to give, and
+        // repeating it only pulls the occupations about and keeps the
+        // orbital gradient from converging. Converge the orbitals at
+        // these occupations instead; the Aufbau cleanup then settles
+        // how the cluster is divided.
+        log_(5, "Even filling gains nothing more; converging the orbitals.\n");
+        rs.rotation_steps_remaining = maximum_iterations_;
+        rs.burst = BurstWatch();
+      } else if(rs.step == StepKind::OrbitalRotation && rs.rotation_steps_remaining > 1)
         start_burst_watch_(rs.burst);
       else
         rs.burst = BurstWatch();
@@ -6540,10 +6477,7 @@ namespace OpenOrbitalOptimizer {
       orbital_history_.clear();
       clear_diis_caches_();
 
-      // Reset the per-run state. last_oda_via_collapsed_ matters:
-      // left set from an earlier run it would make the convergence-
-      // time full-polytope check fire on a run that never took a
-      // collapsed ODA step at all.
+      // Reset the per-run state.
       // A caller that is only relocating the iterate -- moving to trial
       // occupations and back, say -- is not starting a new calculation,
       // and the builds it spends are real work that a benchmark has to
@@ -6553,7 +6487,6 @@ namespace OpenOrbitalOptimizer {
       // an order of magnitude before this was noticed.
       if(!relocating_iterate_)
         number_of_fock_evaluations_ = 0;
-      last_oda_via_collapsed_ = false;
       last_polytope_dimension_ = 0;
       add_entry(std::make_pair(orbitals, orbital_occupations));
 

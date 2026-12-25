@@ -57,7 +57,6 @@
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot_1a3e69c7e161c1673d7982f06e09cb9312" kind="variable"><name>previous_gradient</name></member>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot_1a1740c3ff2b7624136defb57a35ab06c0" kind="variable"><name>previous_direction</name></member>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot_1adb04a8bb8cc0e3c158ec359fed1f72eb" kind="variable"><name>previous_dofs</name></member>
-    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot_1a72e3452905ab701325a16769aeb3cd2c" kind="variable"><name>last_oda_collapsed</name></member>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot_1a22300be0b7bd4efaa850a0a1fed544ba" kind="variable"><name>old_energy</name></member>
   </compound>
   <compound refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement" kind="struct"><name>OpenOrbitalOptimizer::SCFSolver::KktRefinement</name>
@@ -291,6 +290,7 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a5134c38d504f551bd75d0cc0e3e6d434" kind="variable"><name>optimal_damping_threshold_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aeb90560460c23f535d93e157b168eeb4" kind="variable"><name>optimal_damping_degeneracy_threshold_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a8fe5640f72e6516b10fa3736624fc51f" kind="variable"><name>max_oda_refits_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a5f14ddbef681d9642c044dcd1dea5ad7" kind="variable"><name>optimal_damping_maximum_fillings_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a0ad2b18386c5ca1638defa6b58c4ab2b" kind="variable"><name>maximum_iterations_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a9b196c718df380ff8519a2f0ffa85800" kind="variable"><name>maximum_history_length_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1accfbd05b9634041fcd7e030b3080ae02" kind="variable"><name>oda_restart_steps_</name></member>
@@ -331,7 +331,7 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a6a943dd36d909b422d908d96dbf2a0c9" kind="variable"><name>diis_matrix_cache_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ae8546ce8b1917173199672cc4d515dba" kind="variable"><name>density_diff_cache_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a6083d2994f521d94d84ad060953d6fa6" kind="variable"><name>pseudo_canon_cache_</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ab3042ef5bb2b23805f1feb5435101f5b" kind="variable"><name>last_oda_via_collapsed_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1acbaea8bc105c009b01c5bec6f092d157" kind="variable"><name>last_oda_filled_evenly_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a14aab923ec277fcbf781ffd1a04fe3b9" kind="variable"><name>old_energy_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a117d7d824290e37542ce55fe59e0a139" kind="variable"><name>previous_orbital_gradient_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1af045441add22255ac884008a50332781" kind="variable"><name>previous_orbital_direction_</name></member>
@@ -404,13 +404,13 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aa04b785045a04e49bdf6e45d04fb4624" kind="function"><name>density_overlap</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a68b3c4709abee1184112996f43f098f2" kind="function"><name>attempt_extrapolation</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a6535a0dc7766bcbfac83ede96582d43e" kind="function"><name>attempt_fock</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a1df31b0ff478d0cbcb77c9144690f1c9" kind="function"><name>optimal_damping_step</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a0b90ff7b7b91a4cdb5a1462ae89e0c04" kind="function"><name>optimal_damping_step_</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a3f0992c5e0e8e234cb9d7e7906d2647d" kind="function"><name>optimal_damping_step_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aa8f17504ffd6e60ce91eb024b9aec425" kind="function"><name>optimal_damping_step</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a6fed43a59b07221041d205269611cba3" kind="function"><name>optimal_damping_step_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a23f9f89b3c77b59e12eef3175c087111" kind="function"><name>optimal_damping_step_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a1a56e76229a06b310601df4a596c6b87" kind="function"><name>aufbau_fillings_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ac957dc9ffd8fdc64b3bd90bc08c37dab" kind="function"><name>fill_pinned_blocks_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a0870b905792337a87a9e5a4c87c4a9b1" kind="function"><name>fill_shared_blocks_</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a72b48719fa3e442011c53eb56581cbe6" kind="function"><name>optimal_damping_step_impl_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1acc4a9c155888040693fe2f9ae1bd0925" kind="function"><name>optimal_damping_step_impl_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aa3f4c8f4a100e667f5639372749c4c86" kind="function"><name>cleanup</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a881f1a75d6711847f1b8e14a73ed7099" kind="function"><name>build_rotation_step_context_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a40ef0e7ae0c4a98e68e057622507607f" kind="function"><name>particle_type_of_block_</name></member>
@@ -465,6 +465,7 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a0c7602aed1304f5123eeba649adf18b6" kind="function"><name>degenerate_cluster_end_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ae487493392e4018466f2b48673a887c7" kind="function"><name>relax_orbitals_at_fixed_occupations_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1adf6c6cecf73ae46f74f8c04914a74254" kind="function"><name>skeleton_axis_layout_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a4f1b8376bb2a62964b5c379eb510c1de" kind="function"><name>has_even_cluster_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a553bfaf1d9611f0011470e62134bf5c7" kind="function"><name>occupations_from_lambda_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a4903453c50a11f2b3e5d3113b6fee2de" kind="function"><name>relaxed_occupation_gradient_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a018b55fb19927733ff33bbf5ea8cace0" kind="function"><name>project_occupations_onto_polytope_</name></member>
@@ -665,10 +666,8 @@
     <member refid="scfsolver_8hpp_1a0f476e270a1f74bd790d9a8a6579b199" kind="function"><name>project_onto_unit_simplex</name></member>
     <member refid="scfsolver_8hpp_1a3a581e51e81ad5eb935f477ac4f14e4e" kind="function"><name>evaluate_polynomial</name></member>
     <member refid="simplex__weights_8hpp_1a1079d36ece0583692abe67112492117f" kind="function"><name>aediis_weights</name></member>
-    <member refid="skeletons_8hpp_1a89702e7370ca2e7160d7ed8b78b2a565" kind="function"><name>enumerate_cluster_vertices</name></member>
-    <member refid="skeletons_8hpp_1a5fb6ae8c828c37090e78ec310f2b0e14" kind="function"><name>proportional_skeleton</name></member>
-    <member refid="skeletons_8hpp_1a6dbcf0305831a6d33128113b89df14d7" kind="function"><name>vertex_skeletons</name></member>
-    <member refid="skeletons_8hpp_1a3be85c616be6592bab122a2604c39984" kind="function"><name>mean_skeleton</name></member>
+    <member refid="skeletons_8hpp_1a55d6496ba3d7277cebd4fab6e52f9772" kind="function"><name>enumerate_cluster_vertices</name></member>
+    <member refid="skeletons_8hpp_1a1221858ad5238cb3dcef83514ee94fa9" kind="function"><name>vertex_skeletons</name></member>
   </compound>
   <compound refid="armadillo__compat_8hpp" kind="file"><name>armadillo_compat.hpp</name>
   </compound>

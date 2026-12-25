@@ -66,15 +66,13 @@
 |  [**AEDIISResult**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult.md)&lt; Tbase &gt; | [**aediis\_weights**](#function-aediis_weights) (const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & b, const [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; Tbase &gt; & A) <br>_Calculate ADIIS weights by minimizing quadratic form._  |
 |  [**BoundedOccupationStep**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep.md)&lt; Tbase &gt; | [**bounded\_occupation\_step**](#function-bounded_occupation_step) (const [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; Tbase &gt; & H, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & energies, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & occupations, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & maximum\_occupations, const std::vector&lt; [**Index**](namespaceOpenOrbitalOptimizer.md#typedef-index) &gt; & types={}) <br> |
 |  std::pair&lt; T, T &gt; | [**cubic\_polynomial\_zeros**](#function-cubic_polynomial_zeros) (T a0, T a1, T a2, T a3) <br> |
-|  void | [**enumerate\_cluster\_vertices**](#function-enumerate_cluster_vertices) (const std::vector&lt; Tbase &gt; & capacities, Tbase particles, Tbase total\_capacity, Tbase tol, Emit && emit) <br> |
+|  bool | [**enumerate\_cluster\_vertices**](#function-enumerate_cluster_vertices) (const std::vector&lt; Tbase &gt; & capacities, Tbase particles, Tbase total\_capacity, Tbase tol, size\_t max\_vertices, Emit && emit) <br> |
 |  T | [**evaluate\_polynomial**](#function-evaluate_polynomial) (const std::array&lt; T, N &gt; & coeffs, T x) <br> |
 |  std::tuple&lt; T, T, T, T &gt; | [**fit\_cubic\_polynomial\_with\_derivatives**](#function-fit_cubic_polynomial_with_derivatives) (T E0, T dE0, T x1, T E1, T dE1) <br> |
-|  std::vector&lt; [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; &gt; | [**mean\_skeleton**](#function-mean_skeleton) (const std::vector&lt; std::vector&lt; [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; &gt; &gt; & skeletons) <br>_Mean of a non-empty set of skeletons._  |
 |  void | [**project\_onto\_unit\_simplex**](#function-project_onto_unit_simplex) ([**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; T &gt; & v) <br> |
-|  std::vector&lt; [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; &gt; | [**proportional\_skeleton**](#function-proportional_skeleton) (const [**AufbauFilling**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling.md)&lt; Tbase &gt; & filling) <br> |
 |  std::pair&lt; [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt;, Tbase &gt; | [**solve\_polytope\_qp**](#function-solve_polytope_qp) (const [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; Tbase &gt; & H, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & g, Tbase E\_orig, const std::vector&lt; size\_t &gt; & particle\_off, const std::vector&lt; size\_t &gt; & particle\_len) <br> |
 |  bool | [**symmetric\_rank\_one\_update**](#function-symmetric_rank_one_update) ([**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; Tbase &gt; & H, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & step, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & change) <br> |
-|  std::vector&lt; std::vector&lt; [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; &gt; &gt; | [**vertex\_skeletons**](#function-vertex_skeletons) (const [**AufbauFilling**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling.md)&lt; Tbase &gt; & filling, Tbase tol) <br> |
+|  std::vector&lt; std::vector&lt; [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; &gt; &gt; | [**vertex\_skeletons**](#function-vertex_skeletons) (const [**AufbauFilling**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling.md)&lt; Tbase &gt; & filling, Tbase tol, size\_t max\_skeletons, size\_t & evenly\_filled) <br> |
 
 
 
@@ -215,11 +213,12 @@ Return the (real) zeros of the derivative f'(x) = a1 + 2\*a2\*x + 3\*a3\*x^2 of 
 
 ```C++
 template<class Tbase, class Emit>
-void OpenOrbitalOptimizer::HelperRoutines::enumerate_cluster_vertices (
+bool OpenOrbitalOptimizer::HelperRoutines::enumerate_cluster_vertices (
     const std::vector< Tbase > & capacities,
     Tbase particles,
     Tbase total_capacity,
     Tbase tol,
+    size_t max_vertices,
     Emit && emit
 ) 
 ```
@@ -229,7 +228,10 @@ void OpenOrbitalOptimizer::HelperRoutines::enumerate_cluster_vertices (
 Enumerate the extremal vertices of a single degenerate cluster's filling polytope V = { n in R^N : 0 &lt;= n\_k &lt;= c\_k, sum\_k n\_k = m } via branch-and-bound DFS with O(K \* N\_group) compact-key deduplication (no 63-orbital bitmask ceiling, no O(K^2) full-block comparisons). Each vertex has a subset S fully filled (n\_k = c\_k) and at most one residual index carrying m - sum\_{k in S} c\_k.
 
 
-`emit` is called with the occupations of each vertex. Two occupations closer than `tol` count as equal. 
+`emit` is called with the occupations of each vertex. Two occupations closer than `tol` count as equal.
+
+
+Their number grows combinatorially with the size of the cluster, so the walk gives up, returning false, once there turn out to be more than `max_vertices` of them. Zero means no limit. 
 
 
         
@@ -283,23 +285,6 @@ Fit cubic polynomial f(x) = a0 + a1\*x + a2\*x^2 + a3\*x^3 to the data {f(0)=E0,
 
 
 
-### function mean\_skeleton 
-
-_Mean of a non-empty set of skeletons._ 
-```C++
-template<class Tbase>
-std::vector< Vector < Tbase > > OpenOrbitalOptimizer::HelperRoutines::mean_skeleton (
-    const std::vector< std::vector< Vector < Tbase > > > & skeletons
-) 
-```
-
-
-
-
-<hr>
-
-
-
 ### function project\_onto\_unit\_simplex 
 
 ```C++
@@ -318,26 +303,6 @@ Rescaling rather than merely capping the sum matters wherever the individual ent
 
 
 Used on the ODA polytope parameters, where the QP solver enforces the simplex only to the accuracy of its constrained linear solve. An ill-conditioned reduced Hessian  what a density projected between two different basis sets produces  can leave the sum above one by of order cond \* eps, which hands the reference density a negative weight and yields a non-positive-semidefinite mixed density. 
-
-
-        
-
-<hr>
-
-
-
-### function proportional\_skeleton 
-
-```C++
-template<class Tbase>
-std::vector< Vector < Tbase > > OpenOrbitalOptimizer::HelperRoutines::proportional_skeleton (
-    const AufbauFilling < Tbase > & filling
-) 
-```
-
-
-
-`filling` with the particles of each cluster spread over its orbitals in proportion to their capacities. This lies strictly inside the polytope, conserves the particle number, and coincides with the centroid of the vertices when the capacities are equal. 
 
 
         
@@ -401,13 +366,18 @@ The usual safeguard: the rank-one update is unbounded where the pair says nothin
 template<class Tbase>
 std::vector< std::vector< Vector < Tbase > > > OpenOrbitalOptimizer::HelperRoutines::vertex_skeletons (
     const AufbauFilling < Tbase > & filling,
-    Tbase tol
+    Tbase tol,
+    size_t max_skeletons,
+    size_t & evenly_filled
 ) 
 ```
 
 
 
-Every way to fill the clusters of `filling` extremally: the product, over the clusters, of the vertices of each. A filling without clusters has one skeleton, and one without particles none. 
+Every way to fill the clusters of `filling` extremally: the product, over the clusters, of the vertices of each. A filling without clusters has one skeleton, and one without particles none.
+
+
+A cluster that would take the product beyond `max_skeletons` is not divided; its particles are spread over its orbitals in proportion to their capacities instead. Zero means no limit. `evenly_filled` receives the number of such clusters. 
 
 
         

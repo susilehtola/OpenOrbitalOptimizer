@@ -67,7 +67,6 @@
 ## m
 
 * **Matrix** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))
-* **mean\_skeleton** ([**OpenOrbitalOptimizer::HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md))
 
 
 ## o
@@ -88,7 +87,6 @@
 ## p
 
 * **project\_onto\_unit\_simplex** ([**OpenOrbitalOptimizer::HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md))
-* **proportional\_skeleton** ([**OpenOrbitalOptimizer::HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md))
 
 
 ## r

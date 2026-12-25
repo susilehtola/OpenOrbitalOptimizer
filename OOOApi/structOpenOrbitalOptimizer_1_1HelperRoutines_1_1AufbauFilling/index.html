@@ -1098,7 +1098,7 @@
 </table>
 <h2 id="detailed-description">Detailed Description</h2>
 <p>The Aufbau filling of one particle type, with the degenerate clusters the Fermi level lands in left open.</p>
-<p>How the particles of a cluster are shared among its orbitals is what the optimal-damping step searches over, so this records the cluster rather than a choice: <code>vertex_skeletons</code> lists every extremal way to fill it, <code>proportional_skeleton</code> spreads the particles evenly. </p>
+<p>How the particles of a cluster are shared among its orbitals is what the optimal-damping step searches over, so this records the cluster rather than a choice: <code>vertex_skeletons</code> lists every extremal way to fill it, or spreads the particles evenly if there are too many. </p>
 <h2 id="public-attributes-documentation">Public Attributes Documentation</h2>
 <h3 id="variable-closed">variable closed</h3>
 <pre><code class="language-C++">std::vector&lt;Vector&lt;Tbase&gt; &gt; OpenOrbitalOptimizer::HelperRoutines::AufbauFilling&lt; Tbase &gt;::closed;
