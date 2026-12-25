@@ -162,6 +162,54 @@ void check_converged_means_minimum() {
   REQUIRE(wrong == 0);
 }
 
+/// The occupation refinement may not stop while it is still converging,
+/// however low the limit on its sweeps. Read off the log: a refinement
+/// whose last residual is large may not have halved it in its last sweep.
+void check_refinement_is_finished() {
+  int refinements = 0, cut_short = 0;
+  for (int seed : {1, 2, 3, 4})
+    for (const char * methods : {"ODA + LBFGS", "ODA + CG"}) {
+      Model model({0.7, 0.6, 0.4, 0.3}, /*coupling=*/0.1, /*curvature=*/0.4,
+                  /*quartic=*/10.0, seed);
+      SCFSolver<double, double> s(
+          IndexVector::Constant(1, 4), Vector<double>::Ones(4),
+          Vector<double>::Constant(1, model.particles),
+          [&](const DensityMatrix<double, double> & dm) { return model(dm); },
+          std::vector<std::string>(4, "block"));
+      std::vector<double> residuals;
+      auto judge = [&]() {
+        if (residuals.empty()) return;
+        ++refinements;
+        const size_t n = residuals.size();
+        if (n > 1 && residuals[n - 1] > 1e-5
+            && residuals[n - 1] <= 0.5 * residuals[n - 2])
+          ++cut_short;
+        residuals.clear();
+      };
+      s.logger([&](int, const std::string & msg) {
+        int sweep;
+        double residual;
+        if (std::sscanf(msg.c_str(), "KKT refinement: sweep %d, residual %lf",
+                        &sweep, &residual) != 2)
+          return;
+        if (sweep == 0) judge();
+        residuals.push_back(residual);
+      });
+      s.set(std::string("verbosity"), 5);
+      s.set(std::string("methods"), std::string(methods));
+      s.set(std::string("orbital_rotation_steps_after_oda"), 3);
+      s.set(std::string("kkt_occupation_refinement_steps"), 3);
+      s.initialize_with_fock(model.guess);
+      s.run();
+      judge();
+      REQUIRE(!s.converged() || std::abs(s.get_energy()) < 1e-6);
+    }
+  std::printf("  occupation refinement: %d of %d stopped while converging\n",
+              cut_short, refinements);
+  REQUIRE(refinements > 0);
+  REQUIRE(cut_short == 0);
+}
+
 /// A shell too wide for its fillings to be searched starts out evenly
 /// filled, and the occupation refinement alone has to divide it. With
 /// site energies e_i and repulsions U_i the exact occupations are
@@ -266,6 +314,7 @@ void check_small_gain_keeps_convergence() {
 
 int main() {
   check_converged_means_minimum();
+  check_refinement_is_finished();
   check_wide_shell_is_divided_fully();
   check_small_gain_keeps_convergence();
   if (ooo_test::failures) {

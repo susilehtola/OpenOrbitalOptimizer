@@ -554,10 +554,12 @@ namespace OpenOrbitalOptimizer {
         1};
 
     /// Sweeps of the KKT occupation refinement to attempt after the
-    /// Aufbau cleanup. Zero switches it off.
+    /// Aufbau cleanup, not counting those that halve the residual. Zero
+    /// switches it off.
     Setting<int> kkt_occupation_refinement_steps_{
         settings_, "kkt_occupation_refinement_steps",
-        "sweeps of KKT occupation refinement after the cleanup (0 = off)",
+        "sweeps of KKT occupation refinement after the cleanup, not counting "
+        "those that halve the residual (0 = off)",
         12};
 
     /// Residual below which the occupations are taken to satisfy the
@@ -7389,11 +7391,20 @@ namespace OpenOrbitalOptimizer {
       KktRefinement refinement;
       refinement.entry_energy = get_energy();
       refinement.trust = kkt_occupation_trust_radius_;
-      for(int sweep = 0; sweep < kkt_occupation_refinement_steps_; sweep++) {
+      // Sweeps that halve the smallest residual so far are not counted
+      // against the limit, so that the refinement does not stop while it
+      // is converging. They end by themselves at the threshold.
+      int counted = 0;
+      Tbase smallest_residual = std::numeric_limits<Tbase>::infinity();
+      for(int sweep = 0; ; sweep++) {
         const Tbase sweep_residual = fermi_level_error();
         log_(5, "KKT refinement: sweep %i, residual %e.\n", sweep,
              (double) sweep_residual);
         if(sweep_residual <= kkt_occupation_threshold_) break;
+        const bool converging = sweep > 0
+          && sweep_residual <= smallest_residual / Tbase(2);
+        if(!converging && ++counted > kkt_occupation_refinement_steps_) break;
+        smallest_residual = std::min(smallest_residual, sweep_residual);
 
         if(!refine_occupations_(allowed, sweep, refinement)) break;
       }
