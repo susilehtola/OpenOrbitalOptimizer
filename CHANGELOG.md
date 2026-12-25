@@ -18,10 +18,11 @@
 
 #### Enhancements
 * Runs no longer stall just above the convergence threshold because
-  roundoff decides which energy is lowest. Among energies closer than a
-  tenth of the threshold, a new iterate is also accepted if its orbital
-  or occupation gradient is clearly smaller and the other is not clearly
-  larger.
+  roundoff decides which energy is lowest. Once the orbital gradient is
+  within ten times the threshold, a new iterate whose energy is within a
+  tenth of the threshold of the lowest one is also accepted if its
+  orbital or occupation gradient is clearly smaller and the other is not
+  clearly larger.
 * The Aufbau cleanup no longer leaves a converged run slightly above the
   convergence threshold when the occupations were right already.
 * The optimal-damping step divides a degenerate Fermi level correctly
