@@ -16,7 +16,8 @@
 //
 // has the Fock matrix F* at D*, which is therefore stationary. With
 // a_k, b_k >= 0 the energy is convex and D* is its global minimum, with
-// E = 0. A converged run has to end there.
+// E = 0. A converged run has to end there. Two smaller models check how
+// the run ends when the occupations are what is left to settle.
 
 #include <openorbitaloptimizer/scfsolver.hpp>
 
@@ -161,10 +162,112 @@ void check_converged_means_minimum() {
   REQUIRE(wrong == 0);
 }
 
+/// A shell too wide for its fillings to be searched starts out evenly
+/// filled, and the occupation refinement alone has to divide it. With
+/// site energies e_i and repulsions U_i the exact occupations are
+/// n_i = (mu - e_i) / U_i, further from the even filling than the
+/// refinement could go in steps of its initial size.
+void check_wide_shell_is_divided_fully() {
+  for (int n : {7, 8})
+    for (const char * methods : {"ODA + ARH", "ODA + LBFGS", "ODA + CG"}) {
+      Vector<double> e(n), U(n);
+      e(0) = -2.0;
+      U(0) = 0.1;
+      double inverse = 0.0, weighted = 0.0;
+      for (int i = 1; i < n; ++i) {
+        e(i) = -0.5 + 2e-4 * (i - 1);
+        U(i) = 0.1 * (1.0 + 0.1 * i);
+        inverse += 1.0 / U(i);
+        weighted += e(i) / U(i);
+      }
+      const double particles = n - 4.0;
+      const double mu = (particles - 1.0 + weighted) / inverse;
+      double exact = e(0) + 0.5 * U(0);
+      for (int i = 1; i < n; ++i) {
+        const double ni = (mu - e(i)) / U(i);
+        exact += e(i) * ni + 0.5 * U(i) * ni * ni;
+      }
+      const FockBuilder<double, double> fock =
+        [&](const DensityMatrix<double, double> & dm) {
+          const Vector<double> d = (dm.first[0] * dm.second[0].asDiagonal()
+                                    * dm.first[0].transpose()).diagonal();
+          const Vector<double> levels = e + U.cwiseProduct(d);
+          return FockBuilderReturn<double, double>(
+              e.dot(d) + 0.5 * U.dot(d.cwiseProduct(d)),
+              {Matrix<double>(levels.asDiagonal())});
+        };
+      Matrix<double> guess(n, n);
+      for (int p = 0; p < n; ++p)
+        for (int q = 0; q < n; ++q)
+          guess(p, q) = std::cos(3.0 * (p + 1) * (q + 1));
+      SCFSolver<double, double> s(IndexVector::Ones(1), Vector<double>::Ones(1),
+                                  Vector<double>::Constant(1, particles), fock,
+                                  {"block"});
+      s.set(std::string("verbosity"), 0);
+      s.set(std::string("methods"), std::string(methods));
+      s.initialize_with_fock({guess});
+      s.run();
+      std::printf("  wide shell, %d orbitals, %s: %.3e above the minimum, "
+                  "%d builds\n", n, methods, s.get_energy() - exact,
+                  (int) s.get_int("number_of_fock_evaluations"));
+      REQUIRE(s.converged());
+      REQUIRE(std::abs(s.get_energy() - exact) < 1e-8);
+    }
+}
+
+/// Starts from converged orbitals whose occupations can still gain, but
+/// less than is worth resuming for. The check must leave them converged:
+/// the step it tries changes the occupations without relaxing the
+/// orbitals, which here couple to them.
+void check_small_gain_keeps_convergence() {
+  const double shift = 6e-5, H = 2.32, K = 2.0, coupling = 0.8;
+  Vector<double> e(3);
+  e << -0.5, -0.5, 0.5;
+  const FockBuilder<double, double> fock =
+    [&](const DensityMatrix<double, double> & dm) {
+      std::vector<Matrix<double>> D(2), F(2);
+      for (int l = 0; l < 2; ++l)
+        D[l] = dm.first[l] * dm.second[l].asDiagonal()
+               * dm.first[l].transpose();
+      const double u = D[0](0, 0) - D[0](1, 1);
+      const double x = 2.0 * D[0](0, 2);
+      F[0] = e.asDiagonal();
+      F[0](0, 0) += H * u + coupling * x;
+      F[0](1, 1) -= H * u + coupling * x;
+      F[0](0, 2) += K * x + coupling * (u - shift);
+      F[0](2, 0) = F[0](0, 2);
+      F[1] = Matrix<double>::Identity(2, 2);
+      return FockBuilderReturn<double, double>(
+          e.dot(D[0].diagonal()) + D[1].trace() + 0.5 * H * u * u
+          + 0.5 * K * x * x + coupling * (u - shift) * x, F);
+    };
+  SCFSolver<double, double> s(IndexVector::Constant(1, 2),
+                              Vector<double>::Ones(2),
+                              Vector<double>::Constant(1, 0.5), fock,
+                              {"b0", "b1"});
+  s.set(std::string("verbosity"), 0);
+  Vector<double> fixed(2);
+  fixed << 0.5, 0.0;
+  s.fixed_number_of_particles_per_block(fixed);
+  Vector<double> n0(3);
+  n0 << 0.25 + 0.5 * shift, 0.25 - 0.5 * shift, 0.0;
+  s.initialize_with_orbitals(
+      {Matrix<double>::Identity(3, 3), Matrix<double>::Identity(2, 2)},
+      {n0, Vector<double>::Zero(2)});
+  REQUIRE(s.converged());
+  REQUIRE(s.fermi_level_error() > 1e-4);
+  s.run();
+  std::printf("  small gain: orbital gradient %.3e after the run\n",
+              s.diis_error_norm());
+  REQUIRE(s.converged());
+}
+
 }  // namespace
 
 int main() {
   check_converged_means_minimum();
+  check_wide_shell_is_divided_fully();
+  check_small_gain_keeps_convergence();
   if (ooo_test::failures) {
     std::printf("%d check(s) failed\n", ooo_test::failures);
     return 1;

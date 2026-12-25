@@ -21,6 +21,9 @@
   orbitals still differ in energy and the optimal-damping step can lower
   the energy. The orbital gradient could converge before the occupations
   did, most often with several rotation steps after each damping step.
+* The occupation refinement lengthens its steps while they are accepted,
+  so it can divide a wide degenerate shell completely.
+  `kkt_occupation_trust_radius` is now the initial limit on the step.
 * The optimal-damping step divides a degenerate Fermi level correctly
   where it could stop short before, and takes fewer Fock builds.
   It searches the fillings directly, instead of first trying the

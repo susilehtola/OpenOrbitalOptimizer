@@ -576,7 +576,7 @@ namespace OpenOrbitalOptimizer {
         "occupation step used to probe the curvature by finite differences",
         Tbase(1e-3)};
 
-    /// Largest occupation change a single refinement step may make.
+    /// Largest occupation change the first refinement step may make.
     ///
     /// The curvature it divides by is a second difference of energies
     /// that differ in the ninth decimal, so it is noisy, and a raw
@@ -584,11 +584,13 @@ namespace OpenOrbitalOptimizer {
     /// -- measured, one such step moved 0.1 electrons, raised the
     /// energy by 4e-3 Eh and the residual by a factor of 140. The
     /// trust radius bounds the damage without needing the curvature to
-    /// be right; it is halved after a rejected step and the sweep
-    /// retried.
+    /// be right; it is cut after a rejected step and the sweep retried.
+    /// It grows past this value only while steps cut short by it keep
+    /// being accepted, so that an even filling can be taken all the way
+    /// to the right division within the sweeps allowed.
     Setting<Tbase> kkt_occupation_trust_radius_{
         settings_, "kkt_occupation_trust_radius",
-        "largest occupation change a KKT refinement step may make",
+        "initial limit on the occupation change of a KKT refinement step",
         Tbase(5e-3)};
 
     /// Relative weight of the occupation coordinates against the
@@ -7223,8 +7225,14 @@ namespace OpenOrbitalOptimizer {
         // contracts with the problem, measured worse on both
         // counts: the residual ended 6 to 50 times higher and
         // there were *more* rejections, not fewer.
-        const Tbase grown =
-          std::min(kkt_occupation_trust_radius_.get(), refinement.trust * Tbase(2));
+        //
+        // Only a step the radius cut short says that the radius is
+        // too small, so only that one may take it past the setting.
+        const Tbase grown = scale < Tbase(1)
+          ? refinement.trust * Tbase(2)
+          : std::max(refinement.trust,
+                     std::min(kkt_occupation_trust_radius_.get(),
+                              refinement.trust * Tbase(2)));
         log_(5, "KKT occupation refinement: residual %e -> %e,"
                 " energy change %e; trust radius %e -> %e\n",
              (double) start.residual, (double) residual_after,
@@ -7754,6 +7762,9 @@ namespace OpenOrbitalOptimizer {
     /// gradient has converged. Returns true, with the next step chosen,
     /// if it lowered the energy by more than the noise.
     bool resume_with_damping_(RunState & rs) {
+      // A step too small to resume for has to be undone: it mixes in
+      // unrelaxed orbitals, and with them the converged gradient is lost.
+      const HistorySnapshot snapshot = save_history_();
       const Tbase E_before = get_energy();
       const bool descended = optimal_damping_step();
       const Tbase actual_descent = E_before - get_energy();
@@ -7765,12 +7776,16 @@ namespace OpenOrbitalOptimizer {
         // new occupations before revisiting DIIS.
         rs.step = rs.pick_next({StepKind::OrbitalRotation, StepKind::DIIS},
                              StepKind::ODA);
+        rs.rotation_steps_remaining = 0;
+        rs.burst = BurstWatch();
         return true;
       }
-      if(descended)
+      if(descended) {
+        restore_history_(snapshot);
         log_(5, "Optimal damping descent %e below noise threshold %e; "
                 "treating as converged.\n",
                 (double) (actual_descent), (double) (min_useful_descent));
+      }
       return false;
     }
 
