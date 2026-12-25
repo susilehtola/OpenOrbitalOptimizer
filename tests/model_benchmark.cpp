@@ -34,24 +34,21 @@ using namespace ooo_models;
 using Solver = SCFSolver<double, double>;
 using Settings = std::vector<std::pair<std::string, std::string>>;
 
-/// Set an option of whichever type the solver says it has
+/// Set an option, converting the value to the type the solver says it has
 void set_option(Solver & s, const std::string & key,
                 const std::string & value) {
-  char * end = nullptr;
-  const long integer = std::strtol(value.c_str(), &end, 10);
-  if (!value.empty() && *end == 0) {
-    try {
-      s.set(key, (int) integer);
-      return;
-    } catch (const std::exception &) {
-      // Not an integer option
-    }
+  for (const auto & option : Solver::options()) {
+    if (key != option.key) continue;
+    const std::string type = option.type;
+    if (type == "int")
+      s.set(key, std::stoi(value));
+    else if (type == "real")
+      s.set(key, std::stod(value));
+    else
+      s.set(key, value);
+    return;
   }
-  const double real = std::strtod(value.c_str(), &end);
-  if (!value.empty() && *end == 0)
-    s.set(key, real);
-  else
-    s.set(key, value);
+  throw std::invalid_argument("unknown setting " + key);
 }
 
 struct Result {
@@ -121,23 +118,36 @@ void run_shells(const char * family, Shell kind,
     for (int particles : {1, 2})
       for (int seed : {1, 2, 3}) {
         const DegenerateShell model(width, particles, kind, seed);
-        // The lowest energy found by any of the runs, or by some more with
-        // the default settings
+        // The lowest energy found with the default settings, from random
+        // guesses and from every whole-number filling. It does not depend
+        // on the methods that are compared.
         double reference = std::numeric_limits<double>::infinity();
+        std::vector<std::vector<Matrix<double>>> guesses;
         for (int start = 101; start <= 106; ++start)
+          guesses.push_back(model.guess(start));
+        for (int filling = 0; filling < (1 << width); ++filling) {
+          Vector<double> levels = Vector<double>::Ones(width + 3);
+          levels(0) = -2.0;
+          int filled = 0;
+          for (int i = 0; i < width; ++i)
+            if ((filling >> i) & 1) {
+              levels(i + 1) = -1.0;
+              ++filled;
+            }
+          if (filled == particles)
+            guesses.push_back({Matrix<double>(levels.asDiagonal())});
+        }
+        for (const auto & guess : guesses)
           for (const char * m : {"ODA + ARH", "ODA + LBFGS"}) {
-            const Result r = run(model, model.guess(start), m, {});
+            const Result r = run(model, guess, m, {});
             if (r.converged) reference = std::min(reference, r.energy);
           }
         std::vector<std::vector<Result>> results;
         for (const auto & m : methods) {
           results.emplace_back();
-          for (int start = 1; start <= starts; ++start) {
+          for (int start = 1; start <= starts; ++start)
             results.back().push_back(
                 run(model, model.guess(start), m, settings));
-            if (results.back().back().converged)
-              reference = std::min(reference, results.back().back().energy);
-          }
         }
         for (size_t i = 0; i < methods.size(); ++i)
           for (const auto & r : results[i]) tallies[i].add(r, reference);
