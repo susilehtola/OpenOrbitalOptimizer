@@ -2655,6 +2655,15 @@ namespace OpenOrbitalOptimizer {
       return fillings;
     }
 
+    /// Whether the Fermi level of some particle type lies in a partly
+    /// filled group of degenerate orbitals.
+    bool fermi_level_degenerate_(
+        const OrbitalEnergies<Tbase> & orbital_energies) const {
+      for(const auto & filling : aufbau_fillings_(orbital_energies))
+        if(!filling.clusters.empty()) return true;
+      return false;
+    }
+
     /// Every way to fill the degenerate orbitals at the Fermi level, per
     /// particle type, or their even filling where there are more than
     /// ``optimal_damping_maximum_fillings``. ``filled_evenly`` tells
@@ -7605,6 +7614,16 @@ namespace OpenOrbitalOptimizer {
       /// guess. Its orbital gradient can vanish by symmetry, so the first
       /// iteration takes a step whatever the gradient.
       bool filled_evenly_at_start = false;
+      /// Whether the last ODA step left fractional occupations without a
+      /// gap at the Fermi level. Extrapolating between whole-number
+      /// fillings cannot reach such a solution, so DIIS is then off.
+      bool fractional = false;
+      /// Whether an ODA step has been taken because DIIS met a
+      /// degenerate Fermi level.
+      bool degeneracy_checked = false;
+      /// Particles in each block at the fillings DIIS has gone through
+      /// since the last ODA step taken because it returned to one.
+      std::vector<std::vector<Tbase>> diis_fillings;
       /// Consecutive DIIS steps that have not lowered the energy.
       int failed_iterations = 0;
       /// Number of orbital-rotation steps still owed by the current
@@ -7642,11 +7661,16 @@ namespace OpenOrbitalOptimizer {
       /// Data to pass to the callback function.
       std::map<std::string, std::any> callback_data;
 
+      /// Whether DIIS may take the next step.
+      bool diis_enabled() const {
+        return allowed.diis && !(fractional && allowed.oda);
+      }
+
       /// First kind of step in ``preferences`` that is allowed.
       StepKind pick_next(std::initializer_list<StepKind> preferences,
                          StepKind fallback) const {
         for(auto k : preferences) {
-          if((k == StepKind::DIIS && allowed.diis) ||
+          if((k == StepKind::DIIS && diis_enabled()) ||
              (k == StepKind::ODA  && allowed.oda)  ||
              (k == StepKind::OrbitalRotation && allowed.orbital_rotation()))
             return k;
@@ -7990,7 +8014,12 @@ namespace OpenOrbitalOptimizer {
       if(oda_ok) {
         rs.failed_iterations = 0;
         rs.oda_failed = rs.rotation_failed = false;
-        if(has_integer_occupations()) {
+        const bool integer_occupations = has_integer_occupations();
+        // A mixed density has fractional occupations also on the way to
+        // a whole-number solution, but that one has a gap.
+        rs.fractional = !integer_occupations
+          && fermi_level_degenerate_(compute_orbitals(get_fock_matrix()).second);
+        if(integer_occupations) {
           // Polytope optimum sits on a vertex; hand back to DIIS
           // if available, else fall through the preference list.
           rs.step = rs.pick_next({StepKind::DIIS, StepKind::OrbitalRotation}, StepKind::ODA);
@@ -8064,6 +8093,35 @@ namespace OpenOrbitalOptimizer {
       }
     }
 
+    /// Whether DIIS should leave the step from the extrapolated ``fock``
+    /// to ODA: the first time it meets a degenerate Fermi level, where
+    /// the solution may be fractional, and when it returns to a filling
+    /// it had already left, which shows that the occupations slosh.
+    bool diis_needs_damping_(RunState & rs, const FockMatrix<Torb> & fock) const {
+      if(!rs.allowed.oda) return false;
+      const auto orbital_energies = compute_orbitals(fock).second;
+      if(fermi_level_degenerate_(orbital_energies)) {
+        const bool first = !rs.degeneracy_checked;
+        rs.degeneracy_checked = true;
+        if(first)
+          log_(5, "Degenerate Fermi level: taking an ODA step.\n");
+        return first;
+      }
+      std::vector<Tbase> filling;
+      for(const auto & occupations : update_occupations(orbital_energies))
+        filling.push_back(occupations.sum());
+      auto & seen = rs.diis_fillings;
+      if(!seen.empty() && seen.back() == filling) return false;
+      const bool returned =
+        std::find(seen.begin(), seen.end(), filling) != seen.end();
+      if(returned) {
+        log_(5, "DIIS returned to an earlier filling: taking an ODA step.\n");
+        seen.clear();
+      }
+      seen.push_back(filling);
+      return returned;
+    }
+
     /// Take a DIIS extrapolation step.
     void run_diis_step_(RunState & rs) {
       // DIIS step. Compute mixing factor (Garza and Scuseria, 2012).
@@ -8081,9 +8139,14 @@ namespace OpenOrbitalOptimizer {
       log_(5, "%s step\n",step.c_str());
       log_stream_(10) << "Extrapolation weights: " << weights.transpose() << std::endl;
 
+      const auto fock = extrapolate_fock(weights);
+      if(diis_needs_damping_(rs, fock)) {
+        run_oda_step_(rs);
+        return;
+      }
       announce_step_(rs, step);
 
-      if(!attempt_extrapolation(weights)) {
+      if(!attempt_fock(fock)) {
         log_(10, "Warning: did not go down in energy!\n");
         rs.failed_iterations++;
       } else {
@@ -8106,7 +8169,7 @@ namespace OpenOrbitalOptimizer {
       // the last successful step. With DIIS available, DIIS keeps
       // retrying until ``maximum_iterations_`` and the loop never
       // exits early.
-      if(rs.allowed.diis)
+      if(rs.diis_enabled())
         return LoopAction::Proceed;
       const bool all_failed =
         (!rs.allowed.oda || rs.oda_failed) &&
@@ -9170,7 +9233,10 @@ namespace OpenOrbitalOptimizer {
     ///   ``"ODA + CG"``            DIIS-less compound
     ///
     /// State-transition rules: from DIIS we leave to ODA (or to CG when
-    /// ODA is not allowed) on stall or large error; from ODA we hand
+    /// ODA is not allowed) on stall or large error, and for one step on
+    /// a degenerate Fermi level or on returning to an earlier filling.
+    /// While ODA finds fractional occupations and no gap, DIIS is off.
+    /// From ODA we hand
     /// to DIIS on integer occupations or to CG on fractional / failed
     /// occupations; from CG we burst ``orbital_rotation_steps_after_oda_`` (or the
     /// polytope dimension when that is left at zero) steps and then

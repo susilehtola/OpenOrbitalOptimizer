@@ -17,6 +17,10 @@
   could take forever.
 
 #### Enhancements
+* With both DIIS and ODA enabled, DIIS is switched off while ODA finds
+  fractional occupations and no gap at the Fermi level. DIIS also hands
+  over to ODA for one step when it first meets a degenerate Fermi level,
+  and when it returns to a filling it had already left.
 * Occupations are no longer decided by the order of degenerate orbitals.
     - ``initialize_with_fock`` spreads the particles evenly over orbitals
       that are degenerate at the Fermi level of the guess.
