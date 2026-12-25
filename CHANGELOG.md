@@ -19,11 +19,8 @@
 #### Enhancements
 * The optimal-damping step divides a degenerate Fermi level correctly
   where it could stop short before, and takes fewer Fock builds.
-    - A cluster of up to four orbitals goes straight to its vertices
-      instead of first trying the particles spread evenly over it.
-    - For larger clusters the even division is tried first, but the
-      vertices are searched as well if the step did not use it or
-      gained next to nothing.
+  It searches the fillings directly, instead of first trying the
+  particles spread evenly over the degenerate orbitals.
 * The Aufbau cleanup no longer relaxes the orbitals at a corner of the
   occupation polytope when ``relaxed_occupation_refinements`` is zero,
   its default. The corner is only needed by the refinement walk. The

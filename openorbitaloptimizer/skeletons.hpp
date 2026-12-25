@@ -28,8 +28,8 @@ namespace OpenOrbitalOptimizer {
   /// How the particles of a cluster are shared among its orbitals is
   /// what the optimal-damping step searches over, so this records the
   /// cluster rather than a choice: ``vertex_skeletons`` lists every
-  /// extremal way to fill it, ``proportional_skeleton`` spreads the
-  /// particles evenly.
+  /// extremal way to fill it, or spreads the particles evenly if there
+  /// are too many.
   template <class Tbase>
   struct AufbauFilling {
     struct Orbital {
@@ -153,30 +153,14 @@ namespace OpenOrbitalOptimizer {
     return complete;
   }
 
-  /// ``filling`` with the particles of each cluster spread over its
-  /// orbitals in proportion to their capacities. This lies strictly
-  /// inside the polytope, conserves the particle number, and coincides
-  /// with the centroid of the vertices when the capacities are equal.
-  template <class Tbase>
-  std::vector<Vector<Tbase>> proportional_skeleton(
-      const AufbauFilling<Tbase> & filling) {
-    auto occupations = filling.closed;
-    for(const auto & cluster : filling.clusters) {
-      const Tbase fraction = cluster.particles / cluster.total_capacity;
-      for(const auto & orbital : cluster.orbitals)
-        occupations[orbital.block](orbital.index) = orbital.capacity * fraction;
-    }
-    return occupations;
-  }
-
   /// Every way to fill the clusters of ``filling`` extremally: the
   /// product, over the clusters, of the vertices of each. A filling
   /// without clusters has one skeleton, and one without particles none.
   ///
   /// A cluster that would take the product beyond ``max_skeletons`` is
-  /// not divided; its particles are spread evenly over its orbitals
-  /// instead. Zero means no limit. ``evenly_filled`` receives the number
-  /// of such clusters.
+  /// not divided; its particles are spread over its orbitals in
+  /// proportion to their capacities instead. Zero means no limit.
+  /// ``evenly_filled`` receives the number of such clusters.
   template <class Tbase>
   std::vector<std::vector<Vector<Tbase>>> vertex_skeletons(
       const AufbauFilling<Tbase> & filling, Tbase tol,
@@ -227,19 +211,6 @@ namespace OpenOrbitalOptimizer {
       skeletons = std::move(extended);
     }
     return skeletons;
-  }
-
-  /// Mean of a non-empty set of skeletons.
-  template <class Tbase>
-  std::vector<Vector<Tbase>> mean_skeleton(
-      const std::vector<std::vector<Vector<Tbase>>> & skeletons) {
-    auto mean = skeletons[0];
-    for(size_t s = 1; s < skeletons.size(); s++)
-      for(size_t b = 0; b < mean.size(); b++)
-        mean[b] += skeletons[s][b];
-    for(size_t b = 0; b < mean.size(); b++)
-      mean[b] /= Tbase(skeletons.size());
-    return mean;
   }
 
   } // namespace HelperRoutines

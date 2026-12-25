@@ -27,8 +27,6 @@ using OpenOrbitalOptimizer::Index;
 using OpenOrbitalOptimizer::Vector;
 using OpenOrbitalOptimizer::HelperRoutines::AufbauFilling;
 using OpenOrbitalOptimizer::HelperRoutines::enumerate_cluster_vertices;
-using OpenOrbitalOptimizer::HelperRoutines::mean_skeleton;
-using OpenOrbitalOptimizer::HelperRoutines::proportional_skeleton;
 using OpenOrbitalOptimizer::HelperRoutines::vertex_skeletons;
 
 /// Receives the number of clusters left undivided
@@ -165,10 +163,12 @@ void check_product() {
               || skeletons[i][1] != skeletons[j][1]);
 
   // With equal capacities the even filling is the mean of the vertices.
-  const auto even = proportional_skeleton(filling);
-  const auto mean = mean_skeleton(skeletons);
-  for (size_t b = 0; b < 2; ++b)
-    REQUIRE((even[b] - mean[b]).cwiseAbs().maxCoeff() < 1e-12);
+  const auto even = vertex_skeletons(filling, 1e-6, 1, even_clusters);
+  for (size_t b = 0; b < 2; ++b) {
+    Vector<double> mean = Vector<double>::Zero(skeletons[0][b].size());
+    for (const auto & s : skeletons) mean += s[b] / double(skeletons.size());
+    REQUIRE((even[0][b] - mean).cwiseAbs().maxCoeff() < 1e-12);
+  }
 }
 
 /// A cluster with more fillings than allowed is occupied evenly, without
@@ -212,9 +212,10 @@ void check_unequal_proportional() {
   cluster.particles = 4.0;
   cluster.total_capacity = 8.0;
   filling.clusters = {cluster};
-  const auto even = proportional_skeleton(filling);
-  REQUIRE(std::abs(even[0](0) - 1.0) < 1e-12);
-  REQUIRE(std::abs(even[1](0) - 3.0) < 1e-12);
+  const auto even = vertex_skeletons(filling, 1e-6, 1, even_clusters);
+  REQUIRE(even.size() == 1);
+  REQUIRE(std::abs(even[0][0](0) - 1.0) < 1e-12);
+  REQUIRE(std::abs(even[0][1](0) - 3.0) < 1e-12);
 }
 
 void check_no_cluster() {
@@ -225,7 +226,6 @@ void check_no_cluster() {
   const auto skeletons = vertex_skeletons(filling, 1e-6, 0, even_clusters);
   REQUIRE(skeletons.size() == 1);
   REQUIRE(skeletons[0][0] == filling.closed[0]);
-  REQUIRE(proportional_skeleton(filling)[0] == filling.closed[0]);
 }
 
 /// Particle numbers about ``tol`` short of a full orbital, where partial
