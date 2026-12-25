@@ -832,6 +832,10 @@ namespace OpenOrbitalOptimizer {
     OrbitalHistory<Torb, Tbase> orbital_history_;
     /// Orbital energies, updated each iteration from the lowest-energy solution
     OrbitalOccupations<Tbase> orbital_occupations_;
+    /// Whether the iterate is still a guess whose degenerate orbitals
+    /// were filled evenly. ``orbital_occupations_`` then holds the
+    /// filling in order of energy.
+    bool guess_filled_evenly_ = false;
 
     /// Monotonically increasing stamp handed to each new history
     /// entry by ``make_history_entry``. Issued once per solver and
@@ -2474,18 +2478,75 @@ namespace OpenOrbitalOptimizer {
       }
     }
 
-    /// See if given Fock matrix reduces the energy
+    /// Diagonalise the given Fock matrix, fill its orbitals, and see if
+    /// that reduces the energy. Degenerate orbitals at the Fermi level
+    /// leave the filling undetermined, and the lowest of the possible
+    /// ones is then taken.
     bool attempt_fock(const FockMatrix<Torb> & fock) {
       // Diagonalize the Fock matrix
       auto diagonalized_fock = compute_orbitals(fock);
       auto new_orbitals = diagonalized_fock.first;
       auto new_orbital_energies = diagonalized_fock.second;
 
+      if(!frozen_occupations_) {
+        bool filled_evenly = false;
+        const auto skeletons =
+          skeleton_occupations_(new_orbital_energies, filled_evenly);
+        bool ambiguous = filled_evenly;
+        for(const auto & trials : skeletons)
+          ambiguous = ambiguous || trials.size() > 1;
+        if(ambiguous)
+          return attempt_fillings_(new_orbitals, skeletons);
+      }
+
       // Determine new occupations
       auto new_occupations = update_occupations(new_orbital_energies);
 
       // Try out the new occupations
       return add_entry(std::make_pair(new_orbitals, new_occupations));
+    }
+
+    /// Evaluate the possible fillings of ``orbitals`` and add the lowest
+    /// one to the history. The particle types are searched one after the
+    /// other, each at the best filling found for the others, so the cost
+    /// is the sum of their numbers of fillings and not the product.
+    bool attempt_fillings_(const Orbitals<Torb> & orbitals,
+                           const SkeletonOccupations & skeletons) {
+      OrbitalOccupations<Tbase> occupations(number_of_blocks_);
+      auto fill = [&](size_t iparticle, size_t itrial) {
+        const auto & trial = skeletons[iparticle][itrial];
+        const size_t offset = particle_block_offset(iparticle);
+        for(size_t iblock = 0; iblock < trial.size(); iblock++)
+          occupations[offset + iblock] = trial[iblock];
+      };
+      for(size_t iblock = 0; iblock < number_of_blocks_; iblock++)
+        occupations[iblock] = Vector<Tbase>::Zero(orbitals[iblock].cols());
+      for(size_t iparticle = 0; iparticle < skeletons.size(); iparticle++)
+        if(!skeletons[iparticle].empty())
+          fill(iparticle, 0);
+
+      auto best_density = std::make_pair(orbitals, occupations);
+      auto best_fock = evaluate_fock_(best_density);
+      size_t builds = 1;
+      for(size_t iparticle = 0; iparticle < skeletons.size(); iparticle++) {
+        if(skeletons[iparticle].size() < 2) continue;
+        std::vector<DensityMatrix<Torb, Tbase>> trials;
+        for(size_t itrial = 1; itrial < skeletons[iparticle].size(); itrial++) {
+          fill(iparticle, itrial);
+          trials.push_back(std::make_pair(orbitals, occupations));
+        }
+        auto builds_here = evaluate_batch_(trials);
+        builds += trials.size();
+        for(size_t itrial = 0; itrial < trials.size(); itrial++)
+          if(builds_here[itrial].first < best_fock.first) {
+            best_density = trials[itrial];
+            best_fock = builds_here[itrial];
+          }
+        occupations = best_density.second;
+      }
+      log_(5, "Degenerate Fermi level: lowest of %i fillings has energy"
+              " % .10f\n", (int) builds, (double) best_fock.first);
+      return add_entry(best_density, best_fock);
     }
 
     /// One ODA step, enumerating its own skeleton set and keeping
@@ -2592,6 +2653,54 @@ namespace OpenOrbitalOptimizer {
                              ? fill_pinned_blocks_(orbital_energies, iparticle)
                              : fill_shared_blocks_(orbital_energies, iparticle));
       return fillings;
+    }
+
+    /// Every way to fill the degenerate orbitals at the Fermi level, per
+    /// particle type, or their even filling where there are more than
+    /// ``optimal_damping_maximum_fillings``. ``filled_evenly`` tells
+    /// whether that happened.
+    SkeletonOccupations skeleton_occupations_(
+        const OrbitalEnergies<Tbase> & orbital_energies,
+        bool & filled_evenly) const {
+      const auto fillings = aufbau_fillings_(orbital_energies);
+      const size_t limit = (size_t) std::max(
+          0, optimal_damping_maximum_fillings_.get());
+      SkeletonOccupations skeletons;
+      filled_evenly = false;
+      for(size_t iparticle = 0; iparticle < fillings.size(); iparticle++) {
+        size_t evenly_filled = 0;
+        skeletons.push_back(HelperRoutines::vertex_skeletons<Tbase>(
+            fillings[iparticle], occupation_change_threshold_, limit,
+            evenly_filled));
+        if(evenly_filled > 0) {
+          filled_evenly = true;
+          log_(5, "Particle type %i: more than %i ways to fill the "
+                  "degenerate orbitals, occupying them evenly.\n",
+               (int) iparticle, (int) limit);
+        }
+      }
+      return skeletons;
+    }
+
+    /// Spread the particles of every partly filled degenerate cluster
+    /// evenly over its orbitals. Returns whether there were any.
+    bool fill_clusters_evenly_(const OrbitalEnergies<Tbase> & orbital_energies,
+                               OrbitalOccupations<Tbase> & occupations) const {
+      if(frozen_occupations_) return false;
+      bool any = false;
+      const auto fillings = aufbau_fillings_(orbital_energies);
+      for(size_t iparticle = 0; iparticle < fillings.size(); iparticle++) {
+        if(fillings[iparticle].clusters.empty()) continue;
+        any = true;
+        size_t evenly_filled = 0;
+        const auto even = HelperRoutines::vertex_skeletons<Tbase>(
+            fillings[iparticle], occupation_change_threshold_,
+            /*max_skeletons=*/1, evenly_filled);
+        const size_t offset = particle_block_offset(iparticle);
+        for(size_t iblock = 0; iblock < even[0].size(); iblock++)
+          occupations[offset + iblock] = even[0][iblock];
+      }
+      return any;
     }
 
     /// Fill each block of a particle type independently with its pinned
@@ -2733,27 +2842,13 @@ namespace OpenOrbitalOptimizer {
       const size_t n_particle_types = number_of_blocks_per_particle_type_.size();
       const bool reuse_skeletons = keep_skeletons && !skeletons.empty();
       // Skeleton occupations per particle type: [iparticle][itrial][iblock_within_particle]
-      SkeletonOccupations trial_occupations_per_particle(n_particle_types);
+      SkeletonOccupations trial_occupations_per_particle;
       last_oda_filled_evenly_ = false;
       if(reuse_skeletons) {
         trial_occupations_per_particle = skeletons;
       } else {
-        const auto fillings = aufbau_fillings_(new_orbital_energies);
-        const size_t limit = (size_t) std::max(
-            0, optimal_damping_maximum_fillings_.get());
-        for(size_t iparticle = 0; iparticle < n_particle_types; iparticle++) {
-          size_t evenly_filled = 0;
-          trial_occupations_per_particle[iparticle] =
-            HelperRoutines::vertex_skeletons<Tbase>(
-              fillings[iparticle], occupation_change_threshold_, limit,
-              evenly_filled);
-          if(evenly_filled > 0) {
-            last_oda_filled_evenly_ = true;
-            log_(5, "Particle type %i: more than %i ways to fill the "
-                    "degenerate orbitals, occupying them evenly.\n",
-                 (int) iparticle, (int) limit);
-          }
-        }
+        trial_occupations_per_particle =
+          skeleton_occupations_(new_orbital_energies, last_oda_filled_evenly_);
         if(keep_skeletons)
           skeletons = trial_occupations_per_particle;
       }
@@ -7506,6 +7601,10 @@ namespace OpenOrbitalOptimizer {
       /// Kind of step the next iteration takes.
       StepKind step = StepKind::DIIS;
       size_t iteration = 0;
+      /// Whether the run starts from an even filling of a degenerate
+      /// guess. Its orbital gradient can vanish by symmetry, so the first
+      /// iteration takes a step whatever the gradient.
+      bool filled_evenly_at_start = false;
       /// Consecutive DIIS steps that have not lowered the energy.
       int failed_iterations = 0;
       /// Number of orbital-rotation steps still owed by the current
@@ -7572,6 +7671,25 @@ namespace OpenOrbitalOptimizer {
       rs.allowed = parse_method_string(methods_);
       if(frozen_occupations_)
         rs.allowed.oda = false;  // occupations are pinned; ODA cannot move them
+
+      // The even filling of a degenerate guess is only a start, and
+      // without optimal damping nothing would mix it away. Go on from the
+      // Fock matrix it gives, whose orbitals usually are no longer
+      // degenerate.
+      if(guess_filled_evenly_ && !rs.allowed.oda) {
+        const RelocationGuard relocation(relocating_iterate_);
+        if(frozen_occupations_) {
+          const auto orbitals = get_orbitals();
+          initialize_with_orbitals(orbitals, orbital_occupations_);
+        } else {
+          const auto fock = get_fock_matrix();
+          orbital_history_.clear();
+          clear_diis_caches_();
+          attempt_fock(fock);
+        }
+      }
+      rs.filled_evenly_at_start = guess_filled_evenly_ && rs.allowed.oda;
+      guess_filled_evenly_ = false;
 
       // Freeze the roundoff noise floor of the DIIS residual from the
       // initial Fock. The basis conditioning is dominated by the
@@ -8090,7 +8208,10 @@ namespace OpenOrbitalOptimizer {
       }
     }
 
-    /// Initialize the solver with a guess Fock matrix
+    /// Initialize the solver with a guess Fock matrix. Orbitals that
+    /// are degenerate at the Fermi level of the guess share their
+    /// particles evenly: the guess says nothing about how to divide
+    /// them, and the choice would otherwise fall to roundoff.
     void initialize_with_fock(const FockMatrix<Torb> & fock_guess) {
       if(fock_guess.size() != number_of_blocks_)
         throw std::logic_error("Fed in Fock matrix does not have the required number of blocks!\n");
@@ -8102,8 +8223,12 @@ namespace OpenOrbitalOptimizer {
 
       // Compute the occupations
       orbital_occupations_ = update_occupations(orbital_energies);
+      auto even_occupations = orbital_occupations_;
+      const bool filled_evenly =
+        fill_clusters_evenly_(orbital_energies, even_occupations);
       // This routine handles the rest
-      initialize_with_orbitals(orbitals, orbital_occupations_);
+      initialize_with_orbitals(orbitals, even_occupations);
+      guess_filled_evenly_ = filled_evenly;
     }
 
     /// Initialize with precomputed orbitals and occupations
@@ -8152,6 +8277,7 @@ namespace OpenOrbitalOptimizer {
       // an order of magnitude before this was noticed.
       if(!relocating_iterate_)
         number_of_fock_evaluations_ = 0;
+      guess_filled_evenly_ = false;
       last_polytope_dimension_ = 0;
       add_entry(std::make_pair(orbitals, orbital_occupations));
 
@@ -9059,7 +9185,8 @@ namespace OpenOrbitalOptimizer {
           rs.iteration <= maximum_iterations_ + rs.rescue_iterations;
           rs.iteration++) {
         begin_iteration_(rs);
-        if(converged()) {
+        if(converged()
+           && !(rs.filled_evenly_at_start && rs.iteration == 1)) {
           if(finish_converged_(rs) == LoopAction::Stop)
             break;
           continue;

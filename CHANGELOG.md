@@ -17,6 +17,13 @@
   could take forever.
 
 #### Enhancements
+* Occupations are no longer decided by the order of degenerate orbitals.
+    - ``initialize_with_fock`` spreads the particles evenly over orbitals
+      that are degenerate at the Fermi level of the guess.
+    - DIIS steps, and the start of runs without ODA, compare the ways to
+      fill orbitals that are degenerate at the Fermi level and take the
+      lowest in energy, at one Fock build each. Above
+      ``optimal_damping_maximum_fillings`` they are filled evenly.
 * The optimal-damping step divides a degenerate Fermi level correctly
   where it could stop short before, and takes fewer Fock builds.
   It searches the fillings directly, instead of first trying the
