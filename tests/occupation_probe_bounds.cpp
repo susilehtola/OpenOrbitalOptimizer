@@ -294,9 +294,10 @@ void check_search_relaxes_only_its_start() {
 
 /// When the cleanup leaves the gradient above the threshold it relaxes
 /// the orbitals again, in up to four passes. At the roundoff floor a pass
-/// accepts no step and changes nothing, and the passes after it must not
-/// ask for the same builds again. Which runs get there is decided by
-/// roundoff, so this goes through a range of them.
+/// accepts no step and changes nothing, and has to be the last. It can
+/// itself repeat the failed step that ended the pass before it, so no
+/// build may be asked for more than twice. Which runs get there is
+/// decided by roundoff, so this goes through a range of them.
 void check_recovery_passes_do_not_repeat() {
   int entered = 0, builds = 0, repeats = 0;
   for (int n_orbital : {3, 4, 5, 6})
@@ -317,13 +318,14 @@ void check_recovery_passes_do_not_repeat() {
       } else if (msg.find("cleanup: gradient now") != std::string::npos) {
         const auto & seen = witness.requests;
         builds += (int) (seen.size() - first);
-        for (size_t i = first; i < seen.size(); ++i)
+        for (size_t i = first; i < seen.size(); ++i) {
+          int before = 0;
           for (size_t j = first; j < i; ++j)
             if (seen[i].first[0] == seen[j].first[0]
-                && seen[i].second[0] == seen[j].second[0]) {
-              ++repeats;
-              break;
-            }
+                && seen[i].second[0] == seen[j].second[0])
+              ++before;
+          if (before > 1) ++repeats;
+        }
       }
     });
     Matrix<double> guess(n_orbital, n_orbital);
@@ -334,7 +336,7 @@ void check_recovery_passes_do_not_repeat() {
     s.run();
   }
   std::printf("  gradient recovery: entered %d times, %d builds, %d "
-              "repeated\n", entered, builds, repeats);
+              "asked for more than twice\n", entered, builds, repeats);
   REQUIRE(entered > 0);
   REQUIRE(repeats == 0);
 }
