@@ -21,6 +21,7 @@
 
 #include <openorbitaloptimizer/scfsolver.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -162,11 +163,56 @@ void check_converged_means_minimum() {
   REQUIRE(wrong == 0);
 }
 
-/// The occupation refinement may not stop while it is still converging,
-/// however low the limit on its sweeps. Read off the log: a refinement
-/// whose last residual is large may not have halved it in its last sweep.
-void check_refinement_is_finished() {
+/// Counts the occupation refinements that stop although they are still
+/// converging, read off the log: a refinement whose last residual is large
+/// may not have halved the smallest one it had ``limit`` sweeps earlier.
+struct RefinementWatch {
+  size_t limit;
   int refinements = 0, cut_short = 0;
+  std::vector<double> residuals;
+
+  void finish() {
+    if (residuals.empty()) return;
+    ++refinements;
+    const size_t n = residuals.size();
+    if (n > 1) {
+      const size_t earlier = n > limit ? n - limit : 1;
+      const double smallest = *std::min_element(residuals.begin(),
+                                                residuals.begin() + earlier);
+      if (residuals[n - 1] > 1e-5 && residuals[n - 1] <= 0.5 * smallest)
+        ++cut_short;
+    }
+    residuals.clear();
+  }
+
+  void run(SCFSolver<double, double> & s,
+           const std::vector<Matrix<double>> & guess) {
+    s.logger([this](int, const std::string & msg) {
+      int sweep;
+      double residual;
+      if (std::sscanf(msg.c_str(), "KKT refinement: sweep %d, residual %lf",
+                      &sweep, &residual) != 2)
+        return;
+      if (sweep == 0) finish();
+      residuals.push_back(residual);
+    });
+    s.set(std::string("verbosity"), 5);
+    s.set(std::string("kkt_occupation_refinement_steps"), (int) limit);
+    s.initialize_with_fock(guess);
+    s.run();
+    finish();
+  }
+
+  void check(const char * what) const {
+    std::printf("  occupation refinement, %s: %d of %d stopped while "
+                "converging\n", what, cut_short, refinements);
+    REQUIRE(refinements > 0);
+    REQUIRE(cut_short == 0);
+  }
+};
+
+void check_refinement_is_finished() {
+  RefinementWatch watch{3};
   for (int seed : {1, 2, 3, 4})
     for (const char * methods : {"ODA + LBFGS", "ODA + CG"}) {
       Model model({0.7, 0.6, 0.4, 0.3}, /*coupling=*/0.1, /*curvature=*/0.4,
@@ -176,38 +222,52 @@ void check_refinement_is_finished() {
           Vector<double>::Constant(1, model.particles),
           [&](const DensityMatrix<double, double> & dm) { return model(dm); },
           std::vector<std::string>(4, "block"));
-      std::vector<double> residuals;
-      auto judge = [&]() {
-        if (residuals.empty()) return;
-        ++refinements;
-        const size_t n = residuals.size();
-        if (n > 1 && residuals[n - 1] > 1e-5
-            && residuals[n - 1] <= 0.5 * residuals[n - 2])
-          ++cut_short;
-        residuals.clear();
-      };
-      s.logger([&](int, const std::string & msg) {
-        int sweep;
-        double residual;
-        if (std::sscanf(msg.c_str(), "KKT refinement: sweep %d, residual %lf",
-                        &sweep, &residual) != 2)
-          return;
-        if (sweep == 0) judge();
-        residuals.push_back(residual);
-      });
-      s.set(std::string("verbosity"), 5);
       s.set(std::string("methods"), std::string(methods));
       s.set(std::string("orbital_rotation_steps_after_oda"), 3);
-      s.set(std::string("kkt_occupation_refinement_steps"), 3);
-      s.initialize_with_fock(model.guess);
-      s.run();
-      judge();
+      watch.run(s, model.guess);
       REQUIRE(!s.converged() || std::abs(s.get_energy()) < 1e-6);
     }
-  std::printf("  occupation refinement: %d of %d stopped while converging\n",
-              cut_short, refinements);
-  REQUIRE(refinements > 0);
-  REQUIRE(cut_short == 0);
+  watch.check("known minimum");
+}
+
+/// The same where halving the residual takes more than one sweep. Each of
+/// the eight close-lying orbitals mixes with an empty one the more it is
+/// occupied, which screens the repulsion that the refinement sees at fixed
+/// orbitals.
+void check_slow_refinement_is_finished() {
+  const int n = 8;
+  const double coupling = 0.5, repulsion = 0.2;
+  RefinementWatch watch{6};
+  for (double spacing : {2e-4, 1e-3})
+    for (const char * methods : {"ODA + LBFGS", "ODA + ARH"}) {
+      Vector<double> e(2 * n);
+      for (int i = 0; i < n; ++i) {
+        e(i) = -0.5 + spacing * i;
+        e(n + i) = 1.0;
+      }
+      SCFSolver<double, double> s(
+          IndexVector::Ones(1), Vector<double>::Ones(1),
+          Vector<double>::Constant(1, 4.0),
+          [&](const DensityMatrix<double, double> & dm) {
+            const Matrix<double> D = dm.first[0]
+              * dm.second[0].asDiagonal() * dm.first[0].transpose();
+            Matrix<double> F = e.asDiagonal();
+            double E = e.dot(D.diagonal());
+            for (int i = 0; i < n; ++i) {
+              const double d = D(i, i), mixing = D(i, n + i);
+              const double U = repulsion * (1.0 + 0.1 * i);
+              E += 0.5 * U * d * d + coupling * d * mixing;
+              F(i, i) += U * d + coupling * mixing;
+              F(i, n + i) += 0.5 * coupling * d;
+              F(n + i, i) += 0.5 * coupling * d;
+            }
+            return FockBuilderReturn<double, double>(E, {F});
+          },
+          {"block"});
+      s.set(std::string("methods"), std::string(methods));
+      watch.run(s, {Matrix<double>(e.asDiagonal())});
+    }
+  watch.check("slow convergence");
 }
 
 /// A shell too wide for its fillings to be searched starts out evenly
@@ -315,6 +375,7 @@ void check_small_gain_keeps_convergence() {
 int main() {
   check_converged_means_minimum();
   check_refinement_is_finished();
+  check_slow_refinement_is_finished();
   check_wide_shell_is_divided_fully();
   check_small_gain_keeps_convergence();
   if (ooo_test::failures) {
