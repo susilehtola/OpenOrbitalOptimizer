@@ -107,6 +107,49 @@ double aufbau_error(const SCFSolver<double, double> & s) {
   return s.get_real("aufbau_error");
 }
 
+/// Orbitals degenerate in the guess start out sharing their particles
+/// evenly, across blocks and within them, unless each block has its own
+/// particle count, which is then kept.
+void check_degenerate_guess_is_averaged() {
+  auto solver = [](const std::vector<double> & pinned) {
+    IndexVector blocks(1);
+    blocks(0) = 2;
+    Vector<double> max_occ(2), particles(1);
+    max_occ << 2.0, 6.0;
+    particles << 5.0;
+    SCFSolver<double, double> s(
+        blocks, max_occ, particles,
+        [](const DensityMatrix<double, double> & dm) {
+          FockBuilderReturn<double, double> f;
+          f.first = 0.0;
+          for (size_t l = 0; l < 2; ++l)
+            f.second.push_back(
+                Matrix<double>::Zero(dm.first[l].rows(), dm.first[l].rows()));
+          return f;
+        },
+        {"s", "p"});
+    s.set(std::string("verbosity"), 0);
+    if (!pinned.empty())
+      s.fixed_number_of_particles_per_block(
+          Eigen::Map<const Vector<double>>(pinned.data(), pinned.size()));
+    // One full s level, then 3 particles in an s and a p level
+    Matrix<double> fs = Matrix<double>::Zero(3, 3);
+    fs.diagonal() << -2.0, -0.5, 1.0;
+    Matrix<double> fp = Matrix<double>::Zero(2, 2);
+    fp.diagonal() << -0.5, 1.0;
+    s.initialize_with_fock({fs, fp});
+    return s.get_orbital_occupations();
+  };
+  const auto shared = solver({});
+  REQUIRE(std::abs(shared[0](0) - 2.0) < 1e-12);
+  REQUIRE(std::abs(shared[0](1) - 0.75) < 1e-12);
+  REQUIRE(std::abs(shared[1](0) - 2.25) < 1e-12);
+  REQUIRE(shared[0](2) == 0.0 && shared[1](1) == 0.0);
+  const auto pinned = solver({3.0, 2.0});
+  REQUIRE(std::abs(pinned[0].sum() - 3.0) < 1e-12);
+  REQUIRE(std::abs(pinned[1].sum() - 2.0) < 1e-12);
+}
+
 }  // namespace
 
 // Twenty-nine orbitals sharing nine particles can be filled in ten
@@ -176,7 +219,205 @@ void check_unsearched_cluster() {
   }
 }
 
+/// Orbital rotations alone cannot move the occupations, so a run of
+/// those must not be left at the even filling of a degenerate guess.
+void check_rotations_do_not_keep_the_average() {
+  for (const char * methods : {"CG", "LBFGS", "ARH", "DIIS", "ODA + CG"}) {
+    IndexVector blocks(1);
+    blocks(0) = 2;
+    const int n = 4;
+    std::vector<Matrix<double>> h(2, Matrix<double>::Zero(n, n));
+    std::vector<Matrix<double>> guess(2, Matrix<double>::Zero(n, n));
+    for (int b = 0; b < 2; ++b)
+      for (int i = 0; i < n; ++i) {
+        for (int j = 0; j < n; ++j)
+          h[b](i, j) = i == j ? -1.0 + 0.7 * i + 0.5 * b : 0.1 / (1 + i + j);
+        guess[b](i, i) = i - 1.0;
+      }
+    SCFSolver<double, double> s(
+        blocks, Vector<double>::Constant(2, 2.0),
+        Vector<double>::Constant(1, 2.0),
+        [&h](const DensityMatrix<double, double> & dm) {
+          FockBuilderReturn<double, double> f;
+          f.first = 0.0;
+          for (size_t b = 0; b < 2; ++b) {
+            const Matrix<double> D = dm.first[b] * dm.second[b].asDiagonal()
+                                     * dm.first[b].transpose();
+            const Vector<double> d = D.diagonal();
+            f.first += (h[b] * D).trace() + 0.05 * d.squaredNorm();
+            Matrix<double> F = h[b];
+            F.diagonal() += 0.1 * d;
+            f.second.push_back(F);
+          }
+          return f;
+        },
+        {"a", "b"});
+    s.set(std::string("verbosity"), 0);
+    s.initialize_with_fock(guess);
+    REQUIRE(std::abs(s.get_orbital_occupations()[0](0) - 1.0) < 1e-12);
+    s.set(std::string("methods"), std::string(methods));
+    s.run();
+    REQUIRE(s.converged());
+    REQUIRE(std::abs(s.get_orbital_occupations()[0].sum() - 2.0) < 1e-8);
+  }
+}
+
+/// Diagonal model: block b has the levels e[b] and the energy of its
+/// diagonal densities is e.d + d.A.d/2, with A coupling all the levels of
+/// all the blocks.
+SCFSolver<double, double> make_diagonal_solver(
+    const IndexVector & blocks_per_type, const Vector<double> & particles,
+    double max_occ, const std::vector<Vector<double>> & e,
+    const Matrix<double> & A) {
+  const size_t n_blocks = e.size();
+  return SCFSolver<double, double>(
+      blocks_per_type, max_occ * Vector<double>::Ones(n_blocks), particles,
+      [e, A, n_blocks](const DensityMatrix<double, double> & dm) {
+        Vector<double> d(A.rows()), levels(A.rows());
+        for (size_t b = 0, offset = 0; b < n_blocks; offset += e[b++].size()) {
+          d.segment(offset, e[b].size()) =
+            (dm.first[b] * dm.second[b].asDiagonal()
+             * dm.first[b].transpose()).diagonal();
+          levels.segment(offset, e[b].size()) = e[b];
+        }
+        const Vector<double> Ad = A * d;
+        FockBuilderReturn<double, double> f;
+        f.first = levels.dot(d) + 0.5 * d.dot(Ad);
+        levels += Ad;
+        for (size_t b = 0, offset = 0; b < n_blocks; offset += e[b++].size())
+          f.second.push_back(
+              Vector<double>(levels.segment(offset, e[b].size()))
+                .asDiagonal());
+        return f;
+      },
+      std::vector<std::string>(n_blocks, "block"));
+}
+
+void check_run(SCFSolver<double, double> & s, const char * what,
+               const char * methods, double expected) {
+  s.run();
+  std::printf("  %s, %s: E - E0 = %.3e, %d builds\n", what, methods,
+              s.get_energy() - expected,
+              (int) s.get_int("number_of_fock_evaluations"));
+  REQUIRE(s.converged());
+  REQUIRE(std::abs(s.get_energy() - expected) < 1e-9);
+}
+
+const char * all_methods[] = {"DIIS", "DIIS + LBFGS", "CG", "LBFGS", "ARH",
+                              "ODA + CG", "ODA + ARH", "DIIS + ODA + LBFGS"};
+
+/// Two particle types, each with one particle on four nearly degenerate
+/// sites. The levels of the evenly filled guess favour the first site, but
+/// the last one is lowest in energy once it is occupied, so only comparing
+/// the fillings tells which is right.
+void check_lowest_filling_is_found() {
+  const int n = 4;
+  Vector<double> e(n);
+  Matrix<double> A = Matrix<double>::Zero(2 * n, 2 * n);
+  for (int i = 0; i < n; ++i) {
+    e(i) = -0.5 + 1.5e-3 * i;
+    A(i, i) = A(n + i, n + i) = -(0.1 + 4e-3 * i);
+  }
+  for (const char * methods : all_methods) {
+    auto s = make_diagonal_solver(IndexVector::Ones(2),
+                                  Vector<double>::Ones(2), 1.0, {e, e}, A);
+    s.set(std::string("verbosity"), 0);
+    s.set(std::string("methods"), std::string(methods));
+    s.initialize_with_fock({Matrix<double>::Zero(n, n),
+                            Matrix<double>::Zero(n, n)});
+    check_run(s, "lowest filling", methods,
+              2 * (e(n - 1) + 0.5 * A(n - 1, n - 1)));
+  }
+}
+
+/// Two particle types that attract each other on the same site, the last
+/// one most. Moving one particle at a time never gets there.
+void check_coupled_types_are_searched_together() {
+  const int n = 3;
+  Vector<double> e(n), V(n);
+  V << 0.3, 0.0, 3.0;
+  // The levels are degenerate when both types are spread evenly
+  e = -0.5 * Vector<double>::Ones(n) + V / 3.0;
+  Matrix<double> A = Matrix<double>::Zero(2 * n, 2 * n);
+  for (int i = 0; i < n; ++i) A(i, n + i) = A(n + i, i) = -V(i);
+  for (const char * methods : all_methods) {
+    auto s = make_diagonal_solver(IndexVector::Ones(2),
+                                  Vector<double>::Ones(2), 1.0, {e, e}, A);
+    s.set(std::string("verbosity"), 0);
+    s.set(std::string("methods"), std::string(methods));
+    s.initialize_with_fock({Matrix<double>::Zero(n, n),
+                            Matrix<double>::Zero(n, n)});
+    check_run(s, "coupled types", methods, 2 * e(2) - V(2));
+  }
+}
+
+/// The even filling of a shell too wide to search can be stationary by
+/// symmetry although every whole-number filling is lower.
+void check_wide_symmetric_shell_is_left() {
+  const int n = 6;
+  const Vector<double> e = -0.5 * Vector<double>::Ones(n);
+  const Matrix<double> A = -0.1 * Matrix<double>::Identity(n, n);
+  for (const char * methods : all_methods) {
+    auto s = make_diagonal_solver(IndexVector::Ones(1),
+                                  3.0 * Vector<double>::Ones(1), 1.0, {e}, A);
+    s.set(std::string("verbosity"), 0);
+    s.set(std::string("methods"), std::string(methods));
+    s.initialize_with_fock({Matrix<double>::Zero(n, n)});
+    check_run(s, "wide symmetric shell", methods, -1.65);
+  }
+}
+
+/// Two shells in different blocks share two particles, 29/24 and 19/24.
+/// The even guess has no orbital gradient, and a whole-number step from
+/// it raises the energy, so only a damping step leaves it.
+void check_first_step_leaves_the_average() {
+  Vector<double> e0(2), e1(2);
+  e0 << -1.0, 2.0;
+  e1 << -0.5, 2.5;
+  Matrix<double> A = Matrix<double>::Zero(4, 4);
+  A(0, 0) = A(2, 2) = 1.2;
+  Matrix<double> guess = Matrix<double>::Zero(2, 2);
+  guess(0, 0) = -0.5;
+  guess(1, 1) = 2.0;
+  for (const char * methods : {"DIIS + ODA + LBFGS", "DIIS + ODA + ARH",
+                               "ODA + LBFGS", "ODA + CG"}) {
+    auto s = make_diagonal_solver(2 * IndexVector::Ones(1),
+                                  2.0 * Vector<double>::Ones(1), 2.0,
+                                  {e0, e1}, A);
+    s.set(std::string("verbosity"), 0);
+    s.set(std::string("methods"), std::string(methods));
+    s.initialize_with_fock({guess, guess});
+    check_run(s, "first step", methods, -169.0 / 480.0);
+  }
+}
+
+/// A run that takes no step leaves the guess as it was, so the next one
+/// still has to treat it as one.
+void check_second_run_leaves_the_average() {
+  const Vector<double> e = Vector<double>::Zero(2);
+  const Matrix<double> A = -0.1 * Matrix<double>::Identity(2, 2);
+  for (const char * methods : {"CG", "LBFGS", "ARH", "DIIS"}) {
+    auto s = make_diagonal_solver(IndexVector::Ones(1),
+                                  Vector<double>::Ones(1), 1.0, {e}, A);
+    s.set(std::string("verbosity"), 0);
+    s.set(std::string("methods"), std::string("ODA + LBFGS"));
+    s.initialize_with_fock({Matrix<double>::Zero(2, 2)});
+    s.set(std::string("maximum_iterations"), 0);
+    s.run();
+    s.set(std::string("maximum_iterations"), 128);
+    s.set(std::string("methods"), std::string(methods));
+    check_run(s, "second run", methods, -0.05);
+  }
+}
+
 int main() {
+  check_degenerate_guess_is_averaged();
+  check_rotations_do_not_keep_the_average();
+  check_lowest_filling_is_found();
+  check_coupled_types_are_searched_together();
+  check_wide_symmetric_shell_is_left();
+  check_first_step_leaves_the_average();
+  check_second_run_leaves_the_average();
   check_wide_cluster();
   check_unsearched_cluster();
   // Three degenerate orbitals sharing two particles: the skeleton set
