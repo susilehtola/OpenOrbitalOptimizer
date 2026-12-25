@@ -6602,7 +6602,9 @@ namespace OpenOrbitalOptimizer {
     /// and so has a gradient criterion to lose: settling the
     /// occupations perturbs the orbitals, and the cleanup trades on
     /// energy and occupations while saying nothing about the
-    /// commutator. It does not veto the swap -- an occupation state
+    /// commutator. The swap is undone if the gradient is lost although
+    /// the occupations were right already and the energy did not improve.
+    /// Otherwise the gradient does not veto it -- an occupation state
     /// orders better is not worth refusing over a gradient a few per
     /// cent short -- but it does buy the orbitals a few relaxation
     /// passes at the refined occupations, to win back what can be won.
@@ -6631,6 +6633,8 @@ namespace OpenOrbitalOptimizer {
       // otherwise overwrite.
       const auto saved_history = orbital_history_;
       const Tbase reference_energy = get_energy();
+      const bool occupations_were_right = occupations_converged()
+        && fermi_level_error() <= effective_convergence_threshold_();
       const auto saved_cg_gradient = previous_orbital_gradient_;
       const auto saved_cg_direction = previous_orbital_direction_;
       const auto saved_cg_dofs = previous_orbital_dofs_;
@@ -6843,17 +6847,28 @@ namespace OpenOrbitalOptimizer {
       // The price is that a run can finish with the occupations right
       // and the gradient a little short. run() says so rather than
       // announcing a convergence the cleanup has spent.
+      //
+      // None of this applies if the occupations were right to begin with.
+      // The cleanup then has only the energy to offer, and an energy
+      // lower by less than the noise is not worth the gradient.
       const Tbase tolerance = effective_convergence_threshold_();
-      if(aufbau_energy <= reference_energy + tolerance) {
+      const bool gradient_lost_for_nothing =
+        must_stay_converged && !converged() && occupations_were_right
+        && aufbau_energy > reference_energy - minimum_useful_descent_();
+      if(!gradient_lost_for_nothing && aufbau_energy <= reference_energy + tolerance) {
         log_(5, "Aufbau cleanup accepted, energy change %e\n",
              (double) (aufbau_energy - reference_energy));
         return true;
       }
 
-      log_(1, "Aufbau cleanup rejected: the relaxed Aufbau state lies %e Eh "
-              "above the converged density, whose mixed occupations are "
-              "reported instead.\n",
-           (double) (aufbau_energy - reference_energy));
+      if(gradient_lost_for_nothing)
+        log_(5, "Aufbau cleanup undone: the occupations were already right"
+                " and the gradient was lost.\n");
+      else
+        log_(1, "Aufbau cleanup rejected: the relaxed Aufbau state lies %e Eh "
+                "above the converged density, whose mixed occupations are "
+                "reported instead.\n",
+             (double) (aufbau_energy - reference_energy));
       orbital_history_ = saved_history;
       clear_diis_caches_();
       previous_orbital_gradient_ = saved_cg_gradient;
