@@ -603,6 +603,50 @@ void test_large_degenerate_oda() {
               E_initial, s.get_energy());
 }
 
+/// The estimated roundoff floor of the DIIS error against the error left
+/// when a constant Fock matrix has been diagonalised, which is all
+/// roundoff. The spectrum reaches far above the occupied orbitals, as in
+/// a basis with steep functions.
+template <class T>
+void test_noise_floor(const char * name) {
+  using R = RealOf<T>;
+  const Index n = 120, n_occupied = 10;
+  Matrix<T> A = make_random_hermitian<T>(n, 7), Q;
+  Vector<R> unused;
+  sym_eig(A, unused, Q);
+  for (double top : {1e1, 1e4, 1e6}) {
+    Vector<R> e(n);
+    for (Index i = 0; i < n; ++i)
+      e(i) = i < n_occupied
+        ? R(-1.0 - 0.1 * i)
+        : R(0.1 * std::pow(10.0 * top, double(i - n_occupied)
+                                         / (n - n_occupied - 1)));
+    Matrix<T> F = Q * e.template cast<T>().asDiagonal() * Q.adjoint();
+    F = (R(0.5) * (F + F.adjoint())).eval();
+    for (const char * norm : {"rms", "fro", "2", "1", "inf"}) {
+      SCFSolver<T, R> s(IndexVector::Ones(1), Vector<R>::Constant(1, R(2)),
+                        Vector<R>::Constant(1, R(2 * n_occupied)),
+                        [&](const DensityMatrix<T, R> &) {
+                          return FockBuilderReturn<T, R>(R(-1), {F});
+                        },
+                        {"block"});
+      s.set("verbosity", 0);
+      s.set("error_norm", std::string(norm));
+      s.set("convergence_threshold", R(0));
+      s.initialize_with_fock({F});
+      s.run();
+      const double floor = (double) s.get_real("noise_floor");
+      const double error = (double) s.diis_error_norm();
+      std::printf("  noise floor, %s, highest level %.0e, %s: %.2e, "
+                  "error %.2e\n", name, top, norm, floor, error);
+      // Ten is the default safety factor
+      REQUIRE(10 * floor >= error);
+      REQUIRE(floor <= 15 * error);
+      REQUIRE(s.converged());
+    }
+  }
+}
+
 }  // namespace
 
 int main() {
@@ -634,6 +678,10 @@ int main() {
   test_diis_norm_and_diagnostics<std::complex<double>>("complex<double>");
 
   test_large_degenerate_oda();
+
+  test_noise_floor<float>("float");
+  test_noise_floor<double>("double");
+  test_noise_floor<std::complex<double>>("complex<double>");
 
   if (ooo_test::failures) {
     std::printf("%d failure(s)\n", ooo_test::failures);
