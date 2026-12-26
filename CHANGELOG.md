@@ -526,6 +526,10 @@
     - The result no longer depends on the unit of energy. With a large
       enough curvature the weights could sum to more than one, which
       gives the reference density a negative weight.
+    - Models that curve downward in some directions are followed to a
+      minimum. The search could run out of iterations on the way if the
+      curvature was large compared to the slope, or stop at a saddle
+      point.
     - Curvatures that cancel to roundoff count as zero. They could stop
       the search short of the minimum, more often on processors that fuse
       multiplications and additions, such as ARM.
