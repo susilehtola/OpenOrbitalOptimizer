@@ -6200,24 +6200,48 @@ namespace OpenOrbitalOptimizer {
       }
     }
 
-    /// Whether a particle type with a single skeleton has a cluster in
+    /// How full the partially filled orbitals of a particle type are, as
+    /// fractions of their capacity.
+    std::vector<Tbase> partial_fillings_(
+        const std::vector<Vector<Tbase>> & occupations,
+        size_t iparticle) const {
+      const size_t offset = particle_block_offset(iparticle);
+      std::vector<Tbase> fractions;
+      for(size_t iblock = 0; iblock < occupations.size(); iblock++) {
+        const Tbase capacity = maximum_occupation_(offset + iblock);
+        for(Tbase n : occupations[iblock])
+          if(n > occupation_change_threshold_
+             && n < capacity - occupation_change_threshold_)
+            fractions.push_back(n / capacity);
+      }
+      return fractions;
+    }
+
+    /// The particle types with a single skeleton that has a cluster in
     /// it, which is then occupied evenly. One partially filled orbital
     /// is what an incomplete particle leaves, two or more are a cluster.
-    bool has_even_cluster_(const SkeletonOccupations & skeletons) const {
-      for(size_t iparticle = 0; iparticle < skeletons.size(); iparticle++) {
-        if(skeletons[iparticle].size() != 1) continue;
-        const size_t offset = particle_block_offset(iparticle);
-        size_t partial = 0;
-        for(size_t iblock = 0; iblock < skeletons[iparticle][0].size(); iblock++) {
-          const Tbase capacity = maximum_occupation_(offset + iblock);
-          for(Tbase n : skeletons[iparticle][0][iblock])
-            if(n > occupation_change_threshold_
-               && n < capacity - occupation_change_threshold_)
-              partial++;
-        }
-        if(partial >= 2) return true;
-      }
-      return false;
+    std::vector<size_t> types_with_even_cluster_(
+        const SkeletonOccupations & skeletons) const {
+      std::vector<size_t> types;
+      for(size_t iparticle = 0; iparticle < skeletons.size(); iparticle++)
+        if(skeletons[iparticle].size() == 1
+           && partial_fillings_(skeletons[iparticle][0], iparticle).size() >= 2)
+          types.push_back(iparticle);
+      return types;
+    }
+
+    /// Whether the partially filled orbitals of a particle type are all
+    /// equally full in the current iterate, to within the occupation step
+    /// that probes the curvature.
+    bool evenly_occupied_(size_t iparticle) const {
+      const auto occupations = get_orbital_occupations();
+      const auto first = occupations.begin() + particle_block_offset(iparticle);
+      const auto fractions = partial_fillings_(
+          {first, first + number_of_blocks_per_particle_type_(iparticle)},
+          iparticle);
+      if(fractions.size() < 2) return false;
+      const auto range = std::minmax_element(fractions.begin(), fractions.end());
+      return *range.second - *range.first <= kkt_occupation_probe_;
     }
 
     /// Occupations at a point of that polytope: the promoted skeleton
@@ -6588,17 +6612,28 @@ namespace OpenOrbitalOptimizer {
       return best_energy;
     }
 
-    /// Compare the even filling of a shell too wide to search to the
+    /// Compare the even filling of shells too wide to search to the
     /// filling in order of energy, with the orbitals relaxed at it, and
     /// move there if that is lower. The even filling can be stationary by
     /// symmetry without being a minimum, and no step that follows the
-    /// gradient leaves it then.
-    void leave_even_filling_(const AllowedMethods & allowed) {
+    /// gradient leaves it then. Only the given particle types change
+    /// their occupations. Returns whether the iterate moved.
+    bool leave_even_filling_(const AllowedMethods & allowed,
+                             const std::vector<size_t> & types) {
       const HistorySnapshot snapshot = save_history_();
       const Tbase even_energy = get_energy();
       const auto diagonalized = compute_orbitals(get_fock_matrix());
-      initialize_with_orbitals(diagonalized.first,
-                               update_occupations(diagonalized.second));
+      auto orbitals = get_orbitals();
+      auto occupations = get_orbital_occupations();
+      for(size_t iparticle : types) {
+        const auto ordered = fill_in_order_(diagonalized.second, iparticle);
+        const size_t offset = particle_block_offset(iparticle);
+        for(size_t iblock = 0; iblock < ordered.size(); iblock++) {
+          orbitals[offset + iblock] = diagonalized.first[offset + iblock];
+          occupations[offset + iblock] = ordered[iblock];
+        }
+      }
+      initialize_with_orbitals(orbitals, occupations);
       relax_orbitals_at_fixed_occupations_(allowed);
       const Tbase change = get_energy() - even_energy;
       const bool lower = change < -minimum_useful_descent_();
@@ -6606,6 +6641,7 @@ namespace OpenOrbitalOptimizer {
               " instead of evenly changes the energy by %e, %s.\n",
            (double) change, lower ? "accepted" : "rejected");
       if(!lower) restore_history_(snapshot);
+      return lower;
     }
 
     /// Replace the converged iterate's occupations with an Aufbau
@@ -6740,7 +6776,7 @@ namespace OpenOrbitalOptimizer {
         std::vector<size_t> off, len;
         std::vector<std::pair<size_t, size_t>> axis;
         skeleton_axis_layout_(skeletons, off, len, axis);
-        if(axis.empty() && !has_even_cluster_(skeletons)) {
+        if(axis.empty() && types_with_even_cluster_(skeletons).empty()) {
           log_(5, "Aufbau cleanup: no fractionally filled degenerate "
                   "cluster, so the occupations are already Aufbau; "
                   "nothing to do.\n");
@@ -6826,9 +6862,18 @@ namespace OpenOrbitalOptimizer {
       // belong. The conditions fermi_level_error measures are linear
       // in that displacement and settle it directly -- the same job as
       // this routine's, finished with the instrument that can see it.
-      const bool refined = kkt_occupation_refinement_(allowed);
-      if(!refined && has_even_cluster_(skeletons))
-        leave_even_filling_(allowed);
+      kkt_occupation_refinement_(allowed);
+
+      // Shells that the refinement left evenly filled can still be at a
+      // saddle point. Move them together, since they may depend on each
+      // other, and one by one if that does not pay.
+      std::vector<size_t> even_types;
+      for(size_t iparticle : types_with_even_cluster_(skeletons))
+        if(evenly_occupied_(iparticle)) even_types.push_back(iparticle);
+      if(!even_types.empty() && !leave_even_filling_(allowed, even_types)
+         && even_types.size() > 1)
+        for(size_t iparticle : even_types)
+          leave_even_filling_(allowed, {iparticle});
       if(must_stay_converged && !converged()) {
         // The refinement settles the occupations, and moving them is
         // an orbital perturbation: the orbitals that were stationary

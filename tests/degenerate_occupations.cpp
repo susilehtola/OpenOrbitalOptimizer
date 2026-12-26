@@ -22,6 +22,7 @@
 
 #include <openorbitaloptimizer/scfsolver.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -424,6 +425,87 @@ void check_wide_relaxing_shell_is_left() {
   }
 }
 
+/// Two particle types that do not interact, one of them with the shell of
+/// check_wide_relaxing_shell_is_left. The other either has a minimum at
+/// fractional occupations, which the refinement finds and which has to be
+/// kept, or a wide shell whose minimum is the even filling.
+void check_wide_shell_is_left_beside_another_type() {
+  const int n = 6;
+  auto run = [&](const char * methods, bool wide, double level) {
+    const int m = wide ? n : 2;
+    Vector<double> particles(2);
+    particles << (wide ? 3.0 : 1.0), 3.0;
+    SCFSolver<double, double> s(
+        IndexVector::Ones(2), Vector<double>::Ones(2), particles,
+        [n, m, wide](const DensityMatrix<double, double> & dm) {
+          Matrix<double> D[2];
+          for (int t : {0, 1})
+            D[t] = dm.first[t] * dm.second[t].asDiagonal()
+              * dm.first[t].transpose();
+          Matrix<double> Fa = Matrix<double>::Zero(m, m);
+          Matrix<double> Fb = Matrix<double>::Zero(2 * n, 2 * n);
+          double E = 0.0;
+          for (int i = 0; i < m; ++i) {
+            const double u = wide || i == 0 ? 0.2 : 0.3;
+            E += 0.5 * u * D[0].row(i).squaredNorm();
+            Fa.row(i) += 0.5 * u * D[0].row(i);
+            Fa.col(i) += 0.5 * u * D[0].col(i);
+          }
+          for (int i = 0; i < n; ++i) {
+            const double d = D[1](i, i), x = 2.0 * D[1](i, n + i);
+            E += -0.5 * d + 0.4 * D[1](n + i, n + i) + 0.3 * x + 0.9 * x * x
+              - 0.05 * d * d;
+            Fb(i, i) = -0.5 - 0.1 * d;
+            Fb(n + i, n + i) = 0.4;
+            Fb(i, n + i) = Fb(n + i, i) = 0.3 + 1.8 * x;
+          }
+          return FockBuilderReturn<double, double>(E, {Fa, Fb});
+        },
+        {"first", "second"});
+    s.set(std::string("verbosity"), 0);
+    s.set(std::string("methods"), std::string(methods));
+    Matrix<double> guess = Matrix<double>::Zero(2 * n, 2 * n);
+    for (int i = 0; i < n; ++i) {
+      guess(i, i) = i < n / 2 ? level : -0.5;
+      guess(n + i, n + i) = 0.4;
+    }
+    s.initialize_with_fock({Matrix<double>::Zero(m, m), guess});
+    s.run();
+    REQUIRE(s.converged());
+    return s.get_energy();
+  };
+  for (bool wide : {false, true})
+    for (const char * methods : {"DIIS + ODA + LBFGS", "DIIS + ODA + ARH",
+                                 "ODA + CG", "ODA + LBFGS", "ODA + ARH"}) {
+      const double expected = run(methods, wide, -1.0);
+      const double energy = run(methods, wide, -0.5);
+      std::printf("  wide shell beside %s, %s: E - E0 = %.3e\n",
+                  wide ? "an even one" : "a fractional one", methods,
+                  energy - expected);
+      REQUIRE(std::abs(energy - expected) < 1e-9);
+    }
+}
+
+/// Orbital rotations cannot change the occupations, so they keep whole
+/// numbers also where the even filling of a wide shell is lower.
+void check_rotations_keep_whole_numbers() {
+  const int n = 6;
+  const Vector<double> e = -0.5 * Vector<double>::Ones(n);
+  const Matrix<double> A = 0.1 * Matrix<double>::Identity(n, n);
+  for (const char * methods : {"CG", "LBFGS", "ARH"}) {
+    auto s = make_diagonal_solver(IndexVector::Ones(1),
+                                  3.0 * Vector<double>::Ones(1), 1.0, {e}, A);
+    s.set(std::string("verbosity"), 0);
+    s.set(std::string("methods"), std::string(methods));
+    s.initialize_with_fock({Matrix<double>::Zero(n, n)});
+    s.run();
+    const Vector<double> occupations = s.get_orbital_occupations()[0];
+    for (double occupation : occupations)
+      REQUIRE(std::min(std::abs(occupation), std::abs(1.0 - occupation))
+              < 1e-10);
+  }
+}
+
 /// Two orbitals in different blocks share two particles. The energy is
 /// -0.2 x^2 + 0.4 x^4, where x is half the difference of their
 /// occupations. The even guess satisfies every convergence criterion and
@@ -484,6 +566,8 @@ int main() {
   check_coupled_types_are_searched_together();
   check_wide_symmetric_shell_is_left();
   check_wide_relaxing_shell_is_left();
+  check_wide_shell_is_left_beside_another_type();
+  check_rotations_keep_whole_numbers();
   check_first_step_leaves_the_average();
   check_second_run_leaves_the_average();
   check_wide_cluster();
