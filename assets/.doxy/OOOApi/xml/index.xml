@@ -489,6 +489,7 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a47948373bf8cc88f9c73308a66be952e" kind="function"><name>start_burst_watch_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a7f67cacd5121058ed7f3448db07891ef" kind="function"><name>burst_watch_tripped_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ae1b59e485c49e8ab7eea82f948f5b279" kind="function"><name>begin_iteration_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ac57bc8f146d910519d73ee818ce45cbf" kind="function"><name>resume_with_damping_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a17735a74759a8b36b5c5cdfefba3eaa2" kind="function"><name>finish_converged_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ac0b5f3a6641c711342a8aee1b09c2607" kind="function"><name>leave_stalled_diis_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a7c23c58a1bc209e029751adf726cdaf3" kind="function"><name>run_oda_step_</name></member>
