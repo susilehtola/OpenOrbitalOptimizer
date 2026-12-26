@@ -34,6 +34,8 @@ The library is templated on two types: `SCFSolver<Torb, Tbase>` where `Torb` is 
 - `tests/armadillo_storage_order.cpp` — built with `-DEIGEN_DEFAULT_TO_ROW_MAJOR` and run, checking each one-way Armadillo conversion. The shim passes buffers, so it is correct only while `Matrix` stays column-major, and a round trip transposes twice and hides the error.
 - `tests/occupation_probe_bounds.cpp` — checks from inside the Fock builder that every occupation vector the solver hands a caller is inside `[0, max_occ]` and conserves particle number up to `kkt_occupation_probe`, and that the reported Fock-evaluation count never exceeds the builds actually requested.
 - `tests/parallel_determinism.cpp` — verifies that `#ifdef _OPENMP` block-level parallel loops produce bit-identical results against a single-threaded run across real and complex coupled multi-block SCF models.
+- `tests/model_energies.hpp` — model energies for tests and tuning: `FractionalMinimum`, convex with an exactly known fractional minimum, and `DegenerateShell`, whose solution is gapped, whole-numbered or fractional. `tests/model_energies.cpp` checks the models themselves.
+- `tests/model_benchmark.cpp` — `openorbopt-model-benchmark`, which compares `methods` strings and settings on the model energies (runs converged, lowest energy reached, Fock builds). Built, but not run by CTest.
 - `tests/fractional_minimiser.cpp` — convex model energies built around a chosen density matrix with fractional occupations, so that the exact minimum is known: a run that reports convergence has to be there.
 - `tests/polytope_and_weight_bounds.cpp` — checks that the solver's search directions and mixing weights stay inside the regions they are defined on: the optimal-damping polytope under negative curvature, the KKT occupation refinement across two particle types and against a pseudo-canonically rotated basis, the A/EDIIS probability simplex (read back through the verbosity-10 log), and the scale the LCIIS rank test compares against, in both `double` and `float`.
 - `tests/{float_real,float_complex,double_complex,quad_real,quad_complex}.cpp` — compile-only template instantiation tests for the non-default `(Torb,Tbase)` pairs.
@@ -54,7 +56,7 @@ ctest --output-on-failure --test-dir objdir
 
 A pre-existing `objdir/` is checked into the working tree and is the conventional build directory.
 
-Test dependencies (only when `OpenOrbitalOptimizer_BUILD_TESTING=ON`, the default for top-level builds): Armadillo for the compatibility shim, and Libxc, IntegratorXX and nlohmann_json for the atomic driver only. The last three are found quietly: without them the driver and its four runs are skipped and the remaining 23 tests still configure, build and pass. CI installs them via conda-forge.
+Test dependencies (only when `OpenOrbitalOptimizer_BUILD_TESTING=ON`, the default for top-level builds): Armadillo for the compatibility shim, and Libxc, IntegratorXX and nlohmann_json for the atomic driver only. The last three are found quietly: without them the driver and its four runs are skipped and the remaining 24 tests still configure, build and pass. CI installs them via conda-forge.
 
 Tests are labelled by tier, so a subset can be run on its own:
 ```bash
@@ -70,7 +72,7 @@ CTest targets defined in `tests/CMakeLists.txt`:
 - `openorbopt/atomtest/run1` — closed-shell oxygen with PBE/cc-pVDZ.
 - `openorbopt/atomtest/run2` — open-shell oxygen (M=3) with PBE/cc-pVDZ.
 - `openorbopt/atomtest/iron-unrestricted`, `openorbopt/atomtest/iron-restricted` — transition-metal fractional-occupation tests with `ODA + ARH`.
-- `openorbopt/settings/roundtrip`, `openorbopt/degenerate-occupations`, `openorbopt/occupation-probe-bounds`, `openorbopt/polytope-and-weight-bounds`, `openorbopt/fractional-minimiser`, `openorbopt/configuration-search-and-filling`, `openorbopt/arh-hessian`, `openorbopt/fixed-block-counts`, `openorbopt/lowrank-eig`, `openorbopt/parallel-determinism` — standalone solver unit and determinism tests.
+- `openorbopt/settings/roundtrip`, `openorbopt/degenerate-occupations`, `openorbopt/occupation-probe-bounds`, `openorbopt/polytope-and-weight-bounds`, `openorbopt/fractional-minimiser`, `openorbopt/model-energies`, `openorbopt/configuration-search-and-filling`, `openorbopt/arh-hessian`, `openorbopt/fixed-block-counts`, `openorbopt/lowrank-eig`, `openorbopt/parallel-determinism` — standalone solver unit and determinism tests.
 - `openorbopt/unit/polytope-qp`, `openorbopt/unit/simplex-weights`, `openorbopt/unit/skeletons`, `openorbopt/unit/occupation-newton` — kernel unit tests, each compiled against a single stateless header.
 - `openorbopt/cmake/subproject`, `openorbopt/cmake/package` — configure, build and run `tests/cmake/consumer` against this tree.
 - `openorbopt/armadillo-storage-order` — the shim's storage-order contract, compiled with `EIGEN_DEFAULT_TO_ROW_MAJOR`.
