@@ -6935,10 +6935,14 @@ namespace OpenOrbitalOptimizer {
       std::vector<size_t> even_types;
       for(size_t iparticle : types_with_even_cluster_(skeletons))
         if(evenly_occupied_(iparticle)) even_types.push_back(iparticle);
-      if(!even_types.empty() && !leave_even_filling_(allowed, even_types)
-         && even_types.size() > 1)
+      bool moved = !even_types.empty()
+        && leave_even_filling_(allowed, even_types);
+      if(!moved && even_types.size() > 1)
         for(size_t iparticle : even_types)
-          leave_even_filling_(allowed, {iparticle});
+          if(leave_even_filling_(allowed, {iparticle})) moved = true;
+      // The other particle types were settled for the even filling
+      if(moved) kkt_occupation_refinement_(allowed);
+
       if(must_stay_converged && !converged()) {
         // The refinement settles the occupations, and moving them is
         // an orbital perturbation: the orbitals that were stationary

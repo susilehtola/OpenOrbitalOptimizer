@@ -425,19 +425,25 @@ void check_wide_relaxing_shell_is_left() {
   }
 }
 
-/// Two particle types that do not interact, one of them with the shell of
+/// Two particle types, one of them with the shell of
 /// check_wide_relaxing_shell_is_left. The other either has a minimum at
 /// fractional occupations, which the refinement finds and which has to be
-/// kept, or a wide shell whose minimum is the even filling.
+/// kept, or a wide shell whose minimum is the even filling. A coupling
+/// that vanishes while the first shell is evenly filled moves the
+/// fractional minimum once it no longer is.
 void check_wide_shell_is_left_beside_another_type() {
   const int n = 6;
-  auto run = [&](const char * methods, bool wide, double level) {
+  struct Result {
+    double energy, fermi_level_error;
+  };
+  auto run = [&](const char * methods, bool wide, double level,
+                 double coupling) {
     const int m = wide ? n : 2;
     Vector<double> particles(2);
     particles << (wide ? 3.0 : 1.0), 3.0;
     SCFSolver<double, double> s(
         IndexVector::Ones(2), Vector<double>::Ones(2), particles,
-        [n, m, wide](const DensityMatrix<double, double> & dm) {
+        [n, m, wide, coupling](const DensityMatrix<double, double> & dm) {
           Matrix<double> D[2];
           for (int t : {0, 1})
             D[t] = dm.first[t] * dm.second[t].asDiagonal()
@@ -459,6 +465,13 @@ void check_wide_shell_is_left_beside_another_type() {
             Fb(n + i, n + i) = 0.4;
             Fb(i, n + i) = Fb(n + i, i) = 0.3 + 1.8 * x;
           }
+          const double a = D[0](0, 0) - D[0](1, 1);
+          const double b = D[1](0, 0) - D[1](3, 3);
+          E += coupling * a * b;
+          Fa(0, 0) += coupling * b;
+          Fa(1, 1) -= coupling * b;
+          Fb(0, 0) += coupling * a;
+          Fb(3, 3) -= coupling * a;
           return FockBuilderReturn<double, double>(E, {Fa, Fb});
         },
         {"first", "second"});
@@ -471,22 +484,32 @@ void check_wide_shell_is_left_beside_another_type() {
     }
     s.initialize_with_fock({Matrix<double>::Zero(m, m), guess});
     s.run();
-    return s.get_energy();
+    return Result{s.get_energy(), s.fermi_level_error()};
   };
   for (bool wide : {false, true})
     for (const char * methods : {"DIIS + ODA + LBFGS", "DIIS + ODA + ARH",
                                  "ODA + CG", "ODA + LBFGS", "ODA + ARH"}) {
-      const double expected = run(methods, wide, -1.0);
-      const double energy = run(methods, wide, -0.5);
+      const double expected = run(methods, wide, -1.0, 0.0).energy;
+      const double energy = run(methods, wide, -0.5, 0.0).energy;
       std::printf("  wide shell beside %s, %s: E - E0 = %.3e\n",
                   wide ? "an even one" : "a fractional one", methods,
                   energy - expected);
       REQUIRE(std::abs(energy - expected) < 1e-9);
+      if (wide) continue;
+      for (double coupling : {3e-5, 8e-5}) {
+        const double error =
+          run(methods, wide, -0.5, coupling).fermi_level_error;
+        std::printf("  coupled by %.0e, %s: Fermi-level error %.3e\n",
+                    coupling, methods, error);
+        REQUIRE(error <= 1e-6);
+      }
     }
 }
 
-/// Orbital rotations cannot change the occupations, so they keep whole
-/// numbers also where the even filling of a wide shell is lower.
+/// Orbital rotations cannot change the occupations, so they start from
+/// whole numbers also where the even filling of a wide shell is lower. The
+/// levels are not degenerate at that filling, so the cleanup at the end
+/// keeps it.
 void check_rotations_keep_whole_numbers() {
   const int n = 6;
   const Vector<double> e = -0.5 * Vector<double>::Ones(n);
