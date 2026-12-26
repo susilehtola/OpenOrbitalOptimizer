@@ -33,6 +33,13 @@ namespace OpenOrbitalOptimizer {
     const Index n = b.size();
     if(n <= 1) return Vector<Tbase>::Ones(n);
 
+    // Only differences of b matter. If b holds total energies, they lose
+    // digits in sums with the much smaller elements of A. The differences
+    // are stored first, as some compilers reorder longer sums.
+    Vector<Tbase> db(n);
+    for(Index i = 0; i < n; i++)
+      db(i) = b(i) - b(0);
+
     Vector<Tbase> best;
     Tbase best_value = 0;
     for(Index k = 0; k < n; k++) {
@@ -44,14 +51,13 @@ namespace OpenOrbitalOptimizer {
       Vector<Tbase> g(n - 1);
       for(Index i = 0; i < n - 1; i++) {
         const Index p = others[i];
-        g(i) = (b(p) - b(k)) + (A(p, k) - A(k, k));
+        g(i) = (db(p) - db(k)) + (A(p, k) - A(k, k));
         for(Index j = 0; j < n - 1; j++) {
           const Index q = others[j];
           H(i, j) = (A(p, q) - A(p, k)) - (A(k, q) - A(k, k));
         }
       }
-      // Values relative to b(0) keep their digits if b holds total energies
-      const Tbase start = (b(k) - b(0)) + A(k, k) / Tbase(2);
+      const Tbase start = db(k) + A(k, k) / Tbase(2);
       const auto [lambda, value] = solve_polytope_qp<Tbase>(
           H, g, start, {size_t(0)}, {size_t(n - 1)});
       if(best.size() == 0 || value < best_value) {
