@@ -2053,24 +2053,6 @@ namespace OpenOrbitalOptimizer {
       return weights;
     }
 
-    /// Calculate ADIIS weights by minimizing quadratic form. The
-    /// minimisation itself is in HelperRoutines; this reports how it
-    /// finished, which is the only part of it that needs the solver.
-    Vector<Tbase> aediis_weights(const Vector<Tbase> & b, const Matrix<Tbase> & A) const {
-      const auto result = HelperRoutines::aediis_weights(b, A);
-      switch(result.exit) {
-      case HelperRoutines::AEDIISExit::converged:
-        log_(10, "A/EDIIS weights converged in %i macroiterations\n",(int) result.macroiterations);
-        break;
-      case HelperRoutines::AEDIISExit::iteration_cap:
-        log_(10, "A/EDIIS weights did not converge in %i macroiterations, dE=%e\n", (int) result.macroiterations, (double) (result.final_change));
-        break;
-      case HelperRoutines::AEDIISExit::trivial:
-        break;
-      }
-      return result.weights;
-    }
-
     /// ADIIS linear term: <D_i - D_0 | F_0>
     Vector<Tbase> adiis_linear_term() const {
       // 2 * (tr(D_i F_0) - tr(D_0 F_0)) per history entry -- both
@@ -2151,12 +2133,12 @@ namespace OpenOrbitalOptimizer {
 
     /// Calculate ADIIS weights
     Vector<Tbase> adiis_weights() const {
-      return aediis_weights(adiis_linear_term(), adiis_quadratic_term());
+      return HelperRoutines::aediis_weights<Tbase>(adiis_linear_term(), adiis_quadratic_term());
     }
 
     /// Calculate EDIIS weights
     Vector<Tbase> ediis_weights() const {
-      return aediis_weights(ediis_linear_term(), ediis_quadratic_term());
+      return HelperRoutines::aediis_weights<Tbase>(ediis_linear_term(), ediis_quadratic_term());
     }
 
     /** Minimal Error Sampling Algorithm (MESA), doi:10.14288/1.0372885 */
