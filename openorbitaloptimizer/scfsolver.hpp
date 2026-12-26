@@ -554,10 +554,12 @@ namespace OpenOrbitalOptimizer {
         1};
 
     /// Sweeps of the KKT occupation refinement to attempt after the
-    /// Aufbau cleanup. Zero switches it off.
+    /// Aufbau cleanup, not counting those that halve the residual. Zero
+    /// switches it off.
     Setting<int> kkt_occupation_refinement_steps_{
         settings_, "kkt_occupation_refinement_steps",
-        "sweeps of KKT occupation refinement after the cleanup (0 = off)",
+        "sweeps in a row the KKT occupation refinement may take without "
+        "halving its residual (0 = off)",
         12};
 
     /// Residual below which the occupations are taken to satisfy the
@@ -576,7 +578,7 @@ namespace OpenOrbitalOptimizer {
         "occupation step used to probe the curvature by finite differences",
         Tbase(1e-3)};
 
-    /// Largest occupation change a single refinement step may make.
+    /// Largest occupation change the first refinement step may make.
     ///
     /// The curvature it divides by is a second difference of energies
     /// that differ in the ninth decimal, so it is noisy, and a raw
@@ -584,11 +586,13 @@ namespace OpenOrbitalOptimizer {
     /// -- measured, one such step moved 0.1 electrons, raised the
     /// energy by 4e-3 Eh and the residual by a factor of 140. The
     /// trust radius bounds the damage without needing the curvature to
-    /// be right; it is halved after a rejected step and the sweep
-    /// retried.
+    /// be right; it is cut after a rejected step and the sweep retried.
+    /// It grows past this value only while steps cut short by it keep
+    /// being accepted, so that an even filling can be taken all the way
+    /// to the right division within the sweeps allowed.
     Setting<Tbase> kkt_occupation_trust_radius_{
         settings_, "kkt_occupation_trust_radius",
-        "largest occupation change a KKT refinement step may make",
+        "initial limit on the occupation change of a KKT refinement step",
         Tbase(5e-3)};
 
     /// Relative weight of the occupation coordinates against the
@@ -7303,8 +7307,14 @@ namespace OpenOrbitalOptimizer {
         // contracts with the problem, measured worse on both
         // counts: the residual ended 6 to 50 times higher and
         // there were *more* rejections, not fewer.
-        const Tbase grown =
-          std::min(kkt_occupation_trust_radius_.get(), refinement.trust * Tbase(2));
+        //
+        // Only a step the radius cut short says that the radius is
+        // too small, so only that one may take it past the setting.
+        const Tbase grown = scale < Tbase(1)
+          ? refinement.trust * Tbase(2)
+          : std::max(refinement.trust,
+                     std::min(kkt_occupation_trust_radius_.get(),
+                              refinement.trust * Tbase(2)));
         log_(5, "KKT occupation refinement: residual %e -> %e,"
                 " energy change %e; trust radius %e -> %e\n",
              (double) start.residual, (double) residual_after,
@@ -7461,11 +7471,23 @@ namespace OpenOrbitalOptimizer {
       KktRefinement refinement;
       refinement.entry_energy = get_energy();
       refinement.trust = kkt_occupation_trust_radius_;
-      for(int sweep = 0; sweep < kkt_occupation_refinement_steps_; sweep++) {
+      // The limit is on the sweeps since the residual was last halved, so
+      // that the refinement does not stop while it is converging, also if
+      // halving takes several sweeps. A residual can be halved only a
+      // finite number of times, so the loop ends.
+      int since_halved = 0;
+      Tbase halved_residual = 0;
+      for(int sweep = 0; ; sweep++) {
         const Tbase sweep_residual = fermi_level_error();
         log_(5, "KKT refinement: sweep %i, residual %e.\n", sweep,
              (double) sweep_residual);
         if(sweep_residual <= kkt_occupation_threshold_) break;
+        if(sweep == 0 || (std::isfinite(sweep_residual)
+                          && sweep_residual <= halved_residual / Tbase(2))) {
+          halved_residual = sweep_residual;
+          since_halved = 0;
+        } else if(++since_halved >= kkt_occupation_refinement_steps_)
+          break;
 
         if(!refine_occupations_(allowed, sweep, refinement)) break;
       }
@@ -7830,6 +7852,37 @@ namespace OpenOrbitalOptimizer {
       }
     }
 
+    /// Take an optimal-damping step from an iterate whose orbital
+    /// gradient has converged. Returns true, with the next step chosen,
+    /// if it lowered the energy by more than the noise.
+    bool resume_with_damping_(RunState & rs) {
+      // A step too small to resume for has to be undone: it mixes in
+      // unrelaxed orbitals, and with them the converged gradient is lost.
+      const HistorySnapshot snapshot = save_history_();
+      const Tbase E_before = get_energy();
+      const bool descended = optimal_damping_step();
+      const Tbase actual_descent = E_before - get_energy();
+      const Tbase min_useful_descent = minimum_useful_descent_();
+      if(descended && actual_descent > min_useful_descent) {
+        log_(5, "Optimal damping found a %e Eh descent after "
+                "convergence; resuming SCF.\n", (double) (actual_descent));
+        // Same preference as after a normal ODA step: relax at the
+        // new occupations before revisiting DIIS.
+        rs.step = rs.pick_next({StepKind::OrbitalRotation, StepKind::DIIS},
+                             StepKind::ODA);
+        rs.rotation_steps_remaining = 0;
+        rs.burst = BurstWatch();
+        return true;
+      }
+      if(descended) {
+        restore_history_(snapshot);
+        log_(5, "Optimal damping descent %e below noise threshold %e; "
+                "treating as converged.\n",
+                (double) (actual_descent), (double) (min_useful_descent));
+      }
+      return false;
+    }
+
     /// Handle an iterate whose orbital gradient has converged:
     /// settle the occupations, and decide whether the run is over.
     LoopAction finish_converged_(RunState & rs) {
@@ -7839,6 +7892,21 @@ namespace OpenOrbitalOptimizer {
       // it does not cost energy.
       const bool cleanup_adopted =
         aufbau_cleanup_step(rs.allowed, /*must_stay_converged=*/true);
+
+      // The orbital gradient says nothing about how the particles are
+      // divided, and can converge while the partially filled levels
+      // still differ in energy. The cleanup cannot always equalise
+      // them, but as long as the damping step can lower the energy
+      // the run is not over. This looks at the residual because the
+      // occupation test below exempts levels inside the Fermi-level
+      // window, whatever their spread. The energy to be gained is
+      // quadratic in the residual, with a curvature of the order of
+      // one, so a residual below the square root of the smallest
+      // useful descent is not worth the Fock builds.
+      if(rs.allowed.oda && aufbau_convergence_threshold_ >= Tbase(0)
+         && fermi_level_error() > std::sqrt(minimum_useful_descent_())
+         && resume_with_damping_(rs))
+        return LoopAction::Resume;
 
       // Occupation space is judged after the cleanup, never
       // before: the cleanup is the step that puts the occupations

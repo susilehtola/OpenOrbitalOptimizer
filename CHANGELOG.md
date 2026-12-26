@@ -17,6 +17,16 @@
   could take forever.
 
 #### Enhancements
+* The solver no longer reports convergence while the partially filled
+  orbitals still differ in energy and the optimal-damping step can lower
+  the energy. The orbital gradient could converge before the occupations
+  did, most often with several rotation steps after each damping step.
+* The occupation refinement lengthens its steps while they are accepted,
+  so it can divide a wide degenerate shell completely.
+  `kkt_occupation_trust_radius` is now the initial limit on the step.
+  It also no longer stops while it is still converging:
+  `kkt_occupation_refinement_steps` is the number of sweeps in a row
+  that may pass without halving the residual.
 * Runs no longer stall just above the convergence threshold because
   roundoff decides which energy is lowest. Once the orbital gradient is
   within ten times the threshold, a new iterate whose energy is within a
