@@ -165,6 +165,21 @@ endif()
     COMMAND $<TARGET_FILE:openorbopt-iterate-selection>
   )
 
+  add_executable(
+    openorbopt-rotation-history
+    rotation_history.cpp
+  )
+  target_link_libraries(
+    openorbopt-rotation-history
+    PRIVATE
+    OpenOrbitalOptimizer::OpenOrbitalOptimizer
+  )
+  openorbopt_apply_test_options(openorbopt-rotation-history)
+  add_test(
+    NAME openorbopt/rotation-history
+    COMMAND $<TARGET_FILE:openorbopt-rotation-history>
+  )
+
   # The two places the solver decides which orbitals hold the particles:
   # the Aufbau filling built from a set of orbital energies, and the
   # search over per-block particle counts. Both are reached with
@@ -727,6 +742,7 @@ openorbopt_label_tests(integration
   openorbopt/settings/roundtrip
   openorbopt/degenerate-occupations
   openorbopt/iterate-selection
+  openorbopt/rotation-history
   openorbopt/occupation-probe-bounds
   openorbopt/polytope-and-weight-bounds
   openorbopt/fractional-minimiser
