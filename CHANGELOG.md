@@ -518,6 +518,18 @@
       Fock builds against the true 272.
 
 #### Bug Fixes
+* The L-BFGS and conjugate-gradient steps make full use of earlier
+  steps. Between two steps the solver mixes orbitals of equal occupation
+  and can flip their signs, but the stored vectors stayed in the old
+  orbitals, so much of what they told was wrong. On model energies with a
+  strong coupling between the rotations, L-BFGS now takes 4 to 25 times
+  fewer Fock builds and converges in many runs that used to stall.
+    - The conjugate-gradient mixing factor is evaluated with the
+      preconditioned gradients. Stiff rotations dominated it before.
+    - A solver that is started again no longer uses what it remembers of
+      the earlier run.
+    - L-BFGS drops earlier steps whose gradient change is almost
+      perpendicular to them. They only added noise to the model.
 * The model minimisation of the optimal-damping step
   (``solve_polytope_qp``) reaches the minimum also when the model has no
   curvature in some or all directions. It stopped early, in the worst

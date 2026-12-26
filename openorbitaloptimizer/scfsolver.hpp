@@ -912,36 +912,33 @@ namespace OpenOrbitalOptimizer {
     /// each too small to notice.
     Tbase lowest_energy_ = Tbase(0);
 
-    /// Polak-Ribière conjugate-gradient state retained between
-    /// scaled_steepest_descent_step calls so that we can layer CG on
-    /// top of the preconditioned steepest-descent step. Reset whenever
-    /// the orbital basis changes globally (e.g. after a successful ODA
-    /// step) or whenever the rotation degrees of freedom change.
-    Vector<Tbase> previous_orbital_gradient_;
-    Vector<Tbase> previous_orbital_direction_;
-    std::vector<OrbitalRotation> previous_orbital_dofs_;
-
-    /// Limited-memory BFGS state retained between lbfgs_step calls.
-    /// ``s``, ``y``, ``rho`` store the last maximum_history_length_
-    /// triples that drive the two-loop recursion (same cap as DIIS --
-    /// the two share one history-depth knob). ``pending_s``, ``pending_g``
-    /// hold the (s, g) recorded at the previous accepted step so the
-    /// y = g_new - g_old pair can be formed on entry to the next call.
-    /// All members are cleared whenever the orbital basis changes
-    /// globally (ODA accept), the line search fails, or the DOF set
-    /// changes. An empty state costs six empty container headers and
-    /// no heap allocation, so it is held by value: a pointer would buy
-    /// nothing but a null check at every use and the risk of a
-    /// dangling reference when the state is reset mid-step.
-    struct LBFGSState {
+    /// What the CG and L-BFGS steps remember of earlier rotations.
+    ///
+    /// ``gradient`` is the gradient the last accepted step started from,
+    /// and ``displacement`` the rotation it made. CG continues from the
+    /// ``direction`` of that step, with ``slope`` the product of the
+    /// gradient and its preconditioned self. L-BFGS turns the first two
+    /// into a curvature pair once the gradient at the end of the step is
+    /// known, and keeps the last maximum_history_length_ of the pairs in
+    /// ``s``, ``y`` and ``rho``.
+    ///
+    /// All of these are expressed in the orbitals ``frame``, those the
+    /// step ended at. The next step works in other orbitals, since
+    /// canonicalisation mixes the ones with equal occupations and can
+    /// flip their signs, so ``transport_rotation_history_`` carries the
+    /// vectors over first.
+    struct RotationHistory {
       std::deque<Vector<Tbase>> s;
       std::deque<Vector<Tbase>> y;
       std::deque<Tbase> rho;
-      Vector<Tbase> pending_s;
-      Vector<Tbase> pending_g;
-      std::vector<OrbitalRotation> history_dofs;
+      Vector<Tbase> gradient;
+      Vector<Tbase> displacement;
+      Vector<Tbase> direction;
+      Tbase slope = 0;
+      Orbitals<Torb> frame;
+      std::vector<OrbitalRotation> dofs;
     };
-    LBFGSState lbfgs_;
+    RotationHistory rotation_history_;
 
     /// Method-mix flags parsed from methods_. Shared by run() and the
     /// validator in set("methods", ...).
@@ -4417,21 +4414,123 @@ namespace OpenOrbitalOptimizer {
       return success;
     }
 
+    /// Express the rotation parameters ``v`` in other orbitals, given the
+    /// overlap W = C_old^dag C_new of the two sets in every block. The
+    /// overlap must not mix orbitals of different occupations.
+    void transport_rotation_(Vector<Tbase> & v, const Orbitals<Torb> & W,
+                             const RotationStepContext & ctx) const {
+      if(v.size() == 0) return;
+      // K(b)(i, j) is only nonzero if one of i and j is active, so the
+      // rows of the active orbitals hold all of it
+      const size_t nblocks = W.size();
+      std::vector<std::vector<Index>> row(nblocks);
+      std::vector<std::vector<Index>> active(nblocks);
+      std::vector<Matrix<Torb>> K(nblocks);
+      for(size_t b = 0; b < nblocks; b++) {
+        if(W[b].cols() == 0) continue;
+        std::vector<Index> passive;
+        partition_rotation_orbitals_(ctx.n_ref[b], maximum_occupation_(b),
+                                     active[b], passive);
+        row[b].assign(W[b].cols(), -1);
+        for(size_t k = 0; k < active[b].size(); k++)
+          row[b][active[b][k]] = (Index) k;
+        K[b] = Matrix<Torb>::Zero(active[b].size(), W[b].cols());
+      }
+      for(size_t a = 0; a < ctx.n_dof; a++) {
+        const auto [b, i, j] = ctx.dofs[a];
+        Torb value;
+        if constexpr (Eigen::NumTraits<Torb>::IsComplex)
+          value = Torb(v(a), v(ctx.n_dof + a));
+        else
+          value = v(a);
+        if(row[b][i] >= 0) K[b](row[b][i], j) = value;
+        if(row[b][j] >= 0) K[b](row[b][j], i) = -Eigen::numext::conj(value);
+      }
+      for(size_t b = 0; b < nblocks; b++) {
+        if(K[b].size() == 0) continue;
+        const Index n_active = K[b].rows();
+        Matrix<Torb> W_active(n_active, n_active);
+        for(Index k = 0; k < n_active; k++)
+          for(Index l = 0; l < n_active; l++)
+            W_active(k, l) = W[b](active[b][k], active[b][l]);
+        K[b] = (W_active.adjoint() * K[b] * W[b]).eval();
+      }
+      for(size_t a = 0; a < ctx.n_dof; a++) {
+        const auto [b, i, j] = ctx.dofs[a];
+        const Torb value = row[b][i] >= 0
+          ? K[b](row[b][i], j)
+          : Torb(-Eigen::numext::conj(K[b](row[b][j], i)));
+        v(a) = std::real(value);
+        if constexpr (Eigen::NumTraits<Torb>::IsComplex)
+          v(ctx.n_dof + a) = std::imag(value);
+      }
+    }
+
+    /// Express the rotation history in the orbitals of ``ctx``, or drop
+    /// it if the iterate is not the one the last rotation ended at.
+    void transport_rotation_history_(const RotationStepContext & ctx) {
+      RotationHistory & history = rotation_history_;
+      if(history.frame.empty()) return;
+      if(history.dofs != ctx.dofs
+         || history.frame.size() != ctx.C_pseudo.size()) {
+        clear_orbital_rotation_history_();
+        return;
+      }
+      Orbitals<Torb> W(ctx.C_pseudo.size());
+      for(size_t b = 0; b < W.size(); b++) {
+        if(history.frame[b].rows() != ctx.C_pseudo[b].rows()
+           || history.frame[b].cols() != ctx.C_pseudo[b].cols()) {
+          clear_orbital_rotation_history_();
+          return;
+        }
+        if(ctx.C_pseudo[b].cols() > 0)
+          W[b] = history.frame[b].adjoint() * ctx.C_pseudo[b];
+      }
+      // The same iterate has orbitals of different occupations orthogonal
+      const Tbase tolerance = std::sqrt(std::numeric_limits<Tbase>::epsilon());
+      for(const auto & [b, i, j] : ctx.dofs)
+        if(!(std::abs(W[b](i, j)) <= tolerance
+             && std::abs(W[b](j, i)) <= tolerance)) {
+          log_(5, "Orbitals have moved since the last rotation; dropping the"
+                  " rotation history.\n");
+          clear_orbital_rotation_history_();
+          return;
+        }
+      for(auto & s : history.s) transport_rotation_(s, W, ctx);
+      for(auto & y : history.y) transport_rotation_(y, W, ctx);
+      transport_rotation_(history.gradient, W, ctx);
+      transport_rotation_(history.displacement, W, ctx);
+      transport_rotation_(history.direction, W, ctx);
+      history.frame = ctx.C_pseudo;
+    }
+
+    /// Remember an accepted step of length t along d.
+    void record_rotation_(const RotationStepContext & ctx,
+                          const Vector<Tbase> & d, Tbase t) {
+      RotationHistory & history = rotation_history_;
+      history.gradient = ctx.g;
+      history.direction = d;
+      history.displacement = t * d;
+      history.slope =
+        -preconditioned_sd_direction_(ctx, initial_level_shift_).dot(ctx.g);
+      history.frame = get_orbitals();
+      history.dofs = ctx.dofs;
+    }
+
     /// Apply the PR+ CG mix in place to a preconditioned-SD direction
-    /// when compatible state from the previous call is on hand. Falls
-    /// through silently (leaves d unchanged) otherwise; rejects the CG
-    /// direction if it has lost descent character.
+    /// if there is an earlier step to continue from. Leaves d unchanged
+    /// if not, or if the CG direction has lost descent character.
+    /// Gradients are multiplied in the metric of the preconditioner, so
+    /// that stiff rotations do not dominate the mixing factor.
     void apply_pr_plus_cg_mix_(Vector<Tbase> & d,
                                const RotationStepContext & ctx) const {
-      if(previous_orbital_gradient_.size() != ctx.g.size()
-         || previous_orbital_direction_.size() != ctx.g.size()
-         || previous_orbital_dofs_ != ctx.dofs)
+      const RotationHistory & history = rotation_history_;
+      if(history.direction.size() != ctx.g.size()
+         || !(history.slope > std::numeric_limits<Tbase>::min()))
         return;
-      Tbase denom = previous_orbital_gradient_.dot(previous_orbital_gradient_);
-      if(denom <= std::numeric_limits<Tbase>::min()) return;
-      Tbase beta_PR = ctx.g.dot(ctx.g - previous_orbital_gradient_) / denom;
+      Tbase beta_PR = -d.dot(ctx.g - history.gradient) / history.slope;
       Tbase beta = std::max(beta_PR, Tbase(0));
-      Vector<Tbase> d_cg = d + beta * previous_orbital_direction_;
+      Vector<Tbase> d_cg = d + beta * history.direction;
       if(d_cg.dot(ctx.g) < 0) {
         log_(5, "Scaled SD: CG update with beta = %e (PR = %e).\n", (double) (beta), (double) (beta_PR));
         d = d_cg;
@@ -4445,6 +4544,7 @@ namespace OpenOrbitalOptimizer {
     bool scaled_steepest_descent_step() {
       RotationStepContext ctx;
       if(!build_rotation_step_context_(ctx)) return false;
+      transport_rotation_history_(ctx);
 
       Vector<Tbase> d_accepted;
       Tbase t_accepted = 0;
@@ -4459,15 +4559,10 @@ namespace OpenOrbitalOptimizer {
           t_accepted,
           "Scaled SD");
 
-      if(success) {
-        previous_orbital_gradient_ = ctx.g;
-        previous_orbital_direction_ = d_accepted;
-        previous_orbital_dofs_ = ctx.dofs;
-      } else {
-        previous_orbital_gradient_.resize(0);
-        previous_orbital_direction_.resize(0);
-        previous_orbital_dofs_.clear();
-      }
+      if(success)
+        record_rotation_(ctx, d_accepted, t_accepted);
+      else
+        clear_orbital_rotation_history_();
       return success;
     }
 
@@ -4482,10 +4577,7 @@ namespace OpenOrbitalOptimizer {
     /// y = g_new - g_old would be measured across that jump as well as
     /// across the rotation.
     void clear_orbital_rotation_history_() {
-      previous_orbital_gradient_.resize(0);
-      previous_orbital_direction_.resize(0);
-      previous_orbital_dofs_.clear();
-      lbfgs_ = LBFGSState();
+      rotation_history_ = RotationHistory();
     }
 
     /// L-BFGS two-loop recursion applied to the current gradient ctx.g,
@@ -4495,9 +4587,9 @@ namespace OpenOrbitalOptimizer {
     /// Hessian built from the stored (s_i, y_i, rho_i) triples.
     Vector<Tbase> lbfgs_direction_(
         const RotationStepContext & ctx, Tbase sigma) const {
-      const auto & s = lbfgs_.s;
-      const auto & y = lbfgs_.y;
-      const auto & rho = lbfgs_.rho;
+      const auto & s = rotation_history_.s;
+      const auto & y = rotation_history_.y;
+      const auto & rho = rotation_history_.rho;
       Vector<Tbase> q = ctx.g;
       size_t m = s.size();
       std::vector<Tbase> alpha(m);
@@ -4546,14 +4638,13 @@ namespace OpenOrbitalOptimizer {
     /// step it produces becomes the next s.
     void apply_lbfgs_correction_(Vector<Tbase> & d,
                                  const RotationStepContext & ctx) const {
-      if(lbfgs_.s.empty()) return;
-      if(lbfgs_.history_dofs != ctx.dofs) return;
+      if(rotation_history_.s.empty()) return;
       Vector<Tbase> d_lbfgs = lbfgs_direction_(ctx, initial_level_shift_);
       Tbase rate_lbfgs = -d_lbfgs.dot(ctx.g) / d_lbfgs.norm();
       Tbase rate_sd = -d.dot(ctx.g) / d.norm();
       if(rate_lbfgs >= lbfgs_minimum_relative_descent_ * rate_sd) {
         log_(5, "L-BFGS: applying two-loop direction (history size %zu).\n",
-               lbfgs_.s.size());
+               rotation_history_.s.size());
         d = d_lbfgs;
       } else if(verbosity_ >= 5) {
         log_(5, "L-BFGS: two-loop direction descends at %e per unit length "
@@ -4569,34 +4660,27 @@ namespace OpenOrbitalOptimizer {
     bool lbfgs_step() {
       RotationStepContext ctx;
       if(!build_rotation_step_context_(ctx)) return false;
-      LBFGSState & st = lbfgs_;
+      transport_rotation_history_(ctx);
+      RotationHistory & history = rotation_history_;
 
-      // Promote the pending (s, g_prev) into a full (s, y) history
-      // pair using the current gradient, but only if the DOF set is
-      // unchanged since the pair was recorded.
-      if(st.pending_s.size() == (Index)ctx.n_par
-         && st.pending_g.size() == (Index)ctx.n_par
-         && st.history_dofs == ctx.dofs) {
-        Vector<Tbase> y = ctx.g - st.pending_g;
-        Tbase ys = y.dot(st.pending_s);
-        if(ys > std::numeric_limits<Tbase>::min()) {
-          st.s.push_back(st.pending_s);
-          st.y.push_back(y);
-          st.rho.push_back(Tbase(1) / ys);
-          while(st.s.size() > (size_t) maximum_history_length_) {
-            st.s.pop_front();
-            st.y.pop_front();
-            st.rho.pop_front();
+      // The gradient at the end of the last step completes its pair
+      if(history.displacement.size() == (Index) ctx.n_par) {
+        const Vector<Tbase> y = ctx.g - history.gradient;
+        const Tbase ys = y.dot(history.displacement);
+        if(ys > Tbase(1e-8) * y.norm() * history.displacement.norm()) {
+          history.s.push_back(history.displacement);
+          history.y.push_back(y);
+          history.rho.push_back(Tbase(1) / ys);
+          while(history.s.size() > (size_t) maximum_history_length_) {
+            history.s.pop_front();
+            history.y.pop_front();
+            history.rho.pop_front();
           }
         } else if(verbosity_ >= 5) {
           log_(5, "L-BFGS: curvature condition violated (y.s = %e), pair dropped.\n", (double) (ys));
         }
-      } else if(!st.history_dofs.empty() && st.history_dofs != ctx.dofs) {
-        st = LBFGSState();
+        history.displacement.resize(0);
       }
-      // Pending pair has been consumed; clear it before this step.
-      st.pending_s.resize(0);
-      st.pending_g.resize(0);
 
       Vector<Tbase> d_accepted;
       Tbase t_accepted = 0;
@@ -4611,17 +4695,10 @@ namespace OpenOrbitalOptimizer {
           t_accepted,
           "L-BFGS");
 
-      if(success) {
-        // s is the displacement the step actually made, t*d, not the
-        // direction d: the gradient difference y that pairs with it was
-        // measured across exp(t*K), and the line search routinely
-        // accepts t several orders of magnitude away from 1.
-        st.pending_s = t_accepted * d_accepted;
-        st.pending_g = ctx.g;
-        st.history_dofs = ctx.dofs;
-      } else {
-        st = LBFGSState();
-      }
+      if(success)
+        record_rotation_(ctx, d_accepted, t_accepted);
+      else
+        clear_orbital_rotation_history_();
       return success;
     }
 
@@ -6819,10 +6896,7 @@ namespace OpenOrbitalOptimizer {
       const Tbase reference_energy = get_energy();
       const bool occupations_were_right = occupations_converged()
         && fermi_level_error() <= effective_convergence_threshold_();
-      const auto saved_cg_gradient = previous_orbital_gradient_;
-      const auto saved_cg_direction = previous_orbital_direction_;
-      const auto saved_cg_dofs = previous_orbital_dofs_;
-      const auto saved_lbfgs = lbfgs_;
+      const auto saved_rotation_history = rotation_history_;
 
       // The Fock counter needs no bookkeeping here. It is
       // initialize_with_orbitals that would reset it, and
@@ -7071,10 +7145,7 @@ namespace OpenOrbitalOptimizer {
       orbital_history_ = saved_history;
       lowest_energy_ = saved_lowest_energy;
       clear_diis_caches_();
-      previous_orbital_gradient_ = saved_cg_gradient;
-      previous_orbital_direction_ = saved_cg_direction;
-      previous_orbital_dofs_ = saved_cg_dofs;
-      lbfgs_ = saved_lbfgs;
+      rotation_history_ = saved_rotation_history;
       return false;
     }
 
@@ -7116,10 +7187,7 @@ namespace OpenOrbitalOptimizer {
       std::map<std::pair<size_t, size_t>, Tbase> trace_DF;
       std::map<std::pair<size_t, size_t>, Tbase> diis_matrix;
       std::map<std::pair<size_t, size_t>, Tbase> density_diff;
-      LBFGSState lbfgs;
-      Vector<Tbase> previous_gradient;
-      Vector<Tbase> previous_direction;
-      std::vector<OrbitalRotation> previous_dofs;
+      RotationHistory rotations;
       Tbase old_energy = 0;
     };
 
@@ -7131,10 +7199,7 @@ namespace OpenOrbitalOptimizer {
       snapshot.trace_DF = trace_DF_cache_;
       snapshot.diis_matrix = diis_matrix_cache_;
       snapshot.density_diff = density_diff_cache_;
-      snapshot.lbfgs = lbfgs_;
-      snapshot.previous_gradient = previous_orbital_gradient_;
-      snapshot.previous_direction = previous_orbital_direction_;
-      snapshot.previous_dofs = previous_orbital_dofs_;
+      snapshot.rotations = rotation_history_;
       snapshot.old_energy = old_energy_;
       return snapshot;
     }
@@ -7160,10 +7225,7 @@ namespace OpenOrbitalOptimizer {
       trace_DF_cache_ = snapshot.trace_DF;
       diis_matrix_cache_ = snapshot.diis_matrix;
       density_diff_cache_ = snapshot.density_diff;
-      lbfgs_ = snapshot.lbfgs;
-      previous_orbital_gradient_ = snapshot.previous_gradient;
-      previous_orbital_direction_ = snapshot.previous_direction;
-      previous_orbital_dofs_ = snapshot.previous_dofs;
+      rotation_history_ = snapshot.rotations;
       old_energy_ = snapshot.old_energy;
     }
 
@@ -8584,6 +8646,7 @@ namespace OpenOrbitalOptimizer {
 
       orbital_history_.clear();
       clear_diis_caches_();
+      clear_orbital_rotation_history_();
 
       // Reset the per-run state.
       // A caller that is only relocating the iterate -- moving to trial
