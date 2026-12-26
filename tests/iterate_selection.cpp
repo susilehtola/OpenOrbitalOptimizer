@@ -54,11 +54,11 @@ constexpr double E0 = -1.0;
 constexpr double g0 = 5e-6;    // Threshold times 5
 constexpr double tiny = 1e-9;  // Well inside the window of 1e-7
 
-Solver make_solver() {
+Solver make_solver(double coupling = g0, double gap = g0) {
   Solver s(IndexVector::Ones(1), Vector<double>::Ones(1),
            2.0 * Vector<double>::Ones(1),
-           [](const DensityMatrix<double, double> &) {
-             return fock(E0, g0, g0);
+           [=](const DensityMatrix<double, double> &) {
+             return fock(E0, coupling, gap);
            },
            {"block"});
   s.set(std::string("verbosity"), 0);
@@ -119,6 +119,27 @@ void check_large_gradients_do_not_count() {
   auto s = make_solver();
   REQUIRE(s.add_entry(density(), fock(E0 - 1.0, 100 * g0, 100 * g0)));
   REQUIRE(!s.add_entry(density(), fock(E0 - 1.0 + tiny, 0.0, 0.0)));
+}
+
+// An entry of equal energy may not raise the orbital gradient above the
+// limit, or no entry of equal energy could replace it.
+void check_gradient_stays_within_the_limit() {
+  auto s = make_solver(8.0 * g0, 100 * g0);
+  REQUIRE(!s.add_entry(density(), fock(E0 + 2 * tiny, 8.7 * g0, 10 * g0)));
+  REQUIRE(s.add_entry(density(), fock(E0 + tiny, 0.0, 0.0)));
+}
+
+// After the threshold is tightened, the iterate can be outside the new
+// limits. Any lower energy then replaces it, also if it is not the lowest.
+void check_tighter_threshold() {
+  for (double change : {6e-6, 5e-9}) {
+    auto s = make_solver(100 * g0, 100 * g0);
+    s.set(std::string("convergence_threshold"), 1e-4);
+    REQUIRE(s.add_entry(density(), fock(E0 + change, 10 * g0, 10 * g0)));
+    s.set(std::string("convergence_threshold"), 1e-7);
+    REQUIRE(!s.add_entry(density(), fock(E0 + 1.5 * change, 0.0, 0.0)));
+    REQUIRE(s.add_entry(density(), fock(E0 + 0.5 * change, 0.0, 0.0)));
+  }
 }
 
 // Small increases are measured from the lowest energy, also after enough
@@ -214,6 +235,8 @@ int main() {
   check_older_entries_do_not_return();
   check_entries_do_not_alternate();
   check_large_gradients_do_not_count();
+  check_gradient_stays_within_the_limit();
+  check_tighter_threshold();
   check_energy_does_not_creep_up();
   check_energy_does_not_creep_up_without_history();
   check_saddle_point_is_left();

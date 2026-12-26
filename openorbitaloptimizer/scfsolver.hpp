@@ -1641,9 +1641,11 @@ namespace OpenOrbitalOptimizer {
     /// differ by orders of magnitude and a step may be able to change
     /// only one of them.
     ///
-    /// This is limited to iterates whose orbital gradient is almost
+    /// This is limited to entries whose orbital gradient is almost
     /// converged. Further away, a smaller gradient at the same energy can
-    /// also mean that the entry is closer to a saddle point.
+    /// also mean that the entry is closer to a saddle point. An iterate
+    /// outside these limits, for instance because the convergence
+    /// threshold was tightened, is replaced by any entry of lower energy.
     ///
     /// Only the newest entry is considered. If older ones could return, a
     /// step that lowers the energy but raises the gradient would be undone
@@ -1652,11 +1654,14 @@ namespace OpenOrbitalOptimizer {
       const size_t newest = orbital_history_.size() - 1;
       const Tbase energy = get_energy(newest);
       if(energy < lowest_energy_) return true;
-      if(energy > lowest_energy_ + minimum_useful_descent_()) return false;
 
+      const Tbase highest = lowest_energy_ + minimum_useful_descent_();
+      const Tbase largest = Tbase(10) * effective_convergence_threshold_();
       const Tbase orbital_now = diis_error_norm();
-      if(orbital_now > Tbase(10) * effective_convergence_threshold_())
-        return false;
+      if(get_energy() > highest || orbital_now > largest)
+        return energy < get_energy();
+      const Tbase orbital = diis_error_norm(newest);
+      if(energy > highest || orbital > largest) return false;
 
       // Differences well below the convergence threshold do not count
       const Tbase negligible = effective_convergence_threshold_() / Tbase(10);
@@ -1666,7 +1671,6 @@ namespace OpenOrbitalOptimizer {
       auto larger = [negligible](Tbase a, Tbase b) {
         return a > negligible && a > Tbase(1.1) * b;
       };
-      const Tbase orbital = diis_error_norm(newest);
       if(larger(orbital, orbital_now)) return false;
       const Tbase occupation = fermi_level_error(newest);
       const Tbase occupation_now = fermi_level_error();
@@ -7483,6 +7487,7 @@ namespace OpenOrbitalOptimizer {
         orbital_history_.clear();
         clear_diis_caches_();
         add_entry(refinement.accepted_density, refinement.accepted_fock);
+        lowest_energy_ = std::min(lowest_energy_, snapshot.lowest_energy);
       } else {
         restore_history_(snapshot);
       }
@@ -8109,9 +8114,11 @@ namespace OpenOrbitalOptimizer {
                (double) rs.diis_error, best_index, (double) best_gradient);
           const auto density = std::get<0>(orbital_history_[best_index]);
           const auto fock = std::get<1>(orbital_history_[best_index]);
+          const Tbase lowest_energy = lowest_energy_;
           orbital_history_.clear();
           clear_diis_caches_();
           add_entry(density, fock);
+          lowest_energy_ = std::min(lowest_energy_, lowest_energy);
           rs.diis_error = best_gradient;
 
           // The entry taken may be a converged one. Reporting
