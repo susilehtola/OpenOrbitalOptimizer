@@ -538,6 +538,10 @@
   go on with it.
 * Changing ``error_norm`` during a run no longer leaves cached density
   differences measured in the old norm.
+* The A/EDIIS weights are the lowest minimum on the simplex. The search
+  threw away its result and returned the newest density alone if that one
+  had zero weight, could stop at a maximum, and took thousands of
+  iterations on indefinite problems.
 * The curvature update of the occupation refinement can no longer divide
   by roundoff in single precision.
 * The optimal-damping step considers every filling of a cluster of
