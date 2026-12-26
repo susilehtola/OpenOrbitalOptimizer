@@ -536,6 +536,11 @@
   two coupled particle types, 87 % now reach the target residual instead
   of 55 %, in about half the Fock builds. Nothing changes when only one
   particle type has occupations to refine.
+* The convergence threshold is no longer raised much further than
+  roundoff requires. The noise estimate assumed the largest possible
+  error in every element of the commutator, which made it 6 to 300 times
+  too high for the ``rms`` and ``fro`` error norms in bases with steep
+  functions, and even more for ``1``.
 * ``add_entry`` checks a Fock build before storing it. A build with a
   NaN or infinite energy or Fock matrix was refused with an exception but
   stayed in the history, where a caller that caught the exception would

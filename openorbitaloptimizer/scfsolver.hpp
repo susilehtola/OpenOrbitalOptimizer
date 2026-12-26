@@ -1592,31 +1592,43 @@ namespace OpenOrbitalOptimizer {
     }
 
     /// Estimate the roundoff noise floor of the DIIS error vector
-    /// from the current Fock. Each entry of the projected commutator
-    /// C^dagger [F_sym, P_sym] C carries a per-element roundoff bound
-    /// of order eps * ||F||_F (C is unitary, ||P|| <= 1). Assemble a
-    /// mock error vector at that bound and reduce with the active
-    /// error norm so the returned value is directly comparable to
-    /// diis_error_norm().
+    /// from the current Fock and density matrices, in the active error
+    /// norm, so that it is directly comparable to diis_error_norm().
+    ///
+    /// The roundoff of the product FD is eps * ||F||_F * ||D||_F in the
+    /// Frobenius norm. The whole Fock matrix counts, also the part that
+    /// acts on empty orbitals only: the error of the eigenvectors
+    /// scales with it. In the orbital basis the commutator has nonzero
+    /// elements only in the rows and columns of the occupied orbitals,
+    /// and the error is taken to be spread evenly over them.
     Tbase compute_noise_floor() const {
       const Tbase eps = std::numeric_limits<Tbase>::epsilon();
-      std::vector<Matrix<Torb>> mock(number_of_blocks_);
+      // Real and imaginary parts are separate elements of the vector
+      const Tbase components =
+        Eigen::NumTraits<Torb>::IsComplex ? Tbase(2) : Tbase(1);
+      Tbase squares = 0, absolute = 0, largest = 0, elements = 0;
       for(size_t iblock=0; iblock<number_of_blocks_; iblock++) {
         if(empty_block(iblock))
           continue;
-        auto F = get_fock_matrix_block(0, iblock);
-        Index n = F.rows();
-        Tbase per_elem = eps * F.norm();
-        Torb seed;
-        if constexpr (Eigen::NumTraits<Torb>::IsComplex)
-          // Load both real and imag halves of vectorise_real_imag so
-          // the clamp is not looser for complex than for real.
-          seed = Torb(per_elem, per_elem);
-        else
-          seed = Torb(per_elem);
-        mock[iblock] = Matrix<Torb>::Constant(n, n, seed);
+        const Tbase size = Tbase(get_fock_matrix_block(0, iblock).rows());
+        const Tbase element = eps * get_fock_matrix_block(0, iblock).norm();
+        const auto occupations = get_orbital_occupation_block(0, iblock);
+        const Tbase occupied =
+          Tbase((occupations.array() > Tbase(0)).count());
+        const Tbase square = components * 2 * element * element
+          * occupations.squaredNorm();
+        const Tbase nonzero = components * occupied * (2 * size - occupied);
+        elements += components * size * size;
+        squares += square;
+        absolute += std::sqrt(square * nonzero);
+        largest = std::max(largest, element);
       }
-      return norm(vectorise(mock));
+      const std::string kind = error_norm_;
+      if(elements == Tbase(0)) return 0;
+      if(kind == "rms") return std::sqrt(squares / elements);
+      if(kind == "inf") return largest;
+      if(kind == "1") return absolute;
+      return std::sqrt(squares);
     }
 
     /// The convergence threshold actually in force: the user's
