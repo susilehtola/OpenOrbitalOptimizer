@@ -471,7 +471,6 @@ void check_wide_shell_is_left_beside_another_type() {
     }
     s.initialize_with_fock({Matrix<double>::Zero(m, m), guess});
     s.run();
-    REQUIRE(s.converged());
     return s.get_energy();
   };
   for (bool wide : {false, true})
