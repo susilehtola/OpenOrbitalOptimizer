@@ -173,6 +173,46 @@ void check_slow_refinement_is_finished() {
   watch.check("slow convergence");
 }
 
+/// How DIIS and optimal damping share the work when both are enabled,
+/// read off the log.
+void check_diis_stands_down() {
+  int diis = 0, steps = 0, returns = 0;
+  for (const auto & fractions : std::vector<std::vector<double>>{
+         {0.8, 0.2}, {0.7, 0.6, 0.4, 0.3}})
+    for (int seed : {1, 2})
+      for (const char * methods : {"DIIS + ODA + LBFGS", "DIIS + ODA"}) {
+        const ooo_models::FractionalMinimum model(
+            fractions, /*coupling=*/0.1, /*curvature=*/0.4, /*quartic=*/1.0,
+            seed);
+        auto s = model.solver();
+        int iterations = 0, diis_here = 0;
+        s.logger([&](int, const std::string & msg) {
+          int number;
+          if (std::sscanf(msg.c_str(), " Iteration %d:", &number) == 1)
+            iterations = number;
+          if (msg.find("DIIS step") != std::string::npos) ++diis_here;
+          if (msg.find("returned to an earlier density") != std::string::npos)
+            ++returns;
+        });
+        s.set(std::string("verbosity"), 5);
+        s.set(std::string("maximum_iterations"), 60);
+        s.set(std::string("methods"), std::string(methods));
+        s.initialize_with_fock(model.guess);
+        s.run();
+        // Without rotation steps DIIS has to go on relaxing the orbitals:
+        // the run may not give up early
+        REQUIRE(s.converged() || iterations >= 60);
+        if (std::string(methods) == "DIIS + ODA") continue;
+        diis += diis_here;
+        steps += iterations;
+      }
+  std::printf("  fractional minima: %d DIIS steps in %d iterations, %d "
+              "returns to an earlier density\n", diis, steps, returns);
+  // Off once the occupations are known to be fractional
+  REQUIRE(3 * diis < steps);
+  REQUIRE(returns > 0);
+}
+
 /// A shell too wide for its fillings to be searched starts out evenly
 /// filled, and the occupation refinement alone has to divide it. With
 /// site energies e_i and repulsions U_i the exact occupations are
@@ -279,6 +319,7 @@ int main() {
   check_converged_means_minimum();
   check_refinement_is_finished();
   check_slow_refinement_is_finished();
+  check_diis_stands_down();
   check_wide_shell_is_divided_fully();
   check_small_gain_keeps_convergence();
   if (ooo_test::failures) {

@@ -27,6 +27,21 @@
   It also no longer stops while it is still converging:
   `kkt_occupation_refinement_steps` is the number of sweeps in a row
   that may pass without halving the residual.
+* With both DIIS and ODA enabled, DIIS is switched off while ODA finds
+  fractional occupations and no gap at the Fermi level. DIIS also hands
+  over to ODA for one step when it first meets a degenerate Fermi level,
+  and when it returns to a density it had already left.
+* Occupations are no longer decided by the order of degenerate orbitals.
+    - ``initialize_with_fock`` spreads the particles evenly over orbitals
+      that are degenerate at the Fermi level of the guess.
+    - DIIS steps, and the start of runs without ODA, compare the ways to
+      fill orbitals that are degenerate at the Fermi level and take the
+      lowest in energy, at one Fock build each. Above
+      ``optimal_damping_maximum_fillings`` the even filling is compared
+      to the one in order of energy. Runs with orbital rotations only
+      always start from the latter.
+    - A run that ends with such a shell filled evenly checks once whether
+      filling it in order and relaxing the orbitals lowers the energy.
 * Runs no longer stall just above the convergence threshold because
   roundoff decides which energy is lowest. Once the orbital gradient is
   within ten times the threshold, a new iterate whose energy is within a
