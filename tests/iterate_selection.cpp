@@ -85,12 +85,23 @@ void check_single_entry() {
   REQUIRE(wins(tiny, g0, g0 / 2));
   REQUIRE(wins(tiny, g0 / 2, g0 / 2));
   // but not if the other one is larger, or if nothing is gained
-  REQUIRE(!wins(tiny, g0 / 2, 2 * g0));
   REQUIRE(!wins(tiny, 2 * g0, g0 / 2));
+  auto s = make_solver(4 * g0, g0);
+  REQUIRE(!s.add_entry(density(), fock(E0 + tiny, g0, 2 * g0)));
   REQUIRE(!wins(tiny, g0, g0));
   REQUIRE(!wins(tiny, 0.95 * g0, g0));
   // An energy that is really higher never wins
   REQUIRE(!wins(1e-6, g0 / 100, g0 / 100));
+}
+
+// Relaxing the orbitals shifts the energies of the open ones. An entry
+// that brings the orbital gradient below the threshold may make the
+// occupations worse, as long as they would not be worth another step.
+void check_converged_gradient_wins() {
+  REQUIRE(wins(tiny, g0 / 2, 2 * g0));
+  REQUIRE(wins(tiny, g0 / 2, 1e-4));
+  REQUIRE(!wins(tiny, g0 / 2, 1e-2));
+  REQUIRE(!wins(1e-6, g0 / 2, g0));
 }
 
 // A step that lowers the energy but raises the gradient has to stay, or
@@ -269,10 +280,55 @@ void check_noisy_energies_converge() {
   REQUIRE(converged == runs);
 }
 
+// With a loose threshold, a rise in energy can be smaller than a tenth of
+// it without being noise. Here the first step ends at a maximum, where the
+// gradient is small, beyond a minimum.
+void check_maximum_is_not_accepted() {
+  const double A = 0.0035, b = 0.1, minimum = 0.3;
+  for (double maximum : {0.95, 1.0, 1.05})
+    for (const char * methods : {"CG", "LBFGS"}) {
+      const double k = std::acos(-1.0) / (maximum - minimum);
+      const double scale = A / std::sin(k * minimum);
+      Solver s(IndexVector::Ones(1), Vector<double>::Ones(1),
+               Vector<double>::Ones(1),
+               [=](const DensityMatrix<double, double> & dm) {
+                 const Matrix<double> D = dm.first[0]
+                   * dm.second[0].asDiagonal() * dm.first[0].transpose();
+                 // The first step goes to x = 1. The energy is a cosine
+                 // of x, plus a term that makes the orbital energies differ
+                 const double q = 2 * D(0, 1);
+                 const double x = q * b / (2 * A);
+                 const double phase = k * (minimum - x);
+                 const double energy = -scale * 2 * A / (b * k)
+                     * (std::cos(phase) - std::cos(k * minimum))
+                   + b / 2 * (1 - D(0, 0) + D(1, 1)) - b * q * q / 4;
+                 Matrix<double> F(2, 2);
+                 F(0, 0) = -b / 2;
+                 F(1, 1) = b / 2;
+                 F(0, 1) = F(1, 0) = -scale * std::sin(phase) - b * q / 2;
+                 return FockBuilderReturn<double, double>(energy, {F});
+               },
+               {"block"});
+      s.set(std::string("verbosity"), 0);
+      s.set(std::string("convergence_threshold"), 1e-3);
+      s.set(std::string("methods"), std::string(methods));
+      Vector<double> occupations(2);
+      occupations << 1.0, 0.0;
+      s.initialize_with_orbitals({Matrix<double>::Identity(2, 2)},
+                                 {occupations});
+      s.run();
+      std::printf("  maximum at %.2f, %s: energy %.3e\n", maximum, methods,
+                  s.get_energy());
+      REQUIRE(s.converged());
+      REQUIRE(s.get_energy() < 0.0);
+    }
+}
+
 }  // namespace
 
 int main() {
   check_single_entry();
+  check_converged_gradient_wins();
   check_older_entries_do_not_return();
   check_entries_do_not_alternate();
   check_large_gradients_do_not_count();
@@ -283,6 +339,7 @@ int main() {
   check_saddle_point_is_left();
   check_fermi_level_error_of_entries();
   check_noisy_energies_converge();
+  check_maximum_is_not_accepted();
   if (ooo_test::failures > 0) {
     std::printf("%d check(s) failed\n", ooo_test::failures);
     return 1;

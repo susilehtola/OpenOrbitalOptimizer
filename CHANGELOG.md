@@ -570,6 +570,15 @@
       Reported against HelFEM's ``gensap``, where a hydrogen atom with
       ``--lmax=0 --nelem=3 --method=HF --scfmethods="ODA + CG"`` died at
       iteration 2 and now converges to -0.4999999941.
+* The orbital rotations treat energies that are equal within the noise
+  more carefully.
+    - With a loose convergence threshold, a step could end at a maximum
+      of the energy.
+    - Augmented Roothaan-Hall steps that improve only the occupations are
+      accepted.
+    - A step that converges the orbital gradient is accepted also if it
+      makes the occupations slightly worse. Runs could stall there.
+* A run that stalls and is then converged by the Aufbau cleanup says so.
 * ``run()`` no longer announces a convergence the Aufbau cleanup has
   spent. The cleanup is adopted on the energy and says nothing about
   the commutator, so it can settle the occupations at the cost of the
