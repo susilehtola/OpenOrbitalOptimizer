@@ -195,22 +195,24 @@ namespace OpenOrbitalOptimizer {
             flat_descent = true;
           }
         }
-        // The Newton step descends only where the free block is
-        // positive definite. On negative or indefinite curvature it
-        // points uphill, and since every free axis was just dropped
-        // from its lower bound, lam is still zero along it: the
-        // feasibility walk below then reads alpha = -lam_i/p_i = 0,
-        // moves nowhere, and re-adds the axis it just dropped. The
-        // working set returns to what it was an iteration earlier, so
-        // the search two-cycles until max_iter and reports lam = 0 --
-        // no step at all on precisely the curvature where a step
-        // helps most.
-        //
-        // Steepest descent is always a descent direction. It is scaled
-        // to unit size like the flat one.
-        const bool steepest_descent =
-          solved && grad_dir.dot(step_dir) >= Tbase(0);
-        newton_step = !steepest_descent && !flat_descent;
+        // If the model curves downward in some direction, the Newton
+        // step leads to a saddle point or uphill. The model then has no
+        // minimum inside the free space, and falls without limit along
+        // the direction of lowest curvature. Following that one to the
+        // boundary adds a constraint, so this cannot go on for long.
+        bool negative_curvature = false;
+        if(n_dir > 0) {
+          Eigen::SelfAdjointEigenSolver<Matrix<Tbase>> es(H_dir);
+          if(es.eigenvalues()(0) < -tol * Tbase(n_free) * H_max) {
+            negative_curvature = true;
+            step_dir = es.eigenvectors().col(0);
+            if(grad_dir.dot(step_dir) > Tbase(0)) step_dir = -step_dir;
+          }
+        }
+        // Without curvature, roundoff can still turn the step uphill
+        const bool steepest_descent = solved && !negative_curvature
+          && grad_dir.dot(step_dir) >= Tbase(0);
+        newton_step = !negative_curvature && !steepest_descent && !flat_descent;
         if(steepest_descent) {
           const Tbase slope = n_dir == 0 ? Tbase(0)
             : grad_dir.template lpNorm<Eigen::Infinity>();
