@@ -48,6 +48,10 @@
   tenth of the threshold of the lowest one is also accepted if its
   orbital or occupation gradient is clearly smaller and the other is not
   clearly larger.
+* The line search of the orbital rotations no longer gives up just above
+  the convergence threshold. Where the energies along the step are equal
+  to within a tenth of the threshold it follows the gradient, and it can
+  take steps as short as needed.
 * The Aufbau cleanup no longer leaves a converged run slightly above the
   convergence threshold when the occupations were right already.
 * The optimal-damping step divides a degenerate Fermi level correctly

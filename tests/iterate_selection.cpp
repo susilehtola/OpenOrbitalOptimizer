@@ -228,6 +228,47 @@ void check_fermi_level_error_of_entries() {
   REQUIRE(threw);
 }
 
+// Orbital rotations on an energy with noise a hundred times larger than
+// the differences to resolve near convergence. The Fock matrix is exact,
+// so only the gradient can lead the line search to the minimum.
+void check_noisy_energies_converge() {
+  const int n = 8;
+  int runs = 0, converged = 0;
+  for (int seed = 1; seed <= 10; ++seed) {
+    Matrix<double> h(n, n);
+    for (int i = 0; i < n; ++i)
+      for (int j = 0; j <= i; ++j)
+        h(i, j) = h(j, i) = std::sin(seed + 7.0 * i + 13.0 * j)
+          + (i == j ? i : 0.0);
+    for (const char * methods : {"CG", "LBFGS"}) {
+      int calls = 0;
+      Solver s(IndexVector::Ones(1), Vector<double>::Ones(1),
+               3.0 * Vector<double>::Ones(1),
+               [&](const DensityMatrix<double, double> & dm) {
+                 const Matrix<double> D = dm.first[0]
+                   * dm.second[0].asDiagonal() * dm.first[0].transpose();
+                 const Vector<double> d = D.diagonal();
+                 Matrix<double> F = h;
+                 F.diagonal() += d;
+                 const double noise = 1e-9 * std::sin(1e4 * seed * ++calls);
+                 const double energy =
+                   h.cwiseProduct(D).sum() + 0.5 * d.squaredNorm();
+                 return FockBuilderReturn<double, double>(energy + noise, {F});
+               },
+               {"block"});
+      s.set(std::string("verbosity"), 0);
+      s.set(std::string("convergence_threshold"), 1e-6);
+      s.set(std::string("methods"), std::string(methods));
+      s.initialize_with_fock({h});
+      s.run();
+      ++runs;
+      if (s.converged()) ++converged;
+    }
+  }
+  std::printf("  noisy energies: %d of %d runs converged\n", converged, runs);
+  REQUIRE(converged == runs);
+}
+
 }  // namespace
 
 int main() {
@@ -241,6 +282,7 @@ int main() {
   check_energy_does_not_creep_up_without_history();
   check_saddle_point_is_left();
   check_fermi_level_error_of_entries();
+  check_noisy_energies_converge();
   if (ooo_test::failures > 0) {
     std::printf("%d check(s) failed\n", ooo_test::failures);
     return 1;
