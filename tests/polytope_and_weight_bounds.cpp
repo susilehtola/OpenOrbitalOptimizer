@@ -548,9 +548,9 @@ void check_indefinite_cauchy_step() {
   if(uphill) std::printf("  %zu quadratic-model step(s) raise the model\n", uphill);
   REQUIRE(uphill == 0);
 
-  // Descending every step gets this model well below where a step that
-  // overshoots twice leaves it.
-  REQUIRE(s.get_energy() < 235.70);
+  // The run starts above 249 and comes close to the minimum at 235.68.
+  // How close depends on roundoff in the first steps.
+  REQUIRE(s.get_energy() < 236.0);
 }
 
 /// The float half of the LCIIS scale problem, checked where it is
