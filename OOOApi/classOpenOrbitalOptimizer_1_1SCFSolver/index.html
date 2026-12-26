@@ -1151,10 +1151,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#function-fermi_level_error" class="md-nav__link">
+  <a href="#function-fermi_level_error-12" class="md-nav__link">
     <span class="md-ellipsis">
       
-        function fermi_level_error
+        function fermi_level_error [1/2]
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#function-fermi_level_error-22" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        function fermi_level_error [2/2]
       
     </span>
   </a>
@@ -1644,11 +1655,11 @@
 </tr>
 <tr>
 <td style="text-align: right;">bool</td>
-<td style="text-align: left;"><a href="#function-add_entry-12"><strong>add_entry</strong></a> (const <a href="../namespaceOpenOrbitalOptimizer/#typedef-densitymatrix"><strong>DensityMatrix</strong></a>&lt; Torb, Tbase &gt; &amp; density) <br><em>Add entry to history, return value is True if energy was lowered.</em></td>
+<td style="text-align: left;"><a href="#function-add_entry-12"><strong>add_entry</strong></a> (const <a href="../namespaceOpenOrbitalOptimizer/#typedef-densitymatrix"><strong>DensityMatrix</strong></a>&lt; Torb, Tbase &gt; &amp; density) <br></td>
 </tr>
 <tr>
 <td style="text-align: right;">bool</td>
-<td style="text-align: left;"><a href="#function-add_entry-22"><strong>add_entry</strong></a> (const <a href="../namespaceOpenOrbitalOptimizer/#typedef-densitymatrix"><strong>DensityMatrix</strong></a>&lt; Torb, Tbase &gt; &amp; density, const <a href="../namespaceOpenOrbitalOptimizer/#typedef-fockbuilderreturn"><strong>FockBuilderReturn</strong></a>&lt; Torb, Tbase &gt; &amp; fock) <br><em>Add entry to history, return value is True if energy was lowered.</em></td>
+<td style="text-align: left;"><a href="#function-add_entry-22"><strong>add_entry</strong></a> (const <a href="../namespaceOpenOrbitalOptimizer/#typedef-densitymatrix"><strong>DensityMatrix</strong></a>&lt; Torb, Tbase &gt; &amp; density, const <a href="../namespaceOpenOrbitalOptimizer/#typedef-fockbuilderreturn"><strong>FockBuilderReturn</strong></a>&lt; Torb, Tbase &gt; &amp; fock) <br></td>
 </tr>
 <tr>
 <td style="text-align: right;">Tbase</td>
@@ -1688,7 +1699,11 @@
 </tr>
 <tr>
 <td style="text-align: right;">Tbase</td>
-<td style="text-align: left;"><a href="#function-fermi_level_error"><strong>fermi_level_error</strong></a> () const<br></td>
+<td style="text-align: left;"><a href="#function-fermi_level_error-12"><strong>fermi_level_error</strong></a> () const<br></td>
+</tr>
+<tr>
+<td style="text-align: right;">Tbase</td>
+<td style="text-align: left;"><a href="#function-fermi_level_error-22"><strong>fermi_level_error</strong></a> (size_t ihist) const<br><em>The same for the ihist:th history entry.</em></td>
 </tr>
 <tr>
 <td style="text-align: right;">void</td>
@@ -1868,20 +1883,20 @@
 <hr>
 
 <h3 id="function-add_entry-12">function add_entry [1/2]</h3>
-<p><em>Add entry to history, return value is True if energy was lowered.</em> </p>
 <pre><code class="language-C++">inline bool OpenOrbitalOptimizer::SCFSolver::add_entry (
     const DensityMatrix &lt; Torb, Tbase &gt; &amp; density
 ) 
 </code></pre>
+<p>Add entry to history, return value is True if it became the current iterate; see <code>newest_entry_is_better_</code>. </p>
 <hr>
 
 <h3 id="function-add_entry-22">function add_entry [2/2]</h3>
-<p><em>Add entry to history, return value is True if energy was lowered.</em> </p>
 <pre><code class="language-C++">inline bool OpenOrbitalOptimizer::SCFSolver::add_entry (
     const DensityMatrix &lt; Torb, Tbase &gt; &amp; density,
     const FockBuilderReturn &lt; Torb, Tbase &gt; &amp; fock
 ) 
 </code></pre>
+<p>Add entry to history, return value is True if it became the current iterate; see <code>newest_entry_is_better_</code>. </p>
 <hr>
 
 <h3 id="function-aufbau_error">function aufbau_error</h3>
@@ -1952,7 +1967,7 @@
 <p>Defaults to the current iterate. The index is there because picking among stored iterates on their gradients is something the solver already does when a walk stalls, and something a caller may want for the same reason: whether the gradient of a given entry clears the threshold is not always a question the solver's own verdict answers, since the occupation cleanup can spend gradient on settling the occupations and the repair  worth about g^2/2H, far under what a Fock builder reproduces  cannot be verified by any line search. </p>
 <hr>
 
-<h3 id="function-fermi_level_error">function fermi_level_error</h3>
+<h3 id="function-fermi_level_error-12">function fermi_level_error [1/2]</h3>
 <pre><code class="language-C++">inline Tbase OpenOrbitalOptimizer::SCFSolver::fermi_level_error () const
 </code></pre>
 <p>Residual of the conditions the occupations have to satisfy at a minimum, in energy units.</p>
@@ -1960,6 +1975,14 @@
 <p>This returns the largest violation of any of the three over the particle types. <code>aufbau_error</code> tests the two inequalities in occupation units and exempts everything inside the Fermi-level cluster, fractional occupation being legitimate exactly there  so the equality, which is the condition that fixes <em>where</em> inside the cluster the fractions sit, went unmeasured.</p>
 <p>Measuring it in energy units rather than occupation units is the point. Near a stationary point the energy is quadratic in the occupation displacement while these residuals are linear, so a criterion built on energy decrease is insensitive to exactly the displacements this catches. Measured on a spin-restricted iron atom, two runs of the same command settled at 4s/3d fractions 0.005 apart, 2e-6 Eh apart, both reporting convergence by every other diagnostic the solver carries.</p>
 <p>mu is taken as the mean orbital energy over the fractionally occupied orbitals. Where there are none it is not determined by the equality at all, and any value between the highest full and the lowest empty orbital satisfies the inequalities, so the residual is how far those two have crossed. </p>
+<hr>
+
+<h3 id="function-fermi_level_error-22">function fermi_level_error [2/2]</h3>
+<p><em>The same for the ihist:th history entry.</em> </p>
+<pre><code class="language-C++">inline Tbase OpenOrbitalOptimizer::SCFSolver::fermi_level_error (
+    size_t ihist
+) const
+</code></pre>
 <hr>
 
 <h3 id="function-fixed_number_of_particles_per_block">function fixed_number_of_particles_per_block</h3>

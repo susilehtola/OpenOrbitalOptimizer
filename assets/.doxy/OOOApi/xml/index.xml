@@ -49,6 +49,7 @@
   </compound>
   <compound refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot" kind="struct"><name>OpenOrbitalOptimizer::SCFSolver::HistorySnapshot</name>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot_1aa674e927a66fd590b999224dcde350a1" kind="variable"><name>history</name></member>
+    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot_1a12ea21588db4ba74eaf8419d018b902b" kind="variable"><name>lowest_energy</name></member>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot_1aa083abefceefb590b9949b4ee667b580" kind="variable"><name>commutators</name></member>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot_1a46668a18022f28178e3a9c0577b6374b" kind="variable"><name>trace_DF</name></member>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot_1acb61a4f97a3e9e6a6e2e212e8c295b5c" kind="variable"><name>diis_matrix</name></member>
@@ -333,6 +334,7 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a6083d2994f521d94d84ad060953d6fa6" kind="variable"><name>pseudo_canon_cache_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1acbaea8bc105c009b01c5bec6f092d157" kind="variable"><name>last_oda_filled_evenly_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a14aab923ec277fcbf781ffd1a04fe3b9" kind="variable"><name>old_energy_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a04c26e79b740f32adcd2ddc08501b0fc" kind="variable"><name>lowest_energy_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a117d7d824290e37542ce55fe59e0a139" kind="variable"><name>previous_orbital_gradient_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1af045441add22255ac884008a50332781" kind="variable"><name>previous_orbital_direction_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a2f4333e1fff7ba8ff1abb78a99b329ea" kind="variable"><name>previous_orbital_dofs_</name></member>
@@ -376,6 +378,7 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1acb1c694b52ecaccf0109fa957b380412" kind="function"><name>compute_noise_floor</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a0e6dc57d1888e62d24621155c011845a" kind="function"><name>effective_convergence_threshold_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a0fdff0174c7ff9422da8bbb9054d3fcb" kind="function"><name>minimum_useful_descent_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aa2a301e993448c9580b46eb340a49ed2" kind="function"><name>newest_entry_is_better_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1afb8fc1f218fc83c9e5b693f2e32767f3" kind="function"><name>diis_error_matrix_element</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aee13e65399467027cd8912b801e98596" kind="function"><name>diis_error_matrix</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a796e3eff8fa579de98702a751f915749" kind="function"><name>diis_error_matrix_diagonal</name></member>
@@ -532,6 +535,7 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a924d6a3808cc3254bd2395bdc719f27a" kind="function"><name>update_occupations</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a55e788f92870d4480abcf74145445ff7" kind="function"><name>particle_number_error</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a153d13081a5d25d7be56586e9987e5e8" kind="function"><name>fermi_level_error</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a1b20d7ec840cec6c1624956c6294048c" kind="function"><name>fermi_level_error</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aa524238ecd40fa2b0a164d5a85db3570" kind="function"><name>aufbau_error</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a58a06e07f31e735df58658be2e00cbef" kind="function"><name>diis_error_norm</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a05e8fd7e915665580418ab47e44629e5" kind="function"><name>converged</name></member>

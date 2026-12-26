@@ -60,8 +60,8 @@
 | Type | Name |
 | ---: | :--- |
 |   | [**SCFSolver**](#function-scfsolver-22) (const [**IndexVector**](namespaceOpenOrbitalOptimizer.md#typedef-indexvector) & number\_of\_blocks\_per\_particle\_type, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & maximum\_occupation, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & number\_of\_particles, const [**FockBuilder**](namespaceOpenOrbitalOptimizer.md#typedef-fockbuilder)&lt; Torb, Tbase &gt; & fock\_builder, const std::vector&lt; std::string &gt; & block\_descriptions) <br>_Constructor._  |
-|  bool | [**add\_entry**](#function-add_entry-12) (const [**DensityMatrix**](namespaceOpenOrbitalOptimizer.md#typedef-densitymatrix)&lt; Torb, Tbase &gt; & density) <br>_Add entry to history, return value is True if energy was lowered._  |
-|  bool | [**add\_entry**](#function-add_entry-22) (const [**DensityMatrix**](namespaceOpenOrbitalOptimizer.md#typedef-densitymatrix)&lt; Torb, Tbase &gt; & density, const [**FockBuilderReturn**](namespaceOpenOrbitalOptimizer.md#typedef-fockbuilderreturn)&lt; Torb, Tbase &gt; & fock) <br>_Add entry to history, return value is True if energy was lowered._  |
+|  bool | [**add\_entry**](#function-add_entry-12) (const [**DensityMatrix**](namespaceOpenOrbitalOptimizer.md#typedef-densitymatrix)&lt; Torb, Tbase &gt; & density) <br> |
+|  bool | [**add\_entry**](#function-add_entry-22) (const [**DensityMatrix**](namespaceOpenOrbitalOptimizer.md#typedef-densitymatrix)&lt; Torb, Tbase &gt; & density, const [**FockBuilderReturn**](namespaceOpenOrbitalOptimizer.md#typedef-fockbuilderreturn)&lt; Torb, Tbase &gt; & fock) <br> |
 |  Tbase | [**aufbau\_error**](#function-aufbau_error) () const<br> |
 |  void | [**brute\_force\_search\_for\_lowest\_configuration**](#function-brute_force_search_for_lowest_configuration) () <br> |
 |  void | [**callback\_convergence\_function**](#function-callback_convergence_function) (std::function&lt; bool(const std::map&lt; std::string, std::any &gt; &)&gt; callback\_convergence\_function=nullptr) <br> |
@@ -71,7 +71,8 @@
 |  Tbase | [**density\_matrix\_difference**](#function-density_matrix_difference) (size\_t ihist, size\_t jhist) const<br>_Density matrix difference norm._  |
 |  [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; | [**determine\_number\_of\_particles\_by\_aufbau**](#function-determine_number_of_particles_by_aufbau) (const [**OrbitalEnergies**](namespaceOpenOrbitalOptimizer.md#typedef-orbitalenergies)&lt; Tbase &gt; & orbital\_energies) const<br>_Determine number of particles in each block._  |
 |  Tbase | [**diis\_error\_norm**](#function-diis_error_norm) (size\_t ihist=0) const<br> |
-|  Tbase | [**fermi\_level\_error**](#function-fermi_level_error) () const<br> |
+|  Tbase | [**fermi\_level\_error**](#function-fermi_level_error-12) () const<br> |
+|  Tbase | [**fermi\_level\_error**](#function-fermi_level_error-22) (size\_t ihist) const<br>_The same for the ihist:th history entry._  |
 |  void | [**fixed\_number\_of\_particles\_per\_block**](#function-fixed_number_of_particles_per_block) (const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & number\_of\_particles\_per\_block) <br> |
 |  Tbase | [**get\_energy**](#function-get_energy) (size\_t ihist=0) const<br>_Get the energy for the n:th entry._  |
 |  [**FockBuilderReturn**](namespaceOpenOrbitalOptimizer.md#typedef-fockbuilderreturn)&lt; Torb, Tbase &gt; | [**get\_fock\_build**](#function-get_fock_build) (size\_t ihist=0) const<br>_Get the Fock matrix builder return._  |
@@ -178,7 +179,6 @@ inline OpenOrbitalOptimizer::SCFSolver::SCFSolver (
 
 ### function add\_entry [1/2]
 
-_Add entry to history, return value is True if energy was lowered._ 
 ```C++
 inline bool OpenOrbitalOptimizer::SCFSolver::add_entry (
     const DensityMatrix < Torb, Tbase > & density
@@ -187,6 +187,10 @@ inline bool OpenOrbitalOptimizer::SCFSolver::add_entry (
 
 
 
+Add entry to history, return value is True if it became the current iterate; see `newest_entry_is_better_`. 
+
+
+        
 
 <hr>
 
@@ -194,7 +198,6 @@ inline bool OpenOrbitalOptimizer::SCFSolver::add_entry (
 
 ### function add\_entry [2/2]
 
-_Add entry to history, return value is True if energy was lowered._ 
 ```C++
 inline bool OpenOrbitalOptimizer::SCFSolver::add_entry (
     const DensityMatrix < Torb, Tbase > & density,
@@ -204,6 +207,10 @@ inline bool OpenOrbitalOptimizer::SCFSolver::add_entry (
 
 
 
+Add entry to history, return value is True if it became the current iterate; see `newest_entry_is_better_`. 
+
+
+        
 
 <hr>
 
@@ -364,7 +371,7 @@ Defaults to the current iterate. The index is there because picking among stored
 
 
 
-### function fermi\_level\_error 
+### function fermi\_level\_error [1/2]
 
 ```C++
 inline Tbase OpenOrbitalOptimizer::SCFSolver::fermi_level_error () const
@@ -388,6 +395,22 @@ mu is taken as the mean orbital energy over the fractionally occupied orbitals. 
 
 
         
+
+<hr>
+
+
+
+### function fermi\_level\_error [2/2]
+
+_The same for the ihist:th history entry._ 
+```C++
+inline Tbase OpenOrbitalOptimizer::SCFSolver::fermi_level_error (
+    size_t ihist
+) const
+```
+
+
+
 
 <hr>
 
