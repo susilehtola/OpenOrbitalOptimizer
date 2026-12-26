@@ -341,6 +341,48 @@ void check_recovery_passes_do_not_repeat() {
   REQUIRE(repeats == 0);
 }
 
+/// The cleanup relaxes the orbitals on energy differences that may be only
+/// roundoff, which can cost a converged run its gradient. It may do so to
+/// put the occupations right, or for a real gain in energy, but not when
+/// it has neither to offer. Which runs are affected is decided by
+/// roundoff, so this goes through a range of them.
+void check_cleanup_keeps_the_gradient() {
+  int undone = 0, lost = 0;
+  const double threshold = 1e-9;
+  for (int n_orbital : {3, 4, 5, 6})
+  for (double u : {0.1, 1.0})
+  for (int start = 1; start <= 12; ++start) {
+    BuilderWitness witness;
+    auto s = make_solver(n_orbital, /*n_particles=*/2.0, u,
+                         /*max_occ=*/1.0, witness);
+    s.set(std::string("verbosity"), 5);
+    s.set(std::string("methods"), std::string("ODA + LBFGS"));
+    s.set(std::string("convergence_threshold"), threshold);
+    bool right = false;
+    double energy = 0.0;
+    s.logger([&](int, const std::string & msg) {
+      if (msg.find("Aufbau cleanup: choosing") != std::string::npos) {
+        right = s.converged() && s.occupations_converged()
+          && s.fermi_level_error() <= threshold;
+        energy = s.get_energy();
+      } else if (msg.find("cleanup undone") != std::string::npos) {
+        ++undone;
+      }
+    });
+    Matrix<double> guess(n_orbital, n_orbital);
+    for (int p = 0; p < n_orbital; ++p)
+      for (int q = 0; q < n_orbital; ++q)
+        guess(p, q) = std::cos(start * (p + 1.0) * (q + 1.0));
+    s.initialize_with_fock({guess});
+    s.run();
+    if (right && !s.converged() && s.get_energy() > energy - threshold / 10)
+      ++lost;
+  }
+  std::printf("  cleanup of a converged run: undone %d times, gradient lost "
+              "%d times\n", undone, lost);
+  REQUIRE(lost == 0);
+}
+
 /// The damping step has to find how the particles of a degenerate
 /// cluster are divided, not stop at the even division it may try first.
 /// Five orbitals leave a cluster small enough to go straight to its
@@ -761,6 +803,7 @@ int main() {
   check_vertices_are_built_once();
   check_search_relaxes_only_its_start();
   check_recovery_passes_do_not_repeat();
+  check_cleanup_keeps_the_gradient();
   check_damping_divides_the_cluster();
   check_damping_divides_the_cluster_beside_another_type();
 

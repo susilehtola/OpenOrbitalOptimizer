@@ -27,6 +27,14 @@
   It also no longer stops while it is still converging:
   `kkt_occupation_refinement_steps` is the number of sweeps in a row
   that may pass without halving the residual.
+* Runs no longer stall just above the convergence threshold because
+  roundoff decides which energy is lowest. Once the orbital gradient is
+  within ten times the threshold, a new iterate whose energy is within a
+  tenth of the threshold of the lowest one is also accepted if its
+  orbital or occupation gradient is clearly smaller and the other is not
+  clearly larger.
+* The Aufbau cleanup no longer leaves a converged run slightly above the
+  convergence threshold when the occupations were right already.
 * The optimal-damping step divides a degenerate Fermi level correctly
   where it could stop short before, and takes fewer Fock builds.
   It searches the fillings directly, instead of first trying the
