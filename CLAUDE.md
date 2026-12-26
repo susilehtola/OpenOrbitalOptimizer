@@ -31,6 +31,7 @@ The library is templated on two types: `SCFSolver<Torb, Tbase>` where `Torb` is 
 - `tests/unit_polytope_qp.cpp` — unit tests for `solve_polytope_qp` that include only `polytope_qp.hpp`: feasibility and model value on every case, the exact interior minimum, binding and independent sum caps, indefinite and zero curvature, independence of the energy scale, and the zero-axis polytope.
 - `tests/unit_simplex_weights.cpp` — unit tests for `aediis_weights`: the simplex property on the returned weights, the trivial one-entry exit, an interior minimum, a corner-seeking form, a singular quadratic form whose step divides by zero, and the zero-norm trailing matrix.
 - `tests/unit_skeletons.cpp` — unit tests for the skeleton occupations: cluster vertices against a brute-force enumeration, more orbitals than a 64-bit mask holds, the product over per-block clusters, the limit on the number of fillings, and a particle number on the tolerance boundary.
+- `tests/unit_cubic_polynomial.cpp` — unit tests for `cubic_polynomial_zeros`: zeros of very different size, scaled polynomials, quadratics, and the cases without a solution.
 - `tests/unit_occupation_newton.cpp` — unit tests for the bounded occupation step (common chemical potential, orbitals pinned at either bound or starting there, non-finite curvature) and for the rank-one update and its safeguard.
 - `tests/armadillo_storage_order.cpp` — built with `-DEIGEN_DEFAULT_TO_ROW_MAJOR` and run, checking each one-way Armadillo conversion. The shim passes buffers, so it is correct only while `Matrix` stays column-major, and a round trip transposes twice and hides the error.
 - `tests/occupation_probe_bounds.cpp` — checks from inside the Fock builder that every occupation vector the solver hands a caller is inside `[0, max_occ]` and conserves particle number up to `kkt_occupation_probe`, and that the reported Fock-evaluation count never exceeds the builds actually requested.
@@ -57,7 +58,7 @@ ctest --output-on-failure --test-dir objdir
 
 A pre-existing `objdir/` is checked into the working tree and is the conventional build directory.
 
-Test dependencies (only when `OpenOrbitalOptimizer_BUILD_TESTING=ON`, the default for top-level builds): Armadillo for the compatibility shim, and Libxc, IntegratorXX and nlohmann_json for the atomic driver only. The last three are found quietly: without them the driver and its four runs are skipped and the remaining 25 tests still configure, build and pass. CI installs them via conda-forge.
+Test dependencies (only when `OpenOrbitalOptimizer_BUILD_TESTING=ON`, the default for top-level builds): Armadillo for the compatibility shim, and Libxc, IntegratorXX and nlohmann_json for the atomic driver only. The last three are found quietly: without them the driver and its four runs are skipped and the remaining 26 tests still configure, build and pass. CI installs them via conda-forge.
 
 Tests are labelled by tier, so a subset can be run on its own:
 ```bash
@@ -75,6 +76,7 @@ CTest targets defined in `tests/CMakeLists.txt`:
 - `openorbopt/atomtest/iron-unrestricted`, `openorbopt/atomtest/iron-restricted` — transition-metal fractional-occupation tests with `ODA + ARH`.
 - `openorbopt/settings/roundtrip`, `openorbopt/degenerate-occupations`, `openorbopt/iterate-selection`, `openorbopt/occupation-probe-bounds`, `openorbopt/polytope-and-weight-bounds`, `openorbopt/fractional-minimiser`, `openorbopt/model-energies`, `openorbopt/configuration-search-and-filling`, `openorbopt/arh-hessian`, `openorbopt/fixed-block-counts`, `openorbopt/lowrank-eig`, `openorbopt/parallel-determinism` — standalone solver unit and determinism tests.
 - `openorbopt/unit/polytope-qp`, `openorbopt/unit/simplex-weights`, `openorbopt/unit/skeletons`, `openorbopt/unit/occupation-newton` — kernel unit tests, each compiled against a single stateless header.
+- `openorbopt/unit/cubic-polynomial` — the same for a helper in `scfsolver.hpp`.
 - `openorbopt/cmake/subproject`, `openorbopt/cmake/package` — configure, build and run `tests/cmake/consumer` against this tree.
 - `openorbopt/armadillo-storage-order` — the shim's storage-order contract, compiled with `EIGEN_DEFAULT_TO_ROW_MAJOR`.
 - `openorbopt/{float-real,float-complex,double-complex,quad-real,quad-complex}/build` and `openorbopt/armadillo-compat/build` — compile-only checks for alternate template instantiations and the Armadillo shim (these targets are `EXCLUDE_FROM_ALL`).

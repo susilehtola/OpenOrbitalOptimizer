@@ -61,19 +61,29 @@ namespace OpenOrbitalOptimizer {
     std::pair<T,T> cubic_polynomial_zeros(T a0, T a1, T a2, T a3) {
       (void) a0;
       // Solve 3*a3*x^2 + 2*a2*x + a1 = 0
-      T eps = std::numeric_limits<T>::epsilon();
-      if(std::abs(a3) <= eps) {
-        if(std::abs(a2) <= eps)
+      if(a3 == T(0)) {
+        if(a2 == T(0))
           throw std::logic_error("Cubic derivative is constant; no extrema");
         T x = -a1/(2*a2);
         return std::make_pair(x, x);
       }
+      // Only the ratios matter; the squares below could leave the range
+      const T scale = std::max({std::abs(a1), std::abs(a2), std::abs(a3)});
+      a1 /= scale;
+      a2 /= scale;
+      a3 /= scale;
       T disc = 4*a2*a2 - 12*a3*a1;
       if(disc < 0)
         throw std::logic_error("Cubic derivative has no real roots");
       T sq = std::sqrt(disc);
-      T x1 = (-2*a2 - sq)/(6*a3);
-      T x2 = (-2*a2 + sq)/(6*a3);
+      // Only one of the roots can be had from -2*a2 +- sq without
+      // cancellation. The other one follows from the product of the roots,
+      // a1/(3*a3), and stays accurate for small a3.
+      const T q = a2 >= T(0) ? -(2*a2 + sq) : sq - 2*a2;
+      if(q == T(0))
+        return std::make_pair(T(0), T(0));
+      T x1 = q/(6*a3);
+      T x2 = 2*a1/q;
       return std::make_pair(x1, x2);
     }
 

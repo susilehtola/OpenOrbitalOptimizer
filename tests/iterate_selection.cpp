@@ -214,6 +214,111 @@ void check_saddle_point_is_left() {
   }
 }
 
+// The occupation refinement ends 7e-8 above the energy it started from,
+// which is within the window of 1e-7. The window still counts from the
+// lower energy, so an entry at 1.4e-7 does not replace the result.
+void check_refinement_keeps_lowest_energy() {
+  const int n = 6;
+  Vector<double> occ6 = Vector<double>::Zero(2 * n);
+  for (int i = 0; i < n; ++i) occ6(i) = 0.5;
+  DensityMatrix<double, double> dm6{
+      {Matrix<double>::Identity(2 * n, 2 * n)}, {occ6}};
+  Solver cal(IndexVector::Ones(1), Vector<double>::Ones(1),
+             Vector<double>::Constant(1, 3.0),
+             [&](const DensityMatrix<double, double> &) {
+               Matrix<double> F = Matrix<double>::Zero(2 * n, 2 * n);
+               for (int i = 0; i < n; ++i) {
+                 F(i, i) = -0.5;
+                 F(n + i, n + i) = 0.5;
+               }
+               F(0, n) = F(n, 0) = 1.0;
+               return FockBuilderReturn<double, double>(-1.0, {F});
+             },
+             {"block"});
+  cal.set(std::string("verbosity"), 0);
+  cal.initialize_with_orbitals(dm6.first, dm6.second);
+  const double scale = cal.diis_error_norm();
+
+  Solver s(IndexVector::Ones(1), Vector<double>::Ones(1),
+           Vector<double>::Constant(1, 3.0),
+           [=](const DensityMatrix<double, double> & d) {
+             const Matrix<double> & C = d.first[0];
+             const Matrix<double> D =
+                 C * d.second[0].asDiagonal() * C.transpose();
+             const double t = -0.5 * (D(0, 0) - D(1, 1)) / 1e-3;
+             const double E =
+                 -1.0 + 7e-8 * t * t * (2.0 - t * t) + 10.0 * D(n, n);
+             Matrix<double> F = Matrix<double>::Zero(2 * n, 2 * n);
+             for (int i = 0; i < n; ++i) {
+               F(i, i) = -0.5 + 0.01 * (D(i, i) - 0.5);
+               F(n + i, n + i) = 0.5;
+             }
+             F(0, 0) += 1e-5;
+             F(1, 1) -= 1e-5;
+             F += (5e-7 / scale) * (C.col(0) * C.col(n).transpose()
+                                  + C.col(n) * C.col(0).transpose());
+             return FockBuilderReturn<double, double>(E, {F});
+           },
+           {"block"});
+  s.set(std::string("verbosity"), 0);
+  s.set(std::string("convergence_threshold"), 1e-6);
+  s.set(std::string("methods"), std::string("ODA"));
+  Vector<double> occ_start = occ6;
+  occ_start(0) -= 2e-9;
+  occ_start(n) += 2e-9;
+  s.initialize_with_orbitals(dm6.first, {occ_start});
+  s.run();
+
+  Matrix<double> F_zero = Matrix<double>::Zero(2 * n, 2 * n);
+  for (int i = 0; i < n; ++i) {
+    F_zero(i, i) = -0.5;
+    F_zero(n + i, n + i) = 0.5;
+  }
+  REQUIRE(!s.add_entry(dm6, {-1.0 + 1.4e-7, {F_zero}}));
+}
+
+// A run that stalls takes the entry with the smallest gradient, here one
+// that is 8e-8 higher. The window still counts from the lower energy.
+void check_stall_rescue_keeps_lowest_energy() {
+  Vector<double> occ2(2);
+  occ2 << 1.0, 0.0;
+  DensityMatrix<double, double> dm0{{Matrix<double>::Identity(2, 2)}, {occ2}};
+  Matrix<double> C_rot(2, 2);
+  C_rot << std::cos(1e-2), -std::sin(1e-2), std::sin(1e-2), std::cos(1e-2);
+  DensityMatrix<double, double> dm1{{C_rot}, {occ2}};
+  auto mkF = [](double E, double c, const Matrix<double> & C) {
+    Matrix<double> F_mo(2, 2);
+    F_mo << -0.5, c, c, 0.5;
+    return FockBuilderReturn<double, double>(E, {C * F_mo * C.transpose()});
+  };
+  Solver cal(IndexVector::Ones(1), Vector<double>::Ones(1),
+             Vector<double>::Ones(1),
+             [&](const DensityMatrix<double, double> & d) {
+               return mkF(-1.0, 1.0, d.first[0]);
+             },
+             {"block"});
+  cal.set(std::string("verbosity"), 0);
+  cal.initialize_with_orbitals(dm0.first, dm0.second);
+  const double scale = cal.diis_error_norm();
+
+  Solver s(IndexVector::Ones(1), Vector<double>::Ones(1),
+           Vector<double>::Ones(1),
+           [=](const DensityMatrix<double, double> & d) {
+             const Matrix<double> D =
+                 d.first[0] * d.second[0].asDiagonal() * d.first[0].transpose();
+             return mkF(-1.0 + D(1, 1), 1.05e-6 / scale, d.first[0]);
+           },
+           {"block"});
+  s.set(std::string("verbosity"), 0);
+  s.set(std::string("convergence_threshold"), 1e-6);
+  s.set(std::string("methods"), std::string("LBFGS"));
+  s.initialize_with_orbitals(dm0.first, dm0.second);
+  s.add_entry(dm1, mkF(-1.0 + 8e-8, 9.8e-7 / scale, dm1.first[0]));
+  s.run();
+  REQUIRE(s.converged());
+  REQUIRE(!s.add_entry(dm0, mkF(-1.0 + 1.5e-7, 0.0, dm0.first[0])));
+}
+
 void check_fermi_level_error_of_entries() {
   auto s = make_solver();
   s.add_entry(density(), fock(E0 + 1.0, g0, 4 * g0));
@@ -281,6 +386,8 @@ int main() {
   check_energy_does_not_creep_up();
   check_energy_does_not_creep_up_without_history();
   check_saddle_point_is_left();
+  check_refinement_keeps_lowest_energy();
+  check_stall_rescue_keeps_lowest_energy();
   check_fermi_level_error_of_entries();
   check_noisy_energies_converge();
   if (ooo_test::failures > 0) {
