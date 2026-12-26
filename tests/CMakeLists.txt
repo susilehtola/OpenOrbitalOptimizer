@@ -148,6 +148,23 @@ endif()
     COMMAND $<TARGET_FILE:openorbopt-degenerate-occupations>
   )
 
+  # Which entry of the history becomes the current iterate, given
+  # made-up energies and gradients.
+  add_executable(
+    openorbopt-iterate-selection
+    iterate_selection.cpp
+  )
+  target_link_libraries(
+    openorbopt-iterate-selection
+    PRIVATE
+    OpenOrbitalOptimizer::OpenOrbitalOptimizer
+  )
+  openorbopt_apply_test_options(openorbopt-iterate-selection)
+  add_test(
+    NAME openorbopt/iterate-selection
+    COMMAND $<TARGET_FILE:openorbopt-iterate-selection>
+  )
+
   # The two places the solver decides which orbitals hold the particles:
   # the Aufbau filling built from a set of orbital energies, and the
   # search over per-block particle counts. Both are reached with
@@ -675,6 +692,7 @@ openorbopt_label_tests(unit
 openorbopt_label_tests(integration
   openorbopt/settings/roundtrip
   openorbopt/degenerate-occupations
+  openorbopt/iterate-selection
   openorbopt/occupation-probe-bounds
   openorbopt/polytope-and-weight-bounds
   openorbopt/configuration-search-and-filling

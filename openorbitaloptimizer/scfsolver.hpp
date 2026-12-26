@@ -897,6 +897,11 @@ namespace OpenOrbitalOptimizer {
 
     /// Internal holder for computing deltaE
     Tbase old_energy_ = Tbase(0);
+    /// Lowest energy among the iterates since the history was last
+    /// started. Kept apart from the history, where the entry can be
+    /// dropped, so that the energy cannot creep upwards in steps that are
+    /// each too small to notice.
+    Tbase lowest_energy_ = Tbase(0);
 
     /// Polak-Ribière conjugate-gradient state retained between
     /// scaled_steepest_descent_step calls so that we can layer CG on
@@ -1621,6 +1626,61 @@ namespace OpenOrbitalOptimizer {
     /// as noise rather than accepted as progress.
     Tbase minimum_useful_descent_() const {
       return effective_convergence_threshold_() / Tbase(10);
+    }
+
+    /// Whether the last entry of the history should replace its first
+    /// one, the current iterate. It does if its energy is lower than any
+    /// before it.
+    ///
+    /// Close to convergence the energy changes by less than its own
+    /// roundoff, and the iterate that happened to round lowest would
+    /// block every further step. An entry whose energy cannot be told
+    /// from the lowest one therefore also wins if its orbital or its
+    /// occupation gradient is clearly smaller and the other one is not
+    /// clearly larger. The two are compared separately, since they can
+    /// differ by orders of magnitude and a step may be able to change
+    /// only one of them.
+    ///
+    /// This is limited to iterates whose orbital gradient is almost
+    /// converged. Further away, a smaller gradient at the same energy can
+    /// also mean that the entry is closer to a saddle point.
+    ///
+    /// Only the newest entry is considered. If older ones could return, a
+    /// step that lowers the energy but raises the gradient would be undone
+    /// and then repeated forever.
+    bool newest_entry_is_better_() const {
+      const size_t newest = orbital_history_.size() - 1;
+      const Tbase energy = get_energy(newest);
+      if(energy < lowest_energy_) return true;
+      if(energy > lowest_energy_ + minimum_useful_descent_()) return false;
+
+      const Tbase orbital_now = diis_error_norm();
+      if(orbital_now > Tbase(10) * effective_convergence_threshold_())
+        return false;
+
+      // Differences well below the convergence threshold do not count
+      const Tbase negligible = effective_convergence_threshold_() / Tbase(10);
+      auto smaller = [negligible](Tbase a, Tbase b) {
+        return b > negligible && a < Tbase(0.9) * b;
+      };
+      auto larger = [negligible](Tbase a, Tbase b) {
+        return a > negligible && a > Tbase(1.1) * b;
+      };
+      const Tbase orbital = diis_error_norm(newest);
+      if(larger(orbital, orbital_now)) return false;
+      const Tbase occupation = fermi_level_error(newest);
+      const Tbase occupation_now = fermi_level_error();
+      if(larger(occupation, occupation_now)) return false;
+      const bool better = smaller(orbital, orbital_now)
+        || smaller(occupation, occupation_now);
+      if(better)
+        log_(5, "Energies are equal to within %e: continuing from the new"
+                " entry, with orbital gradient %e instead of %e and"
+                " Fermi-level error %e instead of %e.\n",
+             (double) minimum_useful_descent_(), (double) orbital,
+             (double) orbital_now, (double) occupation,
+             (double) occupation_now);
+      return better;
     }
 
     /// Compute element of DIIS error matrix
@@ -3595,7 +3655,7 @@ namespace OpenOrbitalOptimizer {
       if(verbosity_ >= 10) {
         log_stream_(10) << "Density differences: " << density_differences.transpose() << std::endl;
       } else if(verbosity_>=5) {
-        log_(5, "Density matrix difference %e between lowest-energy and newest entry\n",(double) (density_differences(0)));
+        log_(5, "Density matrix difference %e between current and newest entry\n",(double) (density_differences(0)));
       }
 
       // Sort the differences
@@ -4139,8 +4199,8 @@ namespace OpenOrbitalOptimizer {
           log_(5, "%s: trial sigma %e t %e, energy % .10f, change %e\n",
                  tag, (double) (sigma), (double) (t), (double) (E_t), (double) (E_t - ctx.E_ref));
 
-          if(E_t < ctx.E_ref) {
-            add_entry(trial_result.first, trial_result.second);
+          if(E_t < ctx.E_ref
+             && add_entry(trial_result.first, trial_result.second)) {
             d_accepted = d;
             t_accepted = t;
             success = true;
@@ -6551,7 +6611,9 @@ namespace OpenOrbitalOptimizer {
     /// and so has a gradient criterion to lose: settling the
     /// occupations perturbs the orbitals, and the cleanup trades on
     /// energy and occupations while saying nothing about the
-    /// commutator. It does not veto the swap -- an occupation state
+    /// commutator. The swap is undone if the gradient is lost although
+    /// the occupations were right already and the energy did not improve.
+    /// Otherwise the gradient does not veto it -- an occupation state
     /// orders better is not worth refusing over a gradient a few per
     /// cent short -- but it does buy the orbitals a few relaxation
     /// passes at the refined occupations, to win back what can be won.
@@ -6579,7 +6641,10 @@ namespace OpenOrbitalOptimizer {
       // Everything below runs on a scratch iterate; keep what it would
       // otherwise overwrite.
       const auto saved_history = orbital_history_;
+      const Tbase saved_lowest_energy = lowest_energy_;
       const Tbase reference_energy = get_energy();
+      const bool occupations_were_right = occupations_converged()
+        && fermi_level_error() <= effective_convergence_threshold_();
       const auto saved_cg_gradient = previous_orbital_gradient_;
       const auto saved_cg_direction = previous_orbital_direction_;
       const auto saved_cg_dofs = previous_orbital_dofs_;
@@ -6792,18 +6857,30 @@ namespace OpenOrbitalOptimizer {
       // The price is that a run can finish with the occupations right
       // and the gradient a little short. run() says so rather than
       // announcing a convergence the cleanup has spent.
+      //
+      // None of this applies if the occupations were right to begin with.
+      // The cleanup then has only the energy to offer, and an energy
+      // lower by less than the noise is not worth the gradient.
       const Tbase tolerance = effective_convergence_threshold_();
-      if(aufbau_energy <= reference_energy + tolerance) {
+      const bool gradient_lost_for_nothing =
+        must_stay_converged && !converged() && occupations_were_right
+        && aufbau_energy > reference_energy - minimum_useful_descent_();
+      if(!gradient_lost_for_nothing && aufbau_energy <= reference_energy + tolerance) {
         log_(5, "Aufbau cleanup accepted, energy change %e\n",
              (double) (aufbau_energy - reference_energy));
         return true;
       }
 
-      log_(1, "Aufbau cleanup rejected: the relaxed Aufbau state lies %e Eh "
-              "above the converged density, whose mixed occupations are "
-              "reported instead.\n",
-           (double) (aufbau_energy - reference_energy));
+      if(gradient_lost_for_nothing)
+        log_(5, "Aufbau cleanup undone: the occupations were already right"
+                " and the gradient was lost.\n");
+      else
+        log_(1, "Aufbau cleanup rejected: the relaxed Aufbau state lies %e Eh "
+                "above the converged density, whose mixed occupations are "
+                "reported instead.\n",
+             (double) (aufbau_energy - reference_energy));
       orbital_history_ = saved_history;
+      lowest_energy_ = saved_lowest_energy;
       clear_diis_caches_();
       previous_orbital_gradient_ = saved_cg_gradient;
       previous_orbital_direction_ = saved_cg_direction;
@@ -6845,6 +6922,7 @@ namespace OpenOrbitalOptimizer {
     /// relocation local to it.
     struct HistorySnapshot {
       OrbitalHistory<Torb, Tbase> history;
+      Tbase lowest_energy = 0;
       std::map<size_t, std::vector<Matrix<Torb>>> commutators;
       std::map<std::pair<size_t, size_t>, Tbase> trace_DF;
       std::map<std::pair<size_t, size_t>, Tbase> diis_matrix;
@@ -6859,6 +6937,7 @@ namespace OpenOrbitalOptimizer {
     HistorySnapshot save_history_() const {
       HistorySnapshot snapshot;
       snapshot.history = orbital_history_;
+      snapshot.lowest_energy = lowest_energy_;
       snapshot.commutators = diis_commutator_cache_;
       snapshot.trace_DF = trace_DF_cache_;
       snapshot.diis_matrix = diis_matrix_cache_;
@@ -6873,6 +6952,7 @@ namespace OpenOrbitalOptimizer {
 
     void restore_history_(const HistorySnapshot & snapshot) {
       orbital_history_ = snapshot.history;
+      lowest_energy_ = snapshot.lowest_energy;
       // next_history_index_ is deliberately left where it is. Rewinding
       // it would put the discarded branch's stamps back into
       // circulation, and a later entry drawing a stamp that a cache is
@@ -8454,7 +8534,8 @@ namespace OpenOrbitalOptimizer {
       return std::make_tuple(density_matrix, fock, next_history_index_++);
     }
 
-    /// Add entry to history, return value is True if energy was lowered
+    /// Add entry to history, return value is True if it became the
+    /// current iterate; see ``newest_entry_is_better_``.
     bool add_entry(const DensityMatrix<Torb, Tbase> & density) {
       // Compute the Fock matrix. evaluate_fock_ checks the
       // occupations before handing them over.
@@ -8467,7 +8548,8 @@ namespace OpenOrbitalOptimizer {
       return add_entry(density, fock);
     }
 
-    /// Add entry to history, return value is True if energy was lowered
+    /// Add entry to history, return value is True if it became the
+    /// current iterate; see ``newest_entry_is_better_``.
     bool add_entry(const DensityMatrix<Torb, Tbase> & density, const FockBuilderReturn<Torb, Tbase> & fock) {
       // Every entry reaches the history through here, including those
       // whose Fock matrix was built elsewhere, so this is the one place
@@ -8496,22 +8578,19 @@ namespace OpenOrbitalOptimizer {
 
       orbital_history_.push_back(make_history_entry(density, fock));
 
-      if(orbital_history_.size()==1)
+      if(orbital_history_.size()==1) {
         // First try is a success by definition
+        lowest_energy_ = fock.first;
         return true;
-      else {
-        // Otherwise we have to check if we lowered the energy
-        Tbase new_energy = fock.first;
-        Tbase old_energy = get_energy();
-        bool return_value = new_energy < old_energy;
+      } else {
+        const bool becomes_iterate = newest_entry_is_better_();
+        if(becomes_iterate) {
+          std::rotate(orbital_history_.begin(), orbital_history_.end()-1, orbital_history_.end());
+          lowest_energy_ = std::min(lowest_energy_, fock.first);
+        }
 
-        // Now, we first sort the stack in increasing energy to get
-        // the lowest energy solution at the beginning
-        std::sort(orbital_history_.begin(), orbital_history_.end(), [](const OrbitalHistoryEntry<Torb, Tbase> & a, const OrbitalHistoryEntry<Torb, Tbase> & b) {return std::get<1>(a).first < std::get<1>(b).first;});
-
-        // and then the rest of the stack in decreasing iteration
-        // number so that we always remove the oldest vector (lowest
-        // index)
+        // The rest of the stack goes in decreasing iteration number so
+        // that we always remove the oldest vector (lowest index).
         std::sort(orbital_history_.begin()+1, orbital_history_.end(), [](const OrbitalHistoryEntry<Torb, Tbase> & a, const OrbitalHistoryEntry<Torb, Tbase> & b) {return std::get<2>(a) > std::get<2>(b);});
 
         if(verbosity_>=20) {
@@ -8524,7 +8603,7 @@ namespace OpenOrbitalOptimizer {
           prune_diis_caches_();
         }
 
-        return return_value;
+        return becomes_iterate;
       }
     }
 
@@ -8736,11 +8815,28 @@ namespace OpenOrbitalOptimizer {
     /// the lowest empty orbital satisfies the inequalities, so the
     /// residual is how far those two have crossed.
     Tbase fermi_level_error() const {
+      return fermi_level_error(0);
+    }
+
+    /// The same for the ihist:th history entry
+    Tbase fermi_level_error(size_t ihist) const {
       if(orbital_history_.empty() || frozen_occupations_) return 0;
+      if(ihist >= orbital_history_.size())
+        throw std::logic_error("Invalid entry!\n");
 
       OrbitalEnergies<Tbase> eps;
-      const auto occupations = get_orbital_occupations();
-      pseudo_canonicalise_current_(eps);
+      const auto & density = std::get<0>(orbital_history_[ihist]);
+      const auto & occupations = density.second;
+      if(ihist == 0) {
+        pseudo_canonicalise_current_(eps);
+      } else {
+        Orbitals<Torb> C_pseudo;
+        FockMatrix<Torb> F_pseudo;
+        pseudo_canonicalise_impl_(density.first,
+                                  std::get<1>(orbital_history_[ihist]).second,
+                                  occupations, C_pseudo, eps, F_pseudo,
+                                  /*need_vecs=*/false, /*need_F=*/false);
+      }
 
       Tbase worst = 0;
       auto accumulate_error = [&](const std::vector<Tbase> & fractional,
