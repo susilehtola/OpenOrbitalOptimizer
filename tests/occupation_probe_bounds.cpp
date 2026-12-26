@@ -61,6 +61,9 @@ struct BuilderWitness {
   // Every density asked for, and how many had been asked for before
   std::vector<DensityMatrix<double, double>> requests;
   int repeats = 0;
+  // Amplitude of an error in the energy that looks random but is the
+  // same whenever the density is
+  double noise = 0.0;
 };
 
 // Three near-degenerate orbitals above one bound level, sharing
@@ -136,6 +139,8 @@ make_fock_builder(int n_orbital, const Matrix<double> & h, double u,
         energy += 0.5 * u * D(p, p) * D(p, p);
         F(p, p) += u * D(p, p);
       }
+      if (witness.noise > 0.0)
+        energy += witness.noise * std::sin(1e12 * D.row(0).sum());
       return FockBuilderReturn<double, double>{energy, {F}};
     };
 }
@@ -296,8 +301,8 @@ void check_search_relaxes_only_its_start() {
 /// the orbitals again, in up to four passes. At the roundoff floor a pass
 /// accepts no step and changes nothing, and has to be the last. It can
 /// itself repeat the failed step that ended the pass before it, so no
-/// build may be asked for more than twice. Which runs get there is
-/// decided by roundoff, so this goes through a range of them.
+/// build may be asked for more than twice. Noise in the energy, larger
+/// than what the solver takes for equal energies, makes runs get there.
 void check_recovery_passes_do_not_repeat() {
   int entered = 0, builds = 0, repeats = 0;
   for (int n_orbital : {3, 4, 5, 6})
@@ -308,8 +313,8 @@ void check_recovery_passes_do_not_repeat() {
                          /*max_occ=*/1.0, witness);
     s.set(std::string("verbosity"), 5);
     s.set(std::string("methods"), std::string("ODA + LBFGS"));
-    // Close enough to roundoff for the line search to run out of descent
     s.set(std::string("convergence_threshold"), 1e-9);
+    witness.noise = 3e-10;
     size_t first = 0;
     s.logger([&](int, const std::string & msg) {
       if (msg.find("occupations leave the gradient") != std::string::npos) {
@@ -344,20 +349,21 @@ void check_recovery_passes_do_not_repeat() {
 /// The cleanup relaxes the orbitals on energy differences that may be only
 /// roundoff, which can cost a converged run its gradient. It may do so to
 /// put the occupations right, or for a real gain in energy, but not when
-/// it has neither to offer. Which runs are affected is decided by
-/// roundoff, so this goes through a range of them.
+/// it has neither to offer. Noise in the energy, larger than what the
+/// solver takes for equal energies, makes this happen in some runs.
 void check_cleanup_keeps_the_gradient() {
   int undone = 0, lost = 0;
   const double threshold = 1e-9;
   for (int n_orbital : {3, 4, 5, 6})
   for (double u : {0.1, 1.0})
-  for (int start = 1; start <= 12; ++start) {
+  for (int start = 1; start <= 24; ++start) {
     BuilderWitness witness;
     auto s = make_solver(n_orbital, /*n_particles=*/2.0, u,
                          /*max_occ=*/1.0, witness);
     s.set(std::string("verbosity"), 5);
     s.set(std::string("methods"), std::string("ODA + LBFGS"));
     s.set(std::string("convergence_threshold"), threshold);
+    witness.noise = 0.3 * threshold;
     bool right = false;
     double energy = 0.0;
     s.logger([&](int, const std::string & msg) {
@@ -380,6 +386,7 @@ void check_cleanup_keeps_the_gradient() {
   }
   std::printf("  cleanup of a converged run: undone %d times, gradient lost "
               "%d times\n", undone, lost);
+  REQUIRE(undone > 0);
   REQUIRE(lost == 0);
 }
 
