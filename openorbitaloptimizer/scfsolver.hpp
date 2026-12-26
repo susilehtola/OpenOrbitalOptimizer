@@ -4211,11 +4211,19 @@ namespace OpenOrbitalOptimizer {
     ///     Each step uses (E_ref, slope at t=0) and (E_trial, slope at
     ///     t_trial) to locate the next interior minimum of the cubic;
     ///     iterates until either a descent step is found, t falls
-    ///     below 1e-6 * t_max, or max_t_trials evaluations have been
-    ///     spent. This captures the points where the directional
+    ///     below 1e-6 of its initial value, or max_t_trials evaluations
+    ///     have been spent. This captures the points where the directional
     ///     gradient changes sign, both "overshot" (slope > 0 at
     ///     t_trial) and "non-monotonic" (slope < 0 still but the
     ///     energy has risen and fallen).
+    ///     A trial whose energy equals the reference to within
+    ///     minimum_useful_descent_() is judged on the gradient, since
+    ///     roundoff can exceed the energy difference. It is accepted if
+    ///     the gradient is clearly smaller, the next t is where the
+    ///     slope vanishes by linear interpolation, and the walk ends
+    ///     once the slope has dropped to a tenth. At fixed occupations
+    ///     the search ends if the gradient of the iterate is already
+    ///     well below the threshold.
     ///   * Outer sigma fallback: if the t-walk exhausts trials, the
     ///     direction itself is suspect; raise sigma (geometric or
     ///     cubic-Hermite-in-sigma when first-trial slope data is on
@@ -4275,7 +4283,7 @@ namespace OpenOrbitalOptimizer {
 
         // Inner t-walk: cubic-Hermite-refined Armijo line search.
         Tbase t = std::min(Tbase(1), t_max);
-        const Tbase t_floor = t_max * t_floor_ratio;
+        const Tbase t_floor = t * t_floor_ratio;
         bool first_t_trial_in_sigma = true;
         for(int t_trial = 0; t_trial < max_t_trials && !success; t_trial++) {
           const OrbitalOccupations<Tbase> n_t = occupations_at_(ctx, d_occ, t);
@@ -4292,6 +4300,12 @@ namespace OpenOrbitalOptimizer {
             break;
           }
 
+          const bool energies_equal =
+            std::abs(E_t - ctx.E_ref) <= minimum_useful_descent_();
+          if(energies_equal && d_occ.size() == 0 && diis_error_norm()
+             <= effective_convergence_threshold_() / Tbase(10))
+            return false;
+
           // Failed t-trial: gather slope at the trial point so we can
           // predict either where the slope flips sign (overshoot) or
           // where the interior minimum of a non-monotonic profile sits.
@@ -4300,6 +4314,18 @@ namespace OpenOrbitalOptimizer {
                              trial_result.second.second, n_t, g_t, g_occ_t,
                              /*need_g_occ=*/d_occ.size() > 0);
           Tbase slope_t = joint_slope_(ctx, d, g_t, d_occ, g_occ_t);
+
+          // Entries of lower energy have been offered already
+          if(energies_equal && E_t >= ctx.E_ref
+             && g_t.norm() < Tbase(0.9) * ctx.g.norm()
+             && add_entry(trial_result.first, trial_result.second)) {
+            log_(5, "%s: accepted on the gradient, %e -> %e.\n",
+                 tag, (double) ctx.g.norm(), (double) g_t.norm());
+            d_accepted = d;
+            t_accepted = t;
+            success = true;
+            break;
+          }
 
           // Record info for the outer sigma cubic Hermite (only the
           // very first trial in this sigma-trial provides it).
@@ -4339,6 +4365,13 @@ namespace OpenOrbitalOptimizer {
             }
           } catch(const std::logic_error &) {
             // Cubic derivative has no real roots; fall through to halving.
+          }
+          if(energies_equal) {
+            if(std::abs(slope_t) <= std::abs(slope_0) / Tbase(10)) break;
+            t_next = slope_t > 0 ? t * slope_0 / (slope_0 - slope_t)
+                                 : t / Tbase(2);
+            log_(5, "%s: slopes %e and %e predict t = %e.\n", tag,
+                 (double) slope_0, (double) slope_t, (double) t_next);
           }
           if(t_next < t_floor) t_next = t_floor;
           if(t_next >= t)      t_next = t * Tbase(1)/Tbase(2);  // ensure progress
@@ -8159,10 +8192,7 @@ namespace OpenOrbitalOptimizer {
         log_(1, "Converged to energy % .10f!\n", (double) (get_energy()));
       } else {
         log_(1, "Settled at energy % .10f. The occupation cleanup left"
-                " the gradient at %e, against a threshold of %e: the"
-                " repair costs about g^2/2H, below what the Fock builder"
-                " resolves, so it cannot be recovered by a line"
-                " search.\n",
+                " the gradient at %e, against a threshold of %e.\n",
              (double) get_energy(), (double) diis_error_norm(),
              (double) effective_convergence_threshold_());
       }

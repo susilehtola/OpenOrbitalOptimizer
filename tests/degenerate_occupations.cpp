@@ -435,6 +435,7 @@ void check_wide_shell_is_left_beside_another_type() {
   const int n = 6;
   struct Result {
     double energy, fermi_level_error;
+    bool converged;
   };
   auto run = [&](const char * methods, bool wide, double level,
                  double coupling) {
@@ -484,13 +485,15 @@ void check_wide_shell_is_left_beside_another_type() {
     }
     s.initialize_with_fock({Matrix<double>::Zero(m, m), guess});
     s.run();
-    return Result{s.get_energy(), s.fermi_level_error()};
+    return Result{s.get_energy(), s.fermi_level_error(), s.converged()};
   };
   for (bool wide : {false, true})
     for (const char * methods : {"DIIS + ODA + LBFGS", "DIIS + ODA + ARH",
                                  "ODA + CG", "ODA + LBFGS", "ODA + ARH"}) {
       const double expected = run(methods, wide, -1.0, 0.0).energy;
-      const double energy = run(methods, wide, -0.5, 0.0).energy;
+      const Result result = run(methods, wide, -0.5, 0.0);
+      const double energy = result.energy;
+      REQUIRE(result.converged);
       std::printf("  wide shell beside %s, %s: E - E0 = %.3e\n",
                   wide ? "an even one" : "a fractional one", methods,
                   energy - expected);
