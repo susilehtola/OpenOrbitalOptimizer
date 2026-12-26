@@ -543,6 +543,9 @@
 * The optimal-damping step considers every filling of a cluster of
   orbitals with unequal capacities when the particle number is exactly at
   the tolerance between a partly and a completely filled orbital.
+* The line searches find the extremum of a nearly quadratic cubic fit
+  accurately. One of the two solutions was lost to cancellation, and
+  fits to small energies were mistaken for constants.
 * The line search rejects an orbital rotation in which any block is not
   finite, instead of sizing the step from the remaining blocks.
 * ``cleanup()`` no longer reads past the end of an empty vector when the

@@ -247,6 +247,21 @@ endif()
     COMMAND $<TARGET_FILE:openorbopt-unit-occupation-newton>
   )
 
+  add_executable(
+    openorbopt-unit-cubic-polynomial
+    unit_cubic_polynomial.cpp
+  )
+  target_link_libraries(
+    openorbopt-unit-cubic-polynomial
+    PRIVATE
+    OpenOrbitalOptimizer::OpenOrbitalOptimizer
+  )
+  openorbopt_apply_test_options(openorbopt-unit-cubic-polynomial)
+  add_test(
+    NAME openorbopt/unit/cubic-polynomial
+    COMMAND $<TARGET_FILE:openorbopt-unit-cubic-polynomial>
+  )
+
   # Contracts the solver can only break through the caller: the
   # occupation vectors it hands the Fock builder, and the Fock count it
   # reports against the builds it asked for.
@@ -722,6 +737,7 @@ openorbopt_label_tests(unit
   openorbopt/unit/simplex-weights
   openorbopt/unit/skeletons
   openorbopt/unit/occupation-newton
+  openorbopt/unit/cubic-polynomial
 )
 openorbopt_label_tests(integration
   openorbopt/settings/roundtrip
