@@ -17,6 +17,15 @@
   could take forever.
 
 #### Enhancements
+* Less linear algebra per iteration, which matters in large basis sets
+  where the Fock build does not dominate. The iterations are the same.
+    - Augmented Roothaan-Hall steps form only the elements they need of
+      the density and Fock matrices in the orbital basis.
+    - A/EDIIS steps diagonalise each extrapolated Fock matrix once.
+    - The largest gradient element reported to the callback is computed
+      from the rows of the occupied orbitals.
+    - The check for a degenerate Fermi level after an optimal-damping step
+      computes orbital energies only.
 * The solver no longer reports convergence while the partially filled
   orbitals still differ in energy and the optimal-damping step can lower
   the energy. The orbital gradient could converge before the occupations

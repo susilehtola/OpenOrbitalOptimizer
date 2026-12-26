@@ -555,6 +555,45 @@ void test_diis_norm_and_diagnostics(const char * label) {
   std::printf("  diis_error_norm + verbosity 20/30<%s>: ok\n", label);
 }
 
+/// The largest gradient element that the callback gets is the infinity
+/// norm of the DIIS error, also with fractional occupations.
+template <class T>
+void test_largest_gradient(const char * name) {
+  const Index n = 12;
+  const Matrix<T> h = make_random_hermitian<T>(n, 5);
+  const Matrix<T> A = make_random_hermitian<T>(n, 6);
+  SCFSolver<T, double> s(
+      IndexVector::Ones(1), Vector<double>::Constant(1, 2.0),
+      Vector<double>::Constant(1, 5.0),
+      [&](const DensityMatrix<T, double> & dm) {
+        const Matrix<T> D = dm.first[0]
+          * dm.second[0].template cast<T>().asDiagonal()
+          * dm.first[0].adjoint();
+        const double t = std::real((A * D).trace());
+        return FockBuilderReturn<T, double>(
+            std::real((h * D).trace()) + 0.05 * t * t,
+            {Matrix<T>(h + 0.1 * t * A)});
+      },
+      {"block"});
+  s.set(std::string("verbosity"), 0);
+  s.set(std::string("error_norm"), std::string("inf"));
+  s.set(std::string("methods"), std::string("DIIS"));
+  double worst = 0.0;
+  int calls = 0;
+  s.callback_function([&](const std::map<std::string, std::any> & data) {
+    const double norm = std::any_cast<double>(data.at("diis_error"));
+    const double largest = std::any_cast<double>(data.at("diis_max_error"));
+    worst = std::max(worst, std::abs(norm - largest));
+    ++calls;
+  });
+  s.initialize_with_fock({h});
+  s.run();
+  std::printf("  largest gradient, %s: off by at most %.2e in %d calls\n",
+              name, worst, calls);
+  REQUIRE(calls > 1);
+  REQUIRE(worst <= 1e-12);
+}
+
 void test_large_degenerate_oda() {
   // Regression test for a near-degenerate frontier wider than 63 orbitals:
   // 75 orbitals (5 deeply bound + 70 near-degenerate frontier orbitals) with
@@ -632,6 +671,9 @@ int main() {
 
   test_diis_norm_and_diagnostics<double>("double");
   test_diis_norm_and_diagnostics<std::complex<double>>("complex<double>");
+
+  test_largest_gradient<double>("double");
+  test_largest_gradient<std::complex<double>>("complex<double>");
 
   test_large_degenerate_oda();
 
