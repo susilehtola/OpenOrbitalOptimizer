@@ -1680,14 +1680,18 @@ namespace OpenOrbitalOptimizer {
       auto larger = [negligible](Tbase a, Tbase b) {
         return a > negligible && a > Tbase(1.1) * b;
       };
-      if(larger(orbital, orbital_now)) return false;
+      // A converged orbital gradient has to stay converged, or two entries
+      // on either side of the threshold could replace each other forever
+      const Tbase threshold = effective_convergence_threshold_();
+      if(larger(orbital, orbital_now)
+         || (orbital_now <= threshold && orbital > threshold))
+        return false;
       const Tbase occupation = fermi_level_error(newest);
       const Tbase occupation_now = fermi_level_error();
       // The occupations may get slightly worse when the orbital gradient
       // converges, since relaxing the orbitals shifts their energies. The
       // limit is the one in finish_converged_, below which the occupations
       // are not worth another damping step.
-      const Tbase threshold = effective_convergence_threshold_();
       const bool converges = orbital_now > threshold && orbital <= threshold;
       if(larger(occupation, occupation_now)
          && !(converges && occupation <= std::sqrt(minimum_useful_descent_())))

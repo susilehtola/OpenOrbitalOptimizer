@@ -125,6 +125,24 @@ void check_entries_do_not_alternate() {
   REQUIRE(s.get_energy() == E0 + tiny);
 }
 
+// Nor do they if one has a slightly smaller orbital gradient, which is just
+// converged, and the other one better occupations.
+void check_entries_do_not_alternate_at_the_threshold() {
+  // The norm of the orbital gradient is this times the coupling
+  const double norm = std::sqrt(2.0) / 6.0;
+  const double above = 1.02e-6 / norm, below = 0.98e-6 / norm;
+  auto s = make_solver(above, 2e-4);
+  REQUIRE(s.diis_error_norm() > 1e-6);
+  REQUIRE(s.add_entry(density(), fock(E0 + tiny, below, 3e-4)));
+  REQUIRE(s.diis_error_norm() < 1e-6);
+  for (int i = 0; i < 5; ++i) {
+    REQUIRE(!s.add_entry(density(), fock(E0 + tiny, above, 2e-4)));
+    REQUIRE(!s.add_entry(density(), fock(E0 + tiny, below, 3e-4)));
+  }
+  // A lower energy still wins
+  REQUIRE(s.add_entry(density(), fock(E0 - tiny, above, 2e-4)));
+}
+
 // Far from convergence only the energy counts
 void check_large_gradients_do_not_count() {
   auto s = make_solver();
@@ -331,6 +349,7 @@ int main() {
   check_converged_gradient_wins();
   check_older_entries_do_not_return();
   check_entries_do_not_alternate();
+  check_entries_do_not_alternate_at_the_threshold();
   check_large_gradients_do_not_count();
   check_gradient_stays_within_the_limit();
   check_tighter_threshold();
