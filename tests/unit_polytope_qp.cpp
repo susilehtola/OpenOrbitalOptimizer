@@ -298,6 +298,61 @@ void check_energy_scale(const char * label) {
   REQUIRE(short_of_minimum == 0);
 }
 
+/// Forms that curve downward in some directions. The result has to be a
+/// minimum: the gradient balanced by the active limits, and no direction
+/// of negative curvature left among the others. A curvature much larger
+/// than the slope puts many steps between the start and the minimum if
+/// the search follows the slope.
+template <class T>
+void check_indefinite(const char * label) {
+  const Eigen::Index n = 3;
+  int saddles = 0, not_stationary = 0;
+  for (T scale : {T(1), T(1000)})
+    for (int seed = 1; seed <= 2000; ++seed) {
+      Matrix<T> H(n, n);
+      Vector<T> g(n);
+      for (Eigen::Index i = 0; i < n; ++i) {
+        g(i) = T(std::sin(seed * (i + 1.3)));
+        for (Eigen::Index j = 0; j <= i; ++j)
+          H(i, j) = H(j, i) = scale * T(3.0
+            * std::cos(seed * (3.0 * i + j + 1.7)) + (i == j ? 1.5 : 0.0));
+      }
+      const auto result =
+        solve_polytope_qp<T>(H, g, T(0), {size_t(0)}, {size_t(n)});
+      const Vector<T> & lam = result.first;
+      const T tol = T(1e4) * std::numeric_limits<T>::epsilon();
+      const bool capped = lam.sum() > T(1) - tol;
+      const Vector<T> gradient = H * lam + g;
+      const T multiplier =
+        capped ? std::min(T(0), lam.dot(gradient) / lam.sum()) : T(0);
+      std::vector<Eigen::Index> free;
+      T error = 0;
+      for (Eigen::Index i = 0; i < n; ++i) {
+        const bool nonzero = lam(i) > T(10) * std::numeric_limits<T>::epsilon();
+        if (nonzero) free.push_back(i);
+        const T excess = gradient(i) - multiplier;
+        error = std::max(error, nonzero ? std::abs(excess) : -excess);
+      }
+      const T size = g.cwiseAbs().maxCoeff() + H.cwiseAbs().maxCoeff();
+      if (!(error <= tol * size)) ++not_stationary;
+      const Eigen::Index m = Eigen::Index(free.size());
+      if (m == 0) continue;
+      Matrix<T> projector = Matrix<T>::Identity(m, m);
+      if (multiplier < T(0)) projector.array() -= T(1) / T(m);
+      Matrix<T> curvature(m, m);
+      for (Eigen::Index i = 0; i < m; ++i)
+        for (Eigen::Index j = 0; j < m; ++j)
+          curvature(i, j) = H(free[i], free[j]);
+      curvature = (projector * curvature * projector).eval();
+      const Eigen::SelfAdjointEigenSolver<Matrix<T>> es(curvature);
+      if (es.eigenvalues()(0) < -tol * size) ++saddles;
+    }
+  std::printf("  %-16s indefinite: %d not stationary, %d not minima\n",
+              label, not_stationary, saddles);
+  REQUIRE(not_stationary == 0);
+  REQUIRE(saddles == 0);
+}
+
 /// A zero-dimensional polytope: no axes at all.
 template <class T>
 void check_empty(const char * label) {
@@ -318,6 +373,7 @@ void run_all(const char * label) {
   check_two_particles<T>(label);
   check_zero_curvature<T>(label);
   check_energy_scale<T>(label);
+  check_indefinite<T>(label);
   check_empty<T>(label);
 }
 
