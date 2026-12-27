@@ -7770,8 +7770,10 @@ namespace OpenOrbitalOptimizer {
              block_descriptions_[start.active[pin.orbital].first].c_str(),
              start.active[pin.orbital].second,
              pin.upper ? "upper" : "lower", (int) pin.remaining);
-      if(!newton.found || !newton.step.allFinite())
+      if(!newton.found || !newton.step.allFinite()) {
+        log_(5, "KKT refinement: no step that lowers the energy.\n");
         return false;
+      }
       return try_occupation_step_(allowed, sweep, start, newton.step,
                                   refinement);
     }

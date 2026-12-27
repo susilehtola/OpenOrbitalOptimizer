@@ -158,6 +158,31 @@ template <class T> void check_start_at_bound() {
   REQUIRE(std::abs(result.step(0) - T(0.1)) <= tolerance<T>());
 }
 
+/// Orbitals that sink in energy as they fill up. At equal energies the
+/// total energy has a maximum, and the step must not go there.
+template <class T> void check_no_step_uphill() {
+  const Matrix<T> H = T(-0.4) * Matrix<T>::Identity(2, 2);
+  const Vector<T> n_max = Vector<T>::Ones(2);
+  Vector<T> eps(2), n(2);
+  eps << T(-0.12), T(0.12);
+  n << T(0.8), T(0.2);
+  REQUIRE(!bounded_occupation_step<T>(H, eps, n, n_max).found);
+
+  // The third orbital empties on the way. What is left then has a maximum,
+  // so the step ends there. Going on to it would give back 0.018.
+  Matrix<T> H3 = Matrix<T>::Zero(3, 3);
+  H3.diagonal() << T(-0.4), T(-0.4), T(2);
+  Vector<T> eps3(3), n3(3);
+  const Vector<T> n3_max = Vector<T>::Ones(3);
+  eps3 << T(-0.3), T(-0.1), T(1);
+  n3 << T(0.5), T(0.4), T(0.1);
+  const auto result = bounded_occupation_step<T>(H3, eps3, n3, n3_max);
+  const T change = eps3.dot(result.step)
+    + result.step.dot(H3 * result.step) / T(2);
+  REQUIRE(result.found);
+  REQUIRE(change < T(-0.1));
+}
+
 /// Nothing to transfer between, or input that is not finite. Whatever is
 /// returned must not carry a NaN into the occupations.
 template <class T> void check_no_step() {
@@ -217,6 +242,7 @@ template <class T> void check_all(const char * label) {
   check_start_at_bound<T>();
   check_two_types<T>();
   check_no_step<T>();
+  check_no_step_uphill<T>();
   check_rank_one<T>();
 }
 

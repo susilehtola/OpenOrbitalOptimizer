@@ -69,6 +69,10 @@ namespace OpenOrbitalOptimizer {
   /// whole step back instead, so that nothing ever quite pins, would
   /// keep an orbital the model wants empty in the active set
   /// indefinitely, creeping toward a bound it never reaches.
+  ///
+  /// A common chemical potential can also belong to a maximum of the
+  /// energy, or to a saddle point. The walk ends before a step that goes
+  /// uphill, so no step is found if the first one does.
   template <class Tbase>
   BoundedOccupationStep<Tbase> bounded_occupation_step(
       const Matrix<Tbase> & H, const Vector<Tbase> & energies,
@@ -115,6 +119,11 @@ namespace OpenOrbitalOptimizer {
 
       Vector<Tbase> direction = Vector<Tbase>::Zero(n);
       for(Index a = 0; a < nf; a++) direction(free_idx[a]) = solution(a);
+      // The energies are the slopes of the total energy
+      const Tbase slope = eps_model.dot(direction);
+      const Tbase roundoff = Tbase(100) * std::numeric_limits<Tbase>::epsilon()
+        * eps_model.norm() * direction.norm();
+      if(slope > roundoff) break;
 
       // How far along it before something hits a bound.
       Tbase alpha = 1;
