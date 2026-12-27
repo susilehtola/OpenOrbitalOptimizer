@@ -1,0 +1,154 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.18.0" xml:lang="en-US">
+  <compounddef id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory" kind="struct" language="C++" prot="private">
+    <compoundname>OpenOrbitalOptimizer::SCFSolver::RotationHistory</compoundname>
+    <sectiondef kind="public-attrib">
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1a1f826c71f7a30a660f439bcb220bcce4" prot="public" static="no" mutable="no">
+        <type>std::deque&lt; <ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt; &gt;</type>
+        <definition>std::deque&lt;Vector&lt;Tbase&gt; &gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationHistory::s</definition>
+        <argsstring></argsstring>
+        <name>s</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RotationHistory::s</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="931" column="18" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="931" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1a65b7a2eeb313d9eaff9761b445ea6d0b" prot="public" static="no" mutable="no">
+        <type>std::deque&lt; <ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt; &gt;</type>
+        <definition>std::deque&lt;Vector&lt;Tbase&gt; &gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationHistory::y</definition>
+        <argsstring></argsstring>
+        <name>y</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RotationHistory::y</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="932" column="18" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="932" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1adb7a3908774460e97495c612ad7f298a" prot="public" static="no" mutable="no">
+        <type>std::deque&lt; Tbase &gt;</type>
+        <definition>std::deque&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationHistory::rho</definition>
+        <argsstring></argsstring>
+        <name>rho</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RotationHistory::rho</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="933" column="18" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="933" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1a6bca6447eac1cbdf2975ee526682d382" prot="public" static="no" mutable="no">
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt;</type>
+        <definition>Vector&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationHistory::gradient</definition>
+        <argsstring></argsstring>
+        <name>gradient</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RotationHistory::gradient</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="934" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="934" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1a41968cdbfc6fc549b6c54818ed892d8f" prot="public" static="no" mutable="no">
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt;</type>
+        <definition>Vector&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationHistory::displacement</definition>
+        <argsstring></argsstring>
+        <name>displacement</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RotationHistory::displacement</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="935" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="935" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1a655866aa87c3106bc9f4fa5ce36edf93" prot="public" static="no" mutable="no">
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt;</type>
+        <definition>Vector&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationHistory::direction</definition>
+        <argsstring></argsstring>
+        <name>direction</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RotationHistory::direction</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="936" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="936" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1aa81b49ce97c0a8da5f53fd4811c97ad5" prot="public" static="no" mutable="no">
+        <type>Tbase</type>
+        <definition>Tbase OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationHistory::slope</definition>
+        <argsstring></argsstring>
+        <name>slope</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RotationHistory::slope</qualifiedname>
+        <initializer>= 0</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="937" column="13" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="937" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1a6aa66d7ebde22e221361642a1943c7ae" prot="public" static="no" mutable="no">
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1ad8356304bd9645dc06f25e08486b3209" kindref="member">Orbitals</ref>&lt; Torb &gt;</type>
+        <definition>Orbitals&lt;Torb&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationHistory::frame</definition>
+        <argsstring></argsstring>
+        <name>frame</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RotationHistory::frame</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="938" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="938" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1ac1d831e0e1eaec2f4d46026c1ac3ae95" prot="public" static="no" mutable="no">
+        <type>std::vector&lt; <ref refid="namespaceOpenOrbitalOptimizer_1a1c526d91037dc0333914ab09df6b10f9" kindref="member">OrbitalRotation</ref> &gt;</type>
+        <definition>std::vector&lt;OrbitalRotation&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationHistory::dofs</definition>
+        <argsstring></argsstring>
+        <name>dofs</name>
+        <qualifiedname>OpenOrbitalOptimizer::SCFSolver::RotationHistory::dofs</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="939" column="19" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="939" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+    </briefdescription>
+    <detaileddescription>
+<para>What the CG and L-BFGS steps remember of earlier rotations.</para>
+<para><computeroutput>gradient</computeroutput> is the gradient the last accepted step started from, and <computeroutput>displacement</computeroutput> the rotation it made. CG continues from the <computeroutput>direction</computeroutput> of that step, with <computeroutput>slope</computeroutput> the product of the gradient and its preconditioned self. L-BFGS turns the first two into a curvature pair once the gradient at the end of the step is known, and keeps the last maximum_history_length_ of the pairs in <computeroutput>s</computeroutput>, <computeroutput>y</computeroutput> and <computeroutput>rho</computeroutput>.</para>
+<para>All of these are expressed in the orbitals <computeroutput>frame</computeroutput>, those the step ended at. The next step works in other orbitals, since canonicalisation mixes the ones with equal occupations and can flip their signs, so <computeroutput>transport_rotation_history_</computeroutput> carries the vectors over first. </para>
+    </detaileddescription>
+    <location file="openorbitaloptimizer/scfsolver.hpp" line="930" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="930" bodyend="940"/>
+    <listofallmembers>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1a655866aa87c3106bc9f4fa5ce36edf93" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RotationHistory</scope><name>direction</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1a41968cdbfc6fc549b6c54818ed892d8f" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RotationHistory</scope><name>displacement</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1ac1d831e0e1eaec2f4d46026c1ac3ae95" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RotationHistory</scope><name>dofs</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1a6aa66d7ebde22e221361642a1943c7ae" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RotationHistory</scope><name>frame</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1a6bca6447eac1cbdf2975ee526682d382" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RotationHistory</scope><name>gradient</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1adb7a3908774460e97495c612ad7f298a" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RotationHistory</scope><name>rho</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1a1f826c71f7a30a660f439bcb220bcce4" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RotationHistory</scope><name>s</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1aa81b49ce97c0a8da5f53fd4811c97ad5" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RotationHistory</scope><name>slope</name></member>
+      <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1a65b7a2eeb313d9eaff9761b445ea6d0b" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RotationHistory</scope><name>y</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

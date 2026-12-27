@@ -85,7 +85,7 @@
 |  std::string | [**get\_string**](#function-get_string) (const std::string & key) const<br>_Get a string-valued option._  |
 |  bool | [**has\_batched\_fock\_builder**](#function-has_batched_fock_builder) () const<br>_Whether a batched Fock builder is registered._  |
 |  bool | [**has\_logger**](#function-has_logger) () const<br>_True iff a caller-supplied log sink is currently installed._  |
-|  void | [**initialize\_with\_fock**](#function-initialize_with_fock) (const FockMatrix&lt; Torb &gt; & fock\_guess) <br>_Initialize the solver with a guess Fock matrix._  |
+|  void | [**initialize\_with\_fock**](#function-initialize_with_fock) (const FockMatrix&lt; Torb &gt; & fock\_guess) <br> |
 |  void | [**initialize\_with\_orbitals**](#function-initialize_with_orbitals) (const [**Orbitals**](namespaceOpenOrbitalOptimizer.md#typedef-orbitals)&lt; Torb &gt; & orbitals, const OrbitalOccupations&lt; Tbase &gt; & orbital\_occupations) <br>_Initialize with precomputed orbitals and occupations._  |
 |  void | [**logger**](#function-logger) (std::function&lt; void(int, const std::string &)&gt; sink=nullptr) <br> |
 |  [**OrbitalHistoryEntry**](namespaceOpenOrbitalOptimizer.md#typedef-orbitalhistoryentry)&lt; Torb, Tbase &gt; | [**make\_history\_entry**](#function-make_history_entry) (const [**DensityMatrix**](namespaceOpenOrbitalOptimizer.md#typedef-densitymatrix)&lt; Torb, Tbase &gt; & density\_matrix, const [**FockBuilderReturn**](namespaceOpenOrbitalOptimizer.md#typedef-fockbuilderreturn)&lt; Torb, Tbase &gt; & fock) const<br> |
@@ -609,7 +609,6 @@ inline bool OpenOrbitalOptimizer::SCFSolver::has_logger () const
 
 ### function initialize\_with\_fock 
 
-_Initialize the solver with a guess Fock matrix._ 
 ```C++
 inline void OpenOrbitalOptimizer::SCFSolver::initialize_with_fock (
     const FockMatrix< Torb > & fock_guess
@@ -618,6 +617,10 @@ inline void OpenOrbitalOptimizer::SCFSolver::initialize_with_fock (
 
 
 
+Initialize the solver with a guess Fock matrix. [**Orbitals**](namespaceOpenOrbitalOptimizer.md#typedef-orbitals) that are degenerate at the Fermi level of the guess share their particles evenly: the guess says nothing about how to divide them, and the choice would otherwise fall to roundoff. 
+
+
+        
 
 <hr>
 
@@ -839,7 +842,7 @@ Consumes the `methods` string setting, a `+`-separated case-insensitive list dra
 `"DIIS"` pure A/EDIIS extrapolation `"LCIIS"` least-squares commutator extrapolation `"ODA"` standalone polytope minimisation `"DIIS + ODA + LBFGS"` full compound algorithm (default) `"DIIS + ODA + CG"` PR+ CG in place of L-BFGS `"DIIS + ODA + ARH"` augmented Roothaan-Hall rotations `"ODA + CG"` DIIS-less compound
 
 
-State-transition rules: from DIIS we leave to ODA (or to CG when ODA is not allowed) on stall or large error; from ODA we hand to DIIS on integer occupations or to CG on fractional / failed occupations; from CG we burst `orbital_rotation_steps_after_oda_` (or the polytope dimension when that is left at zero) steps and then hand back to DIIS. The state-machine collapses gracefully when only a subset of the methods is allowed: `"DIIS"` alone keeps retrying DIIS until `maximum_iterations_` runs out; other subsets terminate early when every allowed method has failed in succession. 
+State-transition rules: from DIIS we leave to ODA (or to CG when ODA is not allowed) on stall or large error, and for one step on a degenerate Fermi level or on returning to an earlier density. While ODA finds fractional occupations and no gap, DIIS is off. From ODA we hand to DIIS on integer occupations or to CG on fractional / failed occupations; from CG we burst `orbital_rotation_steps_after_oda_` (or the polytope dimension when that is left at zero) steps and then hand back to DIIS. The state-machine collapses gracefully when only a subset of the methods is allowed: `"DIIS"` alone keeps retrying DIIS until `maximum_iterations_` runs out; other subsets terminate early when every allowed method has failed in succession. 
 
 
         

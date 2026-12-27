@@ -38,9 +38,12 @@
 |  AllowedMethods | [**allowed**](#variable-allowed)  <br>_Methods the caller allows._  |
 |  BurstWatch | [**burst**](#variable-burst)  <br> |
 |  std::map&lt; std::string, std::any &gt; | [**callback\_data**](#variable-callback_data)  <br>_Data to pass to the callback function._  |
+|  bool | [**degeneracy\_checked**](#variable-degeneracy_checked)   = `false`<br> |
+|  std::vector&lt; FockMatrix&lt; Torb &gt; &gt; | [**diis\_densities**](#variable-diis_densities)  <br>_Density matrices of the latest DIIS steps, oldest first._  |
 |  Tbase | [**diis\_error**](#variable-diis_error)   = `0`<br> |
 |  Tbase | [**diis\_max\_error**](#variable-diis_max_error)   = `0`<br> |
 |  int | [**failed\_iterations**](#variable-failed_iterations)   = `0`<br>_Consecutive DIIS steps that have not lowered the energy._  |
+|  bool | [**fractional**](#variable-fractional)   = `false`<br> |
 |  size\_t | [**iteration**](#variable-iteration)   = `0`<br> |
 |  bool | [**occupations\_blocked\_reported**](#variable-occupations_blocked_reported)   = `false`<br> |
 |  bool | [**oda\_failed**](#variable-oda_failed)   = `false`<br> |
@@ -74,6 +77,7 @@
 
 | Type | Name |
 | ---: | :--- |
+|  bool | [**diis\_enabled**](#function-diis_enabled) () const<br> |
 |  StepKind | [**pick\_next**](#function-pick_next) (std::initializer\_list&lt; StepKind &gt; preferences, StepKind fallback) const<br>_First kind of step in_ `preferences` _that is allowed._ |
 
 
@@ -156,6 +160,37 @@ std::map<std::string, std::any> OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::
 
 
 
+### variable degeneracy\_checked 
+
+```C++
+bool OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::RunState::degeneracy_checked;
+```
+
+
+
+Whether an ODA step has been taken because DIIS met a degenerate Fermi level. 
+
+
+        
+
+<hr>
+
+
+
+### variable diis\_densities 
+
+_Density matrices of the latest DIIS steps, oldest first._ 
+```C++
+std::vector<FockMatrix<Torb> > OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::RunState::diis_densities;
+```
+
+
+
+
+<hr>
+
+
+
 ### variable diis\_error 
 
 ```C++
@@ -195,6 +230,23 @@ int OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::RunState::failed_iterations;
 
 
 
+
+<hr>
+
+
+
+### variable fractional 
+
+```C++
+bool OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::RunState::fractional;
+```
+
+
+
+Whether the last ODA step left fractional occupations without a gap at the Fermi level. Extrapolating between whole-number fillings cannot reach such a solution, so DIIS is then off. 
+
+
+        
 
 <hr>
 
@@ -339,6 +391,23 @@ size_t OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::RunState::maximum_rescue_
 <hr>
 ## Public Functions Documentation
 
+
+
+
+### function diis\_enabled 
+
+```C++
+inline bool RunState::diis_enabled () const
+```
+
+
+
+Whether DIIS may take the next step. It stands down for fractional occupations only if the other two kinds of step are there to optimise the occupations and the orbitals. 
+
+
+        
+
+<hr>
 
 
 

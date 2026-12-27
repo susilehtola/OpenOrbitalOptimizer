@@ -24,11 +24,11 @@ Here are the classes, structs, unions and interfaces with brief descriptions:
 * **struct** [**HistorySnapshot**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot.md)     
 * **struct** [**KktRefinement**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement.md)     
 * **struct** [**KktStepStart**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart.md)     
-* **struct** [**LBFGSState**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1LBFGSState.md)     
 * **class** [**LogStream**](classOpenOrbitalOptimizer_1_1SCFSolver_1_1LogStream.md)     
 * **struct** [**OccupationCurvature**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1OccupationCurvature.md)     
 * **struct** [**PseudoCanonCache**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache.md)     
 * **struct** [**RelocationGuard**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard.md) _Raises_ `relocating_iterate_` _for the lifetime of the guard._    
+* **struct** [**RotationHistory**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory.md)     
 * **struct** [**RotationStepContext**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext.md)     
 * **struct** [**RunState**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState.md)     
 * **class** [**Setting**](classOpenOrbitalOptimizer_1_1SCFSolver_1_1Setting.md)     

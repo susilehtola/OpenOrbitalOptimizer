@@ -19,7 +19,7 @@
     
     
       
-        <title>Struct OpenOrbitalOptimizer::SCFSolver::LBFGSState - OpenOrbitalOptimizer Docs</title>
+        <title>Struct OpenOrbitalOptimizer::SCFSolver::RotationHistory - OpenOrbitalOptimizer Docs</title>
       
     
     
@@ -60,7 +60,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#struct-openorbitaloptimizerscfsolverlbfgsstate" class="md-skip">
+        <a href="#struct-openorbitaloptimizerscfsolverrotationhistory" class="md-skip">
           Skip to content
         </a>
       
@@ -96,7 +96,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Struct OpenOrbitalOptimizer::SCFSolver::LBFGSState
+              Struct OpenOrbitalOptimizer::SCFSolver::RotationHistory
             
           </span>
         </div>
@@ -997,10 +997,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#variable-history_dofs" class="md-nav__link">
+  <a href="#variable-direction" class="md-nav__link">
     <span class="md-ellipsis">
       
-        variable history_dofs
+        variable direction
       
     </span>
   </a>
@@ -1008,10 +1008,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#variable-pending_g" class="md-nav__link">
+  <a href="#variable-displacement" class="md-nav__link">
     <span class="md-ellipsis">
       
-        variable pending_g
+        variable displacement
       
     </span>
   </a>
@@ -1019,10 +1019,32 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#variable-pending_s" class="md-nav__link">
+  <a href="#variable-dofs" class="md-nav__link">
     <span class="md-ellipsis">
       
-        variable pending_s
+        variable dofs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#variable-frame" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        variable frame
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#variable-gradient" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        variable gradient
       
     </span>
   </a>
@@ -1045,6 +1067,17 @@
     <span class="md-ellipsis">
       
         variable s
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#variable-slope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        variable slope
       
     </span>
   </a>
@@ -1084,8 +1117,8 @@
 
 
 
-<h1 id="struct-openorbitaloptimizerscfsolverlbfgsstate">Struct OpenOrbitalOptimizer::SCFSolver::LBFGSState</h1>
-<p><a href="../annotated/"><strong>ClassList</strong></a> <strong>&gt;</strong> <a href="./"><strong>LBFGSState</strong></a></p>
+<h1 id="struct-openorbitaloptimizerscfsolverrotationhistory">Struct OpenOrbitalOptimizer::SCFSolver::RotationHistory</h1>
+<p><a href="../annotated/"><strong>ClassList</strong></a> <strong>&gt;</strong> <a href="./"><strong>RotationHistory</strong></a></p>
 <p><a href="#detailed-description">More...</a></p>
 <h2 id="public-attributes">Public Attributes</h2>
 <table>
@@ -1097,16 +1130,24 @@
 </thead>
 <tbody>
 <tr>
+<td style="text-align: right;"><a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt;</td>
+<td style="text-align: left;"><a href="#variable-direction"><strong>direction</strong></a>  <br></td>
+</tr>
+<tr>
+<td style="text-align: right;"><a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt;</td>
+<td style="text-align: left;"><a href="#variable-displacement"><strong>displacement</strong></a>  <br></td>
+</tr>
+<tr>
 <td style="text-align: right;">std::vector&lt; <a href="../namespaceOpenOrbitalOptimizer/#typedef-orbitalrotation"><strong>OrbitalRotation</strong></a> &gt;</td>
-<td style="text-align: left;"><a href="#variable-history_dofs"><strong>history_dofs</strong></a>  <br></td>
+<td style="text-align: left;"><a href="#variable-dofs"><strong>dofs</strong></a>  <br></td>
+</tr>
+<tr>
+<td style="text-align: right;"><a href="../namespaceOpenOrbitalOptimizer/#typedef-orbitals"><strong>Orbitals</strong></a>&lt; Torb &gt;</td>
+<td style="text-align: left;"><a href="#variable-frame"><strong>frame</strong></a>  <br></td>
 </tr>
 <tr>
 <td style="text-align: right;"><a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt;</td>
-<td style="text-align: left;"><a href="#variable-pending_g"><strong>pending_g</strong></a>  <br></td>
-</tr>
-<tr>
-<td style="text-align: right;"><a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt;</td>
-<td style="text-align: left;"><a href="#variable-pending_s"><strong>pending_s</strong></a>  <br></td>
+<td style="text-align: left;"><a href="#variable-gradient"><strong>gradient</strong></a>  <br></td>
 </tr>
 <tr>
 <td style="text-align: right;">std::deque&lt; Tbase &gt;</td>
@@ -1117,41 +1158,62 @@
 <td style="text-align: left;"><a href="#variable-s"><strong>s</strong></a>  <br></td>
 </tr>
 <tr>
+<td style="text-align: right;">Tbase</td>
+<td style="text-align: left;"><a href="#variable-slope"><strong>slope</strong></a>   = <code>0</code><br></td>
+</tr>
+<tr>
 <td style="text-align: right;">std::deque&lt; <a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt; &gt;</td>
 <td style="text-align: left;"><a href="#variable-y"><strong>y</strong></a>  <br></td>
 </tr>
 </tbody>
 </table>
 <h2 id="detailed-description">Detailed Description</h2>
-<p>Limited-memory BFGS state retained between lbfgs_step calls. <code>s</code>, <code>y</code>, <code>rho</code> store the last maximum_history_length_ triples that drive the two-loop recursion (same cap as DIIS  the two share one history-depth knob). <code>pending_s</code>, <code>pending_g</code> hold the (s, g) recorded at the previous accepted step so the y = g_new - g_old pair can be formed on entry to the next call. All members are cleared whenever the orbital basis changes globally (ODA accept), the line search fails, or the DOF set changes. An empty state costs six empty container headers and no heap allocation, so it is held by value: a pointer would buy nothing but a null check at every use and the risk of a dangling reference when the state is reset mid-step. </p>
+<p>What the CG and L-BFGS steps remember of earlier rotations.</p>
+<p><code>gradient</code> is the gradient the last accepted step started from, and <code>displacement</code> the rotation it made. CG continues from the <code>direction</code> of that step, with <code>slope</code> the product of the gradient and its preconditioned self. L-BFGS turns the first two into a curvature pair once the gradient at the end of the step is known, and keeps the last maximum_history_length_ of the pairs in <code>s</code>, <code>y</code> and <code>rho</code>.</p>
+<p>All of these are expressed in the orbitals <code>frame</code>, those the step ended at. The next step works in other orbitals, since canonicalisation mixes the ones with equal occupations and can flip their signs, so <code>transport_rotation_history_</code> carries the vectors over first. </p>
 <h2 id="public-attributes-documentation">Public Attributes Documentation</h2>
-<h3 id="variable-history_dofs">variable history_dofs</h3>
-<pre><code class="language-C++">std::vector&lt;OrbitalRotation&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::LBFGSState::history_dofs;
+<h3 id="variable-direction">variable direction</h3>
+<pre><code class="language-C++">Vector&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationHistory::direction;
 </code></pre>
 <hr>
 
-<h3 id="variable-pending_g">variable pending_g</h3>
-<pre><code class="language-C++">Vector&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::LBFGSState::pending_g;
+<h3 id="variable-displacement">variable displacement</h3>
+<pre><code class="language-C++">Vector&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationHistory::displacement;
 </code></pre>
 <hr>
 
-<h3 id="variable-pending_s">variable pending_s</h3>
-<pre><code class="language-C++">Vector&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::LBFGSState::pending_s;
+<h3 id="variable-dofs">variable dofs</h3>
+<pre><code class="language-C++">std::vector&lt;OrbitalRotation&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationHistory::dofs;
+</code></pre>
+<hr>
+
+<h3 id="variable-frame">variable frame</h3>
+<pre><code class="language-C++">Orbitals&lt;Torb&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationHistory::frame;
+</code></pre>
+<hr>
+
+<h3 id="variable-gradient">variable gradient</h3>
+<pre><code class="language-C++">Vector&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationHistory::gradient;
 </code></pre>
 <hr>
 
 <h3 id="variable-rho">variable rho</h3>
-<pre><code class="language-C++">std::deque&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::LBFGSState::rho;
+<pre><code class="language-C++">std::deque&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationHistory::rho;
 </code></pre>
 <hr>
 
 <h3 id="variable-s">variable s</h3>
-<pre><code class="language-C++">std::deque&lt;Vector&lt;Tbase&gt; &gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::LBFGSState::s;
+<pre><code class="language-C++">std::deque&lt;Vector&lt;Tbase&gt; &gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationHistory::s;
+</code></pre>
+<hr>
+
+<h3 id="variable-slope">variable slope</h3>
+<pre><code class="language-C++">Tbase OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationHistory::slope;
 </code></pre>
 <hr>
 
 <h3 id="variable-y">variable y</h3>
-<pre><code class="language-C++">std::deque&lt;Vector&lt;Tbase&gt; &gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::LBFGSState::y;
+<pre><code class="language-C++">std::deque&lt;Vector&lt;Tbase&gt; &gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationHistory::y;
 </code></pre>
 <hr>
 

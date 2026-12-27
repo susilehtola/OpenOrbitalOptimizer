@@ -38,7 +38,6 @@
 
 ## l
 
-* [**LBFGSState**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1LBFGSState.md)
 * [**LogStream**](classOpenOrbitalOptimizer_1_1SCFSolver_1_1LogStream.md)
 
 
@@ -67,6 +66,7 @@
 ## r
 
 * [**RelocationGuard**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard.md)
+* [**RotationHistory**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory.md)
 * [**RotationStepContext**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext.md)
 * [**RunState**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState.md)
 

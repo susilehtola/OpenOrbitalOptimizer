@@ -25,10 +25,10 @@ This inheritance list is sorted roughly, but not completely, alphabetically:
 * **struct** [**OpenOrbitalOptimizer::SCFSolver::HistorySnapshot**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot.md) 
 * **struct** [**OpenOrbitalOptimizer::SCFSolver::KktRefinement**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement.md) 
 * **struct** [**OpenOrbitalOptimizer::SCFSolver::KktStepStart**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart.md) 
-* **struct** [**OpenOrbitalOptimizer::SCFSolver::LBFGSState**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1LBFGSState.md) 
 * **struct** [**OpenOrbitalOptimizer::SCFSolver::OccupationCurvature**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1OccupationCurvature.md) 
 * **struct** [**OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache.md) 
 * **struct** [**OpenOrbitalOptimizer::SCFSolver::RelocationGuard**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard.md) _Raises_ `relocating_iterate_` _for the lifetime of the guard._
+* **struct** [**OpenOrbitalOptimizer::SCFSolver::RotationHistory**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory.md) 
 * **struct** [**OpenOrbitalOptimizer::SCFSolver::RotationStepContext**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext.md) 
 * **struct** [**OpenOrbitalOptimizer::SCFSolver::RunState**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState.md) 
 * **class** **OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::SettingBase**    

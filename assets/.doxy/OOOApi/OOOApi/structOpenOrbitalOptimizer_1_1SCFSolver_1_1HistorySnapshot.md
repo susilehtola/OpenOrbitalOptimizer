@@ -39,12 +39,9 @@
 |  std::map&lt; std::pair&lt; size\_t, size\_t &gt;, Tbase &gt; | [**density\_diff**](#variable-density_diff)  <br> |
 |  std::map&lt; std::pair&lt; size\_t, size\_t &gt;, Tbase &gt; | [**diis\_matrix**](#variable-diis_matrix)  <br> |
 |  OrbitalHistory&lt; Torb, Tbase &gt; | [**history**](#variable-history)  <br> |
-|  LBFGSState | [**lbfgs**](#variable-lbfgs)  <br> |
 |  Tbase | [**lowest\_energy**](#variable-lowest_energy)   = `0`<br> |
 |  Tbase | [**old\_energy**](#variable-old_energy)   = `0`<br> |
-|  [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; | [**previous\_direction**](#variable-previous_direction)  <br> |
-|  std::vector&lt; [**OrbitalRotation**](namespaceOpenOrbitalOptimizer.md#typedef-orbitalrotation) &gt; | [**previous\_dofs**](#variable-previous_dofs)  <br> |
-|  [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; | [**previous\_gradient**](#variable-previous_gradient)  <br> |
+|  RotationHistory | [**rotations**](#variable-rotations)  <br> |
 |  std::map&lt; std::pair&lt; size\_t, size\_t &gt;, Tbase &gt; | [**trace\_DF**](#variable-trace_df)  <br> |
 
 
@@ -157,19 +154,6 @@ OrbitalHistory<Torb, Tbase> OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::Hist
 
 
 
-### variable lbfgs 
-
-```C++
-LBFGSState OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::HistorySnapshot::lbfgs;
-```
-
-
-
-
-<hr>
-
-
-
 ### variable lowest\_energy 
 
 ```C++
@@ -196,36 +180,10 @@ Tbase OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::HistorySnapshot::old_energ
 
 
 
-### variable previous\_direction 
+### variable rotations 
 
 ```C++
-Vector<Tbase> OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::HistorySnapshot::previous_direction;
-```
-
-
-
-
-<hr>
-
-
-
-### variable previous\_dofs 
-
-```C++
-std::vector<OrbitalRotation> OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::HistorySnapshot::previous_dofs;
-```
-
-
-
-
-<hr>
-
-
-
-### variable previous\_gradient 
-
-```C++
-Vector<Tbase> OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::HistorySnapshot::previous_gradient;
+RotationHistory OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::HistorySnapshot::rotations;
 ```
 
 

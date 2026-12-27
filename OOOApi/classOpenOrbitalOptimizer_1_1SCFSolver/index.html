@@ -1755,7 +1755,7 @@
 </tr>
 <tr>
 <td style="text-align: right;">void</td>
-<td style="text-align: left;"><a href="#function-initialize_with_fock"><strong>initialize_with_fock</strong></a> (const FockMatrix&lt; Torb &gt; &amp; fock_guess) <br><em>Initialize the solver with a guess Fock matrix.</em></td>
+<td style="text-align: left;"><a href="#function-initialize_with_fock"><strong>initialize_with_fock</strong></a> (const FockMatrix&lt; Torb &gt; &amp; fock_guess) <br></td>
 </tr>
 <tr>
 <td style="text-align: right;">void</td>
@@ -2078,11 +2078,11 @@
 <hr>
 
 <h3 id="function-initialize_with_fock">function initialize_with_fock</h3>
-<p><em>Initialize the solver with a guess Fock matrix.</em> </p>
 <pre><code class="language-C++">inline void OpenOrbitalOptimizer::SCFSolver::initialize_with_fock (
     const FockMatrix&lt; Torb &gt; &amp; fock_guess
 ) 
 </code></pre>
+<p>Initialize the solver with a guess Fock matrix. <a href="../namespaceOpenOrbitalOptimizer/#typedef-orbitals"><strong>Orbitals</strong></a> that are degenerate at the Fermi level of the guess share their particles evenly: the guess says nothing about how to divide them, and the choice would otherwise fall to roundoff. </p>
 <hr>
 
 <h3 id="function-initialize_with_orbitals">function initialize_with_orbitals</h3>
@@ -2178,7 +2178,7 @@
 <p>Run the SCF</p>
 <p>Consumes the <code>methods</code> string setting, a <code>+</code>-separated case-insensitive list drawn from <code>"DIIS"</code> (Pulay's A/EDIIS-bracketed direct inversion in the iterative subspace), <code>"LCIIS"</code> (Li &amp; Yaron's least-squares commutator variant of the same extrapolation step  it replaces the CDIIS coefficients and implies <code>"DIIS"</code>, so asking for both is an error rather than a silent preference), <code>"ODA"</code> (optimal-damping polytope step on the skeleton density matrices), and <code>"CG"</code> (preconditioned PR+ scaled steepest descent on orbital rotations at fixed occupations). The orbital-rotation slot also accepts <code>"LBFGS"</code> and <code>"ARH"</code> (augmented Roothaan-Hall: the Roothaan-Hall diagonal made exact on the directions the density history spans). Configure via <code>set ("methods", ...)</code>; default is <code>"DIIS + ODA + LBFGS"</code>. Examples:</p>
 <p><code>"DIIS"</code> pure A/EDIIS extrapolation <code>"LCIIS"</code> least-squares commutator extrapolation <code>"ODA"</code> standalone polytope minimisation <code>"DIIS + ODA + LBFGS"</code> full compound algorithm (default) <code>"DIIS + ODA + CG"</code> PR+ CG in place of L-BFGS <code>"DIIS + ODA + ARH"</code> augmented Roothaan-Hall rotations <code>"ODA + CG"</code> DIIS-less compound</p>
-<p>State-transition rules: from DIIS we leave to ODA (or to CG when ODA is not allowed) on stall or large error; from ODA we hand to DIIS on integer occupations or to CG on fractional / failed occupations; from CG we burst <code>orbital_rotation_steps_after_oda_</code> (or the polytope dimension when that is left at zero) steps and then hand back to DIIS. The state-machine collapses gracefully when only a subset of the methods is allowed: <code>"DIIS"</code> alone keeps retrying DIIS until <code>maximum_iterations_</code> runs out; other subsets terminate early when every allowed method has failed in succession. </p>
+<p>State-transition rules: from DIIS we leave to ODA (or to CG when ODA is not allowed) on stall or large error, and for one step on a degenerate Fermi level or on returning to an earlier density. While ODA finds fractional occupations and no gap, DIIS is off. From ODA we hand to DIIS on integer occupations or to CG on fractional / failed occupations; from CG we burst <code>orbital_rotation_steps_after_oda_</code> (or the polytope dimension when that is left at zero) steps and then hand back to DIIS. The state-machine collapses gracefully when only a subset of the methods is allowed: <code>"DIIS"</code> alone keeps retrying DIIS until <code>maximum_iterations_</code> runs out; other subsets terminate early when every allowed method has failed in succession. </p>
 <hr>
 
 <h3 id="function-set-14">function set [1/4]</h3>

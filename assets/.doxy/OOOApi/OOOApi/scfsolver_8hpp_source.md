@@ -475,6 +475,7 @@ namespace OpenOrbitalOptimizer {
     size_t number_of_blocks_;
     OrbitalHistory<Torb, Tbase> orbital_history_;
     OrbitalOccupations<Tbase> orbital_occupations_;
+    bool guess_filled_evenly_ = false;
 
     mutable size_t next_history_index_ = 0;
 
@@ -501,19 +502,18 @@ namespace OpenOrbitalOptimizer {
     Tbase old_energy_ = Tbase(0);
     Tbase lowest_energy_ = Tbase(0);
 
-    Vector<Tbase> previous_orbital_gradient_;
-    Vector<Tbase> previous_orbital_direction_;
-    std::vector<OrbitalRotation> previous_orbital_dofs_;
-
-    struct LBFGSState {
+    struct RotationHistory {
       std::deque<Vector<Tbase>> s;
       std::deque<Vector<Tbase>> y;
       std::deque<Tbase> rho;
-      Vector<Tbase> pending_s;
-      Vector<Tbase> pending_g;
-      std::vector<OrbitalRotation> history_dofs;
+      Vector<Tbase> gradient;
+      Vector<Tbase> displacement;
+      Vector<Tbase> direction;
+      Tbase slope = 0;
+      Orbitals<Torb> frame;
+      std::vector<OrbitalRotation> dofs;
     };
-    LBFGSState lbfgs_;
+    RotationHistory rotation_history_;
 
     using SkeletonOccupations =
         std::vector<std::vector<std::vector<Vector<Tbase>>>>;
@@ -1712,84 +1712,6 @@ namespace OpenOrbitalOptimizer {
         occupations *= target / sum;
     }
 
-    DensityMatrix<Torb, Tbase> extrapolate_density(const Vector<Tbase> & weights) const {
-      if(weights.size() != (Index)orbital_history_.size()) {
-        std::ostringstream oss;
-        oss << "Inconsistent weights: " << weights.size() << " elements vs orbital history of size " << orbital_history_.size() << "!\n";
-        throw std::logic_error(oss.str());
-      }
-
-      // Form DIIS extrapolated density matrix
-      std::vector<Matrix<Torb>> orbitals(number_of_blocks_);
-      std::vector<Vector<Tbase>> occupations(number_of_blocks_);
-      const Index nblocks = static_cast<Index>(number_of_blocks_);
-#ifdef _OPENMP
-#pragma omp parallel for schedule(dynamic) if(nblocks > 1)
-#endif
-      for(Index ib = 0; ib < nblocks; ib++) {
-        const size_t iblock = static_cast<size_t>(ib);
-        if(empty_block(iblock))
-          continue;
-
-        const Tbase zero_tol = Tbase(10) * maximum_occupation_(iblock)
-                             * std::numeric_limits<Tbase>::epsilon();
-        const Index N = std::get<0>(orbital_history_[0]).first[iblock].rows();
-        const Tbase act_tol = zero_tol;
-        Index total_active = 0;
-        for(size_t ihist = 0; ihist < orbital_history_.size(); ihist++) {
-          const Tbase w = weights(ihist);
-          if(std::abs(w) <= std::numeric_limits<Tbase>::epsilon()) continue;
-          const auto & occ_h = std::get<0>(orbital_history_[ihist]).second[iblock];
-          for(Index k = 0; k < occ_h.size(); k++)
-            if(std::abs(w * occ_h(k)) > act_tol)
-              ++total_active;
-        }
-
-        if(total_active == 0) {
-          orbitals[iblock] = Matrix<Torb>::Identity(N, N);
-          occupations[iblock] = Vector<Tbase>::Zero(N);
-        } else if(total_active * 3 < N) {
-          Matrix<Torb> A(N, total_active);
-          Vector<Tbase> signs(total_active);
-          Index col = 0;
-          for(size_t ihist = 0; ihist < orbital_history_.size(); ihist++) {
-            const Tbase w = weights(ihist);
-            if(std::abs(w) <= std::numeric_limits<Tbase>::epsilon()) continue;
-            const auto & C_h = std::get<0>(orbital_history_[ihist]).first[iblock];
-            const auto & occ_h = std::get<0>(orbital_history_[ihist]).second[iblock];
-            for(Index k = 0; k < occ_h.size(); k++) {
-              const Tbase wn = w * occ_h(k);
-              if(std::abs(wn) > act_tol) {
-                A.col(col) = std::sqrt(std::abs(wn)) * C_h.col(k);
-                signs(col) = (wn >= Tbase(0)) ? Tbase(1) : Tbase(-1);
-                ++col;
-              }
-            }
-          }
-          natural_orbitals_lowrank_(A, signs, zero_tol,
-                                    orbitals[iblock], occupations[iblock]);
-        } else {
-          Matrix<Torb> dm_block;
-          for(size_t ihist = 0; ihist < orbital_history_.size(); ihist++) {
-            Matrix<Torb> block = weights(ihist) * get_density_matrix_block(ihist, iblock);
-            if(ihist==0) {
-              dm_block = block;
-            } else {
-              dm_block += block;
-            }
-          }
-
-          // The extrapolation weights may be negative, so this is an
-          // affine and not a convex combination: negative natural
-          // occupations are legitimate here and are left alone.
-          natural_orbitals_(dm_block, zero_tol,
-                            orbitals[iblock], occupations[iblock]);
-        }
-      }
-
-      return std::make_pair(orbitals,occupations);
-    }
-
     Tbase density_overlap(const Orbitals<Torb> & lorb, const OrbitalOccupations<Tbase> & locc, const Orbitals<Torb> & rorb, const OrbitalOccupations<Tbase> & rocc) const {
       if(lorb.size() != rorb.size() or lorb.size() != locc.size() or lorb.size() != rocc.size())
         throw std::logic_error("Inconsistent orbitals!\n");
@@ -1807,28 +1729,100 @@ namespace OpenOrbitalOptimizer {
       return ovl;
     }
 
-    bool attempt_extrapolation(const Vector<Tbase> & weights, bool density=false) {
-      // Get the extrapolated Fock matrix
-      if(not density) {
-        auto fock(extrapolate_fock(weights));
-        return attempt_fock(fock);
-      } else {
-        auto dm(extrapolate_density(weights));
-        return add_entry(std::make_pair(dm.first, dm.second));
-      }
-    }
+    enum class WideShell { Even, EvenAndInOrder, InOrder };
 
     bool attempt_fock(const FockMatrix<Torb> & fock) {
-      // Diagonalize the Fock matrix
-      auto diagonalized_fock = compute_orbitals(fock);
-      auto new_orbitals = diagonalized_fock.first;
-      auto new_orbital_energies = diagonalized_fock.second;
+      const auto diagonalized_fock = compute_orbitals(fock);
+      return attempt_orbitals_(diagonalized_fock.first,
+                               diagonalized_fock.second);
+    }
+
+    bool attempt_orbitals_(const Orbitals<Torb> & new_orbitals,
+                           const OrbitalEnergies<Tbase> & new_orbital_energies,
+                           WideShell wide = WideShell::EvenAndInOrder) {
+      if(!frozen_occupations_) {
+        bool filled_evenly = false;
+        const auto skeletons =
+          skeleton_occupations_(new_orbital_energies, filled_evenly, wide);
+        bool ambiguous = filled_evenly;
+        for(const auto & trials : skeletons)
+          ambiguous = ambiguous || trials.size() > 1;
+        if(ambiguous)
+          return attempt_fillings_(new_orbitals, skeletons);
+      }
 
       // Determine new occupations
       auto new_occupations = update_occupations(new_orbital_energies);
 
       // Try out the new occupations
       return add_entry(std::make_pair(new_orbitals, new_occupations));
+    }
+
+    bool attempt_fillings_(const Orbitals<Torb> & orbitals,
+                           const SkeletonOccupations & skeletons) {
+      size_t combinations = 1;
+      const size_t limit = (size_t) std::max(
+          0, optimal_damping_maximum_fillings_.get());
+      bool joint = true;
+      for(const auto & trials : skeletons) {
+        combinations *= std::max<size_t>(trials.size(), 1);
+        joint = joint && (limit == 0 || combinations <= limit);
+        if(!joint) combinations = 1;
+      }
+
+      OrbitalOccupations<Tbase> occupations(number_of_blocks_);
+      auto fill = [&](size_t iparticle, size_t itrial) {
+        const auto & trial = skeletons[iparticle][itrial];
+        const size_t offset = particle_block_offset(iparticle);
+        for(size_t iblock = 0; iblock < trial.size(); iblock++)
+          occupations[offset + iblock] = trial[iblock];
+      };
+      for(size_t iblock = 0; iblock < number_of_blocks_; iblock++)
+        occupations[iblock] = Vector<Tbase>::Zero(orbitals[iblock].cols());
+      for(size_t iparticle = 0; iparticle < skeletons.size(); iparticle++)
+        if(!skeletons[iparticle].empty())
+          fill(iparticle, 0);
+
+      auto best_density = std::make_pair(orbitals, occupations);
+      auto best_fock = evaluate_fock_(best_density);
+      size_t builds = 1;
+      auto evaluate = [&](const std::vector<DensityMatrix<Torb, Tbase>> & trials) {
+        const auto focks = evaluate_batch_(trials);
+        builds += trials.size();
+        for(size_t itrial = 0; itrial < trials.size(); itrial++)
+          if(focks[itrial].first < best_fock.first) {
+            best_density = trials[itrial];
+            best_fock = focks[itrial];
+          }
+      };
+
+      if(joint) {
+        std::vector<DensityMatrix<Torb, Tbase>> trials;
+        for(size_t icomb = 1; icomb < combinations; icomb++) {
+          size_t remainder = icomb;
+          for(size_t iparticle = 0; iparticle < skeletons.size(); iparticle++) {
+            if(skeletons[iparticle].empty()) continue;
+            fill(iparticle, remainder % skeletons[iparticle].size());
+            remainder /= skeletons[iparticle].size();
+          }
+          trials.push_back(std::make_pair(orbitals, occupations));
+        }
+        if(!trials.empty()) evaluate(trials);
+      } else {
+        for(size_t iparticle = 0; iparticle < skeletons.size(); iparticle++) {
+          if(skeletons[iparticle].size() < 2) continue;
+          std::vector<DensityMatrix<Torb, Tbase>> trials;
+          for(size_t itrial = 1; itrial < skeletons[iparticle].size(); itrial++) {
+            fill(iparticle, itrial);
+            trials.push_back(std::make_pair(orbitals, occupations));
+          }
+          evaluate(trials);
+          occupations = best_density.second;
+        }
+      }
+      log_(5, "Degenerate Fermi level: lowest of %i fillings has energy"
+              " % .10f\n", (int) builds, (double) best_fock.first);
+      return add_entry(best_density, best_fock);
     }
 
     bool optimal_damping_step() {
@@ -1874,6 +1868,74 @@ namespace OpenOrbitalOptimizer {
                              ? fill_pinned_blocks_(orbital_energies, iparticle)
                              : fill_shared_blocks_(orbital_energies, iparticle));
       return fillings;
+    }
+
+    bool fermi_level_degenerate_(
+        const OrbitalEnergies<Tbase> & orbital_energies) const {
+      for(const auto & filling : aufbau_fillings_(orbital_energies))
+        if(!filling.clusters.empty()) return true;
+      return false;
+    }
+
+    std::vector<Vector<Tbase>> fill_in_order_(
+        const OrbitalEnergies<Tbase> & orbital_energies,
+        size_t iparticle) const {
+      const auto occupations = update_occupations(orbital_energies);
+      const auto first = occupations.begin() + particle_block_offset(iparticle);
+      return {first, first + number_of_blocks_per_particle_type_(iparticle)};
+    }
+
+    SkeletonOccupations skeleton_occupations_(
+        const OrbitalEnergies<Tbase> & orbital_energies,
+        bool & filled_evenly, WideShell wide = WideShell::Even) const {
+      const auto fillings = aufbau_fillings_(orbital_energies);
+      const size_t limit = (size_t) std::max(
+          0, optimal_damping_maximum_fillings_.get());
+      SkeletonOccupations skeletons;
+      filled_evenly = false;
+      for(size_t iparticle = 0; iparticle < fillings.size(); iparticle++) {
+        size_t evenly_filled = 0;
+        skeletons.push_back(HelperRoutines::vertex_skeletons<Tbase>(
+            fillings[iparticle], occupation_change_threshold_, limit,
+            evenly_filled));
+        if(evenly_filled == 0) continue;
+        if(wide == WideShell::InOrder) {
+          skeletons.back() = {fill_in_order_(orbital_energies, iparticle)};
+          continue;
+        }
+        filled_evenly = true;
+        log_(5, "Particle type %i: more than %i ways to fill the "
+                "degenerate orbitals, occupying them evenly.\n",
+             (int) iparticle, (int) limit);
+        if(wide == WideShell::Even) continue;
+        auto ordered = fill_in_order_(orbital_energies, iparticle);
+        bool same = true;
+        for(size_t iblock = 0; iblock < ordered.size(); iblock++)
+          same = same && (ordered[iblock].size() == 0
+            || (ordered[iblock] - skeletons.back()[0][iblock])
+                 .cwiseAbs().maxCoeff() <= occupation_change_threshold_);
+        if(!same) skeletons.back().push_back(std::move(ordered));
+      }
+      return skeletons;
+    }
+
+    bool fill_clusters_evenly_(const OrbitalEnergies<Tbase> & orbital_energies,
+                               OrbitalOccupations<Tbase> & occupations) const {
+      if(frozen_occupations_) return false;
+      bool any = false;
+      const auto fillings = aufbau_fillings_(orbital_energies);
+      for(size_t iparticle = 0; iparticle < fillings.size(); iparticle++) {
+        if(fillings[iparticle].clusters.empty()) continue;
+        any = true;
+        size_t evenly_filled = 0;
+        const auto even = HelperRoutines::vertex_skeletons<Tbase>(
+            fillings[iparticle], occupation_change_threshold_,
+            /*max_skeletons=*/1, evenly_filled);
+        const size_t offset = particle_block_offset(iparticle);
+        for(size_t iblock = 0; iblock < even[0].size(); iblock++)
+          occupations[offset + iblock] = even[0][iblock];
+      }
+      return any;
     }
 
     HelperRoutines::AufbauFilling<Tbase>
@@ -2010,27 +2072,13 @@ namespace OpenOrbitalOptimizer {
       const size_t n_particle_types = number_of_blocks_per_particle_type_.size();
       const bool reuse_skeletons = keep_skeletons && !skeletons.empty();
       // Skeleton occupations per particle type: [iparticle][itrial][iblock_within_particle]
-      SkeletonOccupations trial_occupations_per_particle(n_particle_types);
+      SkeletonOccupations trial_occupations_per_particle;
       last_oda_filled_evenly_ = false;
       if(reuse_skeletons) {
         trial_occupations_per_particle = skeletons;
       } else {
-        const auto fillings = aufbau_fillings_(new_orbital_energies);
-        const size_t limit = (size_t) std::max(
-            0, optimal_damping_maximum_fillings_.get());
-        for(size_t iparticle = 0; iparticle < n_particle_types; iparticle++) {
-          size_t evenly_filled = 0;
-          trial_occupations_per_particle[iparticle] =
-            HelperRoutines::vertex_skeletons<Tbase>(
-              fillings[iparticle], occupation_change_threshold_, limit,
-              evenly_filled);
-          if(evenly_filled > 0) {
-            last_oda_filled_evenly_ = true;
-            log_(5, "Particle type %i: more than %i ways to fill the "
-                    "degenerate orbitals, occupying them evenly.\n",
-                 (int) iparticle, (int) limit);
-          }
-        }
+        trial_occupations_per_particle =
+          skeleton_occupations_(new_orbital_energies, last_oda_filled_evenly_);
         if(keep_skeletons)
           skeletons = trial_occupations_per_particle;
       }
@@ -3296,7 +3344,7 @@ namespace OpenOrbitalOptimizer {
 
         // Inner t-walk: cubic-Hermite-refined Armijo line search.
         Tbase t = std::min(Tbase(1), t_max);
-        const Tbase t_floor = t_max * t_floor_ratio;
+        const Tbase t_floor = t * t_floor_ratio;
         bool first_t_trial_in_sigma = true;
         for(int t_trial = 0; t_trial < max_t_trials && !success; t_trial++) {
           const OrbitalOccupations<Tbase> n_t = occupations_at_(ctx, d_occ, t);
@@ -3313,6 +3361,12 @@ namespace OpenOrbitalOptimizer {
             break;
           }
 
+          const bool energies_equal =
+            std::abs(E_t - ctx.E_ref) <= minimum_useful_descent_();
+          if(energies_equal && d_occ.size() == 0 && diis_error_norm()
+             <= effective_convergence_threshold_() / Tbase(10))
+            return false;
+
           // Failed t-trial: gather slope at the trial point so we can
           // predict either where the slope flips sign (overshoot) or
           // where the interior minimum of a non-monotonic profile sits.
@@ -3321,6 +3375,18 @@ namespace OpenOrbitalOptimizer {
                              trial_result.second.second, n_t, g_t, g_occ_t,
                              /*need_g_occ=*/d_occ.size() > 0);
           Tbase slope_t = joint_slope_(ctx, d, g_t, d_occ, g_occ_t);
+
+          // Entries of lower energy have been offered already
+          if(energies_equal && E_t >= ctx.E_ref
+             && g_t.norm() < Tbase(0.9) * ctx.g.norm()
+             && add_entry(trial_result.first, trial_result.second)) {
+            log_(5, "%s: accepted on the gradient, %e -> %e.\n",
+                 tag, (double) ctx.g.norm(), (double) g_t.norm());
+            d_accepted = d;
+            t_accepted = t;
+            success = true;
+            break;
+          }
 
           // Record info for the outer sigma cubic Hermite (only the
           // very first trial in this sigma-trial provides it).
@@ -3360,6 +3426,13 @@ namespace OpenOrbitalOptimizer {
             }
           } catch(const std::logic_error &) {
             // Cubic derivative has no real roots; fall through to halving.
+          }
+          if(energies_equal) {
+            if(std::abs(slope_t) <= std::abs(slope_0) / Tbase(10)) break;
+            t_next = slope_t > 0 ? t * slope_0 / (slope_0 - slope_t)
+                                 : t / Tbase(2);
+            log_(5, "%s: slopes %e and %e predict t = %e.\n", tag,
+                 (double) slope_0, (double) slope_t, (double) t_next);
           }
           if(t_next < t_floor) t_next = t_floor;
           if(t_next >= t)      t_next = t * Tbase(1)/Tbase(2);  // ensure progress
@@ -3405,17 +3478,112 @@ namespace OpenOrbitalOptimizer {
       return success;
     }
 
+    void transport_rotation_(Vector<Tbase> & v, const Orbitals<Torb> & W,
+                             const RotationStepContext & ctx) const {
+      if(v.size() == 0) return;
+      // K(b)(i, j) is only nonzero if one of i and j is active, so the
+      // rows of the active orbitals hold all of it
+      const size_t nblocks = W.size();
+      std::vector<std::vector<Index>> row(nblocks);
+      std::vector<std::vector<Index>> active(nblocks);
+      std::vector<Matrix<Torb>> K(nblocks);
+      for(size_t b = 0; b < nblocks; b++) {
+        if(W[b].cols() == 0) continue;
+        std::vector<Index> passive;
+        partition_rotation_orbitals_(ctx.n_ref[b], maximum_occupation_(b),
+                                     active[b], passive);
+        row[b].assign(W[b].cols(), -1);
+        for(size_t k = 0; k < active[b].size(); k++)
+          row[b][active[b][k]] = (Index) k;
+        K[b] = Matrix<Torb>::Zero(active[b].size(), W[b].cols());
+      }
+      for(size_t a = 0; a < ctx.n_dof; a++) {
+        const auto [b, i, j] = ctx.dofs[a];
+        Torb value;
+        if constexpr (Eigen::NumTraits<Torb>::IsComplex)
+          value = Torb(v(a), v(ctx.n_dof + a));
+        else
+          value = v(a);
+        if(row[b][i] >= 0) K[b](row[b][i], j) = value;
+        if(row[b][j] >= 0) K[b](row[b][j], i) = -Eigen::numext::conj(value);
+      }
+      for(size_t b = 0; b < nblocks; b++) {
+        if(K[b].size() == 0) continue;
+        const Index n_active = K[b].rows();
+        Matrix<Torb> W_active(n_active, n_active);
+        for(Index k = 0; k < n_active; k++)
+          for(Index l = 0; l < n_active; l++)
+            W_active(k, l) = W[b](active[b][k], active[b][l]);
+        K[b] = (W_active.adjoint() * K[b] * W[b]).eval();
+      }
+      for(size_t a = 0; a < ctx.n_dof; a++) {
+        const auto [b, i, j] = ctx.dofs[a];
+        const Torb value = row[b][i] >= 0
+          ? K[b](row[b][i], j)
+          : Torb(-Eigen::numext::conj(K[b](row[b][j], i)));
+        v(a) = std::real(value);
+        if constexpr (Eigen::NumTraits<Torb>::IsComplex)
+          v(ctx.n_dof + a) = std::imag(value);
+      }
+    }
+
+    void transport_rotation_history_(const RotationStepContext & ctx) {
+      RotationHistory & history = rotation_history_;
+      if(history.frame.empty()) return;
+      if(history.dofs != ctx.dofs
+         || history.frame.size() != ctx.C_pseudo.size()) {
+        clear_orbital_rotation_history_();
+        return;
+      }
+      Orbitals<Torb> W(ctx.C_pseudo.size());
+      for(size_t b = 0; b < W.size(); b++) {
+        if(history.frame[b].rows() != ctx.C_pseudo[b].rows()
+           || history.frame[b].cols() != ctx.C_pseudo[b].cols()) {
+          clear_orbital_rotation_history_();
+          return;
+        }
+        if(ctx.C_pseudo[b].cols() > 0)
+          W[b] = history.frame[b].adjoint() * ctx.C_pseudo[b];
+      }
+      // The same iterate has orbitals of different occupations orthogonal
+      const Tbase tolerance = std::sqrt(std::numeric_limits<Tbase>::epsilon());
+      for(const auto & [b, i, j] : ctx.dofs)
+        if(!(std::abs(W[b](i, j)) <= tolerance
+             && std::abs(W[b](j, i)) <= tolerance)) {
+          log_(5, "Orbitals have moved since the last rotation; dropping the"
+                  " rotation history.\n");
+          clear_orbital_rotation_history_();
+          return;
+        }
+      for(auto & s : history.s) transport_rotation_(s, W, ctx);
+      for(auto & y : history.y) transport_rotation_(y, W, ctx);
+      transport_rotation_(history.gradient, W, ctx);
+      transport_rotation_(history.displacement, W, ctx);
+      transport_rotation_(history.direction, W, ctx);
+      history.frame = ctx.C_pseudo;
+    }
+
+    void record_rotation_(const RotationStepContext & ctx,
+                          const Vector<Tbase> & d, Tbase t) {
+      RotationHistory & history = rotation_history_;
+      history.gradient = ctx.g;
+      history.direction = d;
+      history.displacement = t * d;
+      history.slope =
+        -preconditioned_sd_direction_(ctx, initial_level_shift_).dot(ctx.g);
+      history.frame = get_orbitals();
+      history.dofs = ctx.dofs;
+    }
+
     void apply_pr_plus_cg_mix_(Vector<Tbase> & d,
                                const RotationStepContext & ctx) const {
-      if(previous_orbital_gradient_.size() != ctx.g.size()
-         || previous_orbital_direction_.size() != ctx.g.size()
-         || previous_orbital_dofs_ != ctx.dofs)
+      const RotationHistory & history = rotation_history_;
+      if(history.direction.size() != ctx.g.size()
+         || !(history.slope > std::numeric_limits<Tbase>::min()))
         return;
-      Tbase denom = previous_orbital_gradient_.dot(previous_orbital_gradient_);
-      if(denom <= std::numeric_limits<Tbase>::min()) return;
-      Tbase beta_PR = ctx.g.dot(ctx.g - previous_orbital_gradient_) / denom;
+      Tbase beta_PR = -d.dot(ctx.g - history.gradient) / history.slope;
       Tbase beta = std::max(beta_PR, Tbase(0));
-      Vector<Tbase> d_cg = d + beta * previous_orbital_direction_;
+      Vector<Tbase> d_cg = d + beta * history.direction;
       if(d_cg.dot(ctx.g) < 0) {
         log_(5, "Scaled SD: CG update with beta = %e (PR = %e).\n", (double) (beta), (double) (beta_PR));
         d = d_cg;
@@ -3427,6 +3595,7 @@ namespace OpenOrbitalOptimizer {
     bool scaled_steepest_descent_step() {
       RotationStepContext ctx;
       if(!build_rotation_step_context_(ctx)) return false;
+      transport_rotation_history_(ctx);
 
       Vector<Tbase> d_accepted;
       Tbase t_accepted = 0;
@@ -3441,30 +3610,22 @@ namespace OpenOrbitalOptimizer {
           t_accepted,
           "Scaled SD");
 
-      if(success) {
-        previous_orbital_gradient_ = ctx.g;
-        previous_orbital_direction_ = d_accepted;
-        previous_orbital_dofs_ = ctx.dofs;
-      } else {
-        previous_orbital_gradient_.resize(0);
-        previous_orbital_direction_.resize(0);
-        previous_orbital_dofs_.clear();
-      }
+      if(success)
+        record_rotation_(ctx, d_accepted, t_accepted);
+      else
+        clear_orbital_rotation_history_();
       return success;
     }
 
     void clear_orbital_rotation_history_() {
-      previous_orbital_gradient_.resize(0);
-      previous_orbital_direction_.resize(0);
-      previous_orbital_dofs_.clear();
-      lbfgs_ = LBFGSState();
+      rotation_history_ = RotationHistory();
     }
 
     Vector<Tbase> lbfgs_direction_(
         const RotationStepContext & ctx, Tbase sigma) const {
-      const auto & s = lbfgs_.s;
-      const auto & y = lbfgs_.y;
-      const auto & rho = lbfgs_.rho;
+      const auto & s = rotation_history_.s;
+      const auto & y = rotation_history_.y;
+      const auto & rho = rotation_history_.rho;
       Vector<Tbase> q = ctx.g;
       size_t m = s.size();
       std::vector<Tbase> alpha(m);
@@ -3486,14 +3647,13 @@ namespace OpenOrbitalOptimizer {
 
     void apply_lbfgs_correction_(Vector<Tbase> & d,
                                  const RotationStepContext & ctx) const {
-      if(lbfgs_.s.empty()) return;
-      if(lbfgs_.history_dofs != ctx.dofs) return;
+      if(rotation_history_.s.empty()) return;
       Vector<Tbase> d_lbfgs = lbfgs_direction_(ctx, initial_level_shift_);
       Tbase rate_lbfgs = -d_lbfgs.dot(ctx.g) / d_lbfgs.norm();
       Tbase rate_sd = -d.dot(ctx.g) / d.norm();
       if(rate_lbfgs >= lbfgs_minimum_relative_descent_ * rate_sd) {
         log_(5, "L-BFGS: applying two-loop direction (history size %zu).\n",
-               lbfgs_.s.size());
+               rotation_history_.s.size());
         d = d_lbfgs;
       } else if(verbosity_ >= 5) {
         log_(5, "L-BFGS: two-loop direction descends at %e per unit length "
@@ -3505,34 +3665,27 @@ namespace OpenOrbitalOptimizer {
     bool lbfgs_step() {
       RotationStepContext ctx;
       if(!build_rotation_step_context_(ctx)) return false;
-      LBFGSState & st = lbfgs_;
+      transport_rotation_history_(ctx);
+      RotationHistory & history = rotation_history_;
 
-      // Promote the pending (s, g_prev) into a full (s, y) history
-      // pair using the current gradient, but only if the DOF set is
-      // unchanged since the pair was recorded.
-      if(st.pending_s.size() == (Index)ctx.n_par
-         && st.pending_g.size() == (Index)ctx.n_par
-         && st.history_dofs == ctx.dofs) {
-        Vector<Tbase> y = ctx.g - st.pending_g;
-        Tbase ys = y.dot(st.pending_s);
-        if(ys > std::numeric_limits<Tbase>::min()) {
-          st.s.push_back(st.pending_s);
-          st.y.push_back(y);
-          st.rho.push_back(Tbase(1) / ys);
-          while(st.s.size() > (size_t) maximum_history_length_) {
-            st.s.pop_front();
-            st.y.pop_front();
-            st.rho.pop_front();
+      // The gradient at the end of the last step completes its pair
+      if(history.displacement.size() == (Index) ctx.n_par) {
+        const Vector<Tbase> y = ctx.g - history.gradient;
+        const Tbase ys = y.dot(history.displacement);
+        if(ys > Tbase(1e-8) * y.norm() * history.displacement.norm()) {
+          history.s.push_back(history.displacement);
+          history.y.push_back(y);
+          history.rho.push_back(Tbase(1) / ys);
+          while(history.s.size() > (size_t) maximum_history_length_) {
+            history.s.pop_front();
+            history.y.pop_front();
+            history.rho.pop_front();
           }
         } else if(verbosity_ >= 5) {
           log_(5, "L-BFGS: curvature condition violated (y.s = %e), pair dropped.\n", (double) (ys));
         }
-      } else if(!st.history_dofs.empty() && st.history_dofs != ctx.dofs) {
-        st = LBFGSState();
+        history.displacement.resize(0);
       }
-      // Pending pair has been consumed; clear it before this step.
-      st.pending_s.resize(0);
-      st.pending_g.resize(0);
 
       Vector<Tbase> d_accepted;
       Tbase t_accepted = 0;
@@ -3547,17 +3700,10 @@ namespace OpenOrbitalOptimizer {
           t_accepted,
           "L-BFGS");
 
-      if(success) {
-        // s is the displacement the step actually made, t*d, not the
-        // direction d: the gradient difference y that pairs with it was
-        // measured across exp(t*K), and the line search routinely
-        // accepts t several orders of magnitude away from 1.
-        st.pending_s = t_accepted * d_accepted;
-        st.pending_g = ctx.g;
-        st.history_dofs = ctx.dofs;
-      } else {
-        st = LBFGSState();
-      }
+      if(success)
+        record_rotation_(ctx, d_accepted, t_accepted);
+      else
+        clear_orbital_rotation_history_();
       return success;
     }
 
@@ -4792,21 +4938,40 @@ namespace OpenOrbitalOptimizer {
       }
     }
 
-    bool has_even_cluster_(const SkeletonOccupations & skeletons) const {
-      for(size_t iparticle = 0; iparticle < skeletons.size(); iparticle++) {
-        if(skeletons[iparticle].size() != 1) continue;
-        const size_t offset = particle_block_offset(iparticle);
-        size_t partial = 0;
-        for(size_t iblock = 0; iblock < skeletons[iparticle][0].size(); iblock++) {
-          const Tbase capacity = maximum_occupation_(offset + iblock);
-          for(Tbase n : skeletons[iparticle][0][iblock])
-            if(n > occupation_change_threshold_
-               && n < capacity - occupation_change_threshold_)
-              partial++;
-        }
-        if(partial >= 2) return true;
+    std::vector<Tbase> partial_fillings_(
+        const std::vector<Vector<Tbase>> & occupations,
+        size_t iparticle) const {
+      const size_t offset = particle_block_offset(iparticle);
+      std::vector<Tbase> fractions;
+      for(size_t iblock = 0; iblock < occupations.size(); iblock++) {
+        const Tbase capacity = maximum_occupation_(offset + iblock);
+        for(Tbase n : occupations[iblock])
+          if(n > occupation_change_threshold_
+             && n < capacity - occupation_change_threshold_)
+            fractions.push_back(n / capacity);
       }
-      return false;
+      return fractions;
+    }
+
+    std::vector<size_t> types_with_even_cluster_(
+        const SkeletonOccupations & skeletons) const {
+      std::vector<size_t> types;
+      for(size_t iparticle = 0; iparticle < skeletons.size(); iparticle++)
+        if(skeletons[iparticle].size() == 1
+           && partial_fillings_(skeletons[iparticle][0], iparticle).size() >= 2)
+          types.push_back(iparticle);
+      return types;
+    }
+
+    bool evenly_occupied_(size_t iparticle) const {
+      const auto occupations = get_orbital_occupations();
+      const auto first = occupations.begin() + particle_block_offset(iparticle);
+      const auto fractions = partial_fillings_(
+          {first, first + number_of_blocks_per_particle_type_(iparticle)},
+          iparticle);
+      if(fractions.size() < 2) return false;
+      const auto range = std::minmax_element(fractions.begin(), fractions.end());
+      return *range.second - *range.first <= kkt_occupation_probe_;
     }
 
     OrbitalOccupations<Tbase> occupations_from_lambda_(
@@ -5135,6 +5300,32 @@ namespace OpenOrbitalOptimizer {
       return best_energy;
     }
 
+    bool leave_even_filling_(const AllowedMethods & allowed,
+                             const std::vector<size_t> & types) {
+      const HistorySnapshot snapshot = save_history_();
+      const Tbase even_energy = get_energy();
+      const auto diagonalized = compute_orbitals(get_fock_matrix());
+      auto orbitals = get_orbitals();
+      auto occupations = get_orbital_occupations();
+      for(size_t iparticle : types) {
+        const auto ordered = fill_in_order_(diagonalized.second, iparticle);
+        const size_t offset = particle_block_offset(iparticle);
+        for(size_t iblock = 0; iblock < ordered.size(); iblock++) {
+          orbitals[offset + iblock] = diagonalized.first[offset + iblock];
+          occupations[offset + iblock] = ordered[iblock];
+        }
+      }
+      initialize_with_orbitals(orbitals, occupations);
+      relax_orbitals_at_fixed_occupations_(allowed);
+      const Tbase change = get_energy() - even_energy;
+      const bool lower = change < -minimum_useful_descent_();
+      log_(5, "Aufbau cleanup: filling the degenerate orbitals in order"
+              " instead of evenly changes the energy by %e, %s.\n",
+           (double) change, lower ? "accepted" : "rejected");
+      if(!lower) restore_history_(snapshot);
+      return lower;
+    }
+
     bool aufbau_cleanup_step(const AllowedMethods & allowed,
                              bool must_stay_converged) {
       if(frozen_occupations_) {
@@ -5161,10 +5352,7 @@ namespace OpenOrbitalOptimizer {
       const Tbase reference_energy = get_energy();
       const bool occupations_were_right = occupations_converged()
         && fermi_level_error() <= effective_convergence_threshold_();
-      const auto saved_cg_gradient = previous_orbital_gradient_;
-      const auto saved_cg_direction = previous_orbital_direction_;
-      const auto saved_cg_dofs = previous_orbital_dofs_;
-      const auto saved_lbfgs = lbfgs_;
+      const auto saved_rotation_history = rotation_history_;
 
       // The Fock counter needs no bookkeeping here. It is
       // initialize_with_orbitals that would reset it, and
@@ -5220,7 +5408,7 @@ namespace OpenOrbitalOptimizer {
         std::vector<size_t> off, len;
         std::vector<std::pair<size_t, size_t>> axis;
         skeleton_axis_layout_(skeletons, off, len, axis);
-        if(axis.empty() && !has_even_cluster_(skeletons)) {
+        if(axis.empty() && types_with_even_cluster_(skeletons).empty()) {
           log_(5, "Aufbau cleanup: no fractionally filled degenerate "
                   "cluster, so the occupations are already Aufbau; "
                   "nothing to do.\n");
@@ -5307,6 +5495,21 @@ namespace OpenOrbitalOptimizer {
       // in that displacement and settle it directly -- the same job as
       // this routine's, finished with the instrument that can see it.
       kkt_occupation_refinement_(allowed);
+
+      // Shells that the refinement left evenly filled can still be at a
+      // saddle point. Move them together, since they may depend on each
+      // other, and one by one if that does not pay.
+      std::vector<size_t> even_types;
+      for(size_t iparticle : types_with_even_cluster_(skeletons))
+        if(evenly_occupied_(iparticle)) even_types.push_back(iparticle);
+      bool moved = !even_types.empty()
+        && leave_even_filling_(allowed, even_types);
+      if(!moved && even_types.size() > 1)
+        for(size_t iparticle : even_types)
+          if(leave_even_filling_(allowed, {iparticle})) moved = true;
+      // The other particle types were settled for the even filling
+      if(moved) kkt_occupation_refinement_(allowed);
+
       if(must_stay_converged && !converged()) {
         // The refinement settles the occupations, and moving them is
         // an orbital perturbation: the orbitals that were stationary
@@ -5398,10 +5601,7 @@ namespace OpenOrbitalOptimizer {
       orbital_history_ = saved_history;
       lowest_energy_ = saved_lowest_energy;
       clear_diis_caches_();
-      previous_orbital_gradient_ = saved_cg_gradient;
-      previous_orbital_direction_ = saved_cg_direction;
-      previous_orbital_dofs_ = saved_cg_dofs;
-      lbfgs_ = saved_lbfgs;
+      rotation_history_ = saved_rotation_history;
       return false;
     }
 
@@ -5427,10 +5627,7 @@ namespace OpenOrbitalOptimizer {
       std::map<std::pair<size_t, size_t>, Tbase> trace_DF;
       std::map<std::pair<size_t, size_t>, Tbase> diis_matrix;
       std::map<std::pair<size_t, size_t>, Tbase> density_diff;
-      LBFGSState lbfgs;
-      Vector<Tbase> previous_gradient;
-      Vector<Tbase> previous_direction;
-      std::vector<OrbitalRotation> previous_dofs;
+      RotationHistory rotations;
       Tbase old_energy = 0;
     };
 
@@ -5442,10 +5639,7 @@ namespace OpenOrbitalOptimizer {
       snapshot.trace_DF = trace_DF_cache_;
       snapshot.diis_matrix = diis_matrix_cache_;
       snapshot.density_diff = density_diff_cache_;
-      snapshot.lbfgs = lbfgs_;
-      snapshot.previous_gradient = previous_orbital_gradient_;
-      snapshot.previous_direction = previous_orbital_direction_;
-      snapshot.previous_dofs = previous_orbital_dofs_;
+      snapshot.rotations = rotation_history_;
       snapshot.old_energy = old_energy_;
       return snapshot;
     }
@@ -5471,10 +5665,7 @@ namespace OpenOrbitalOptimizer {
       trace_DF_cache_ = snapshot.trace_DF;
       diis_matrix_cache_ = snapshot.diis_matrix;
       density_diff_cache_ = snapshot.density_diff;
-      lbfgs_ = snapshot.lbfgs;
-      previous_orbital_gradient_ = snapshot.previous_gradient;
-      previous_orbital_direction_ = snapshot.previous_direction;
-      previous_orbital_dofs_ = snapshot.previous_dofs;
+      rotation_history_ = snapshot.rotations;
       old_energy_ = snapshot.old_energy;
     }
 
@@ -5962,6 +6153,9 @@ namespace OpenOrbitalOptimizer {
       AllowedMethods allowed;
       StepKind step = StepKind::DIIS;
       size_t iteration = 0;
+      bool fractional = false;
+      bool degeneracy_checked = false;
+      std::vector<FockMatrix<Torb>> diis_densities;
       int failed_iterations = 0;
       size_t rotation_steps_remaining = 0;
       BurstWatch burst;
@@ -5976,10 +6170,15 @@ namespace OpenOrbitalOptimizer {
       Tbase diis_max_error = 0;
       std::map<std::string, std::any> callback_data;
 
+      bool diis_enabled() const {
+        return allowed.diis
+          && !(fractional && allowed.oda && allowed.orbital_rotation());
+      }
+
       StepKind pick_next(std::initializer_list<StepKind> preferences,
                          StepKind fallback) const {
         for(auto k : preferences) {
-          if((k == StepKind::DIIS && allowed.diis) ||
+          if((k == StepKind::DIIS && diis_enabled()) ||
              (k == StepKind::ODA  && allowed.oda)  ||
              (k == StepKind::OrbitalRotation && allowed.orbital_rotation()))
             return k;
@@ -6002,6 +6201,35 @@ namespace OpenOrbitalOptimizer {
       rs.allowed = parse_method_string(methods_);
       if(frozen_occupations_)
         rs.allowed.oda = false;  // occupations are pinned; ODA cannot move them
+
+      // The even filling of a degenerate guess is only a start, and
+      // without optimal damping nothing would mix it away. Go on from the
+      // Fock matrix it gives, whose orbitals usually are no longer
+      // degenerate.
+      if(guess_filled_evenly_ && !rs.allowed.oda) {
+        const RelocationGuard relocation(relocating_iterate_);
+        if(frozen_occupations_) {
+          const auto orbitals = get_orbitals();
+          initialize_with_orbitals(orbitals, orbital_occupations_);
+        } else {
+          const auto fock = get_fock_matrix();
+          orbital_history_.clear();
+          clear_diis_caches_();
+          const auto diagonalized = compute_orbitals(fock);
+          // Orbital rotations cannot change the occupations, so they have
+          // to start from whole numbers.
+          attempt_orbitals_(diagonalized.first, diagonalized.second,
+                            rs.allowed.diis ? WideShell::EvenAndInOrder
+                                            : WideShell::InOrder);
+        }
+      } else if(guess_filled_evenly_) {
+        // Damping can start from the average, but where the orbitals stay
+        // degenerate it only descends from there. Compare it to the
+        // whole-number fillings as well.
+        const auto diagonalized = compute_orbitals(get_fock_matrix());
+        if(fermi_level_degenerate_(diagonalized.second))
+          attempt_orbitals_(diagonalized.first, diagonalized.second);
+      }
 
       // Freeze the roundoff noise floor of the DIIS residual from the
       // initial Fock. The basis conditioning is dominated by the
@@ -6275,10 +6503,7 @@ namespace OpenOrbitalOptimizer {
         log_(1, "Converged to energy % .10f!\n", (double) (get_energy()));
       } else {
         log_(1, "Settled at energy % .10f. The occupation cleanup left"
-                " the gradient at %e, against a threshold of %e: the"
-                " repair costs about g^2/2H, below what the Fock builder"
-                " resolves, so it cannot be recovered by a line"
-                " search.\n",
+                " the gradient at %e, against a threshold of %e.\n",
              (double) get_energy(), (double) diis_error_norm(),
              (double) effective_convergence_threshold_());
       }
@@ -6330,10 +6555,16 @@ namespace OpenOrbitalOptimizer {
       size_t orbital_rotation_burst = orbital_rotation_steps_after_oda_ > 0
                           ? orbital_rotation_steps_after_oda_
                           : std::max<size_t>(last_active_rotation_count_, 1);
+      const bool integer_occupations = has_integer_occupations();
+      // A mixed density has fractional occupations also on the way to a
+      // whole-number solution, but that one has a gap.
+      rs.fractional = !integer_occupations
+        && fermi_level_degenerate_(compute_orbitals(get_fock_matrix()).second);
+      rs.diis_densities.clear();
       if(oda_ok) {
         rs.failed_iterations = 0;
         rs.oda_failed = rs.rotation_failed = false;
-        if(has_integer_occupations()) {
+        if(integer_occupations) {
           // Polytope optimum sits on a vertex; hand back to DIIS
           // if available, else fall through the preference list.
           rs.step = rs.pick_next({StepKind::DIIS, StepKind::OrbitalRotation}, StepKind::ODA);
@@ -6406,6 +6637,38 @@ namespace OpenOrbitalOptimizer {
       }
     }
 
+    bool diis_returned_(RunState & rs) const {
+      size_t newest = 0;
+      for(size_t ihist = 1; ihist < orbital_history_.size(); ihist++)
+        if(get_index(ihist) > get_index(newest)) newest = ihist;
+      const auto & entry = std::get<0>(orbital_history_[newest]);
+      FockMatrix<Torb> density(number_of_blocks_);
+      for(size_t iblock = 0; iblock < number_of_blocks_; iblock++)
+        density[iblock] = entry.first[iblock]
+          * entry.second[iblock].template cast<Torb>().asDiagonal()
+          * entry.first[iblock].adjoint();
+
+      auto distance = [&](const FockMatrix<Torb> & other) {
+        Tbase sum = 0;
+        for(size_t iblock = 0; iblock < number_of_blocks_; iblock++)
+          if(density[iblock].size() > 0)
+            sum += (density[iblock] - other[iblock]).squaredNorm();
+        return std::sqrt(sum);
+      };
+      auto & seen = rs.diis_densities;
+      bool returned = false;
+      if(!seen.empty()) {
+        const Tbase moved = distance(seen.back());
+        if(moved > Tbase(0.5))
+          for(size_t istep = 0; istep + 1 < seen.size(); istep++)
+            returned = returned || distance(seen[istep]) < moved / Tbase(4);
+      }
+      const size_t remembered = 5;
+      if(seen.size() == remembered) seen.erase(seen.begin());
+      seen.push_back(std::move(density));
+      return returned;
+    }
+
     void run_diis_step_(RunState & rs) {
       // DIIS step. Compute mixing factor (Garza and Scuseria, 2012).
       Tbase aediis_coeff;
@@ -6422,9 +6685,19 @@ namespace OpenOrbitalOptimizer {
       log_(5, "%s step\n",step.c_str());
       log_stream_(10) << "Extrapolation weights: " << weights.transpose() << std::endl;
 
+      const auto diagonalized = compute_orbitals(extrapolate_fock(weights));
+      // The solution may be fractional where the Fermi level is
+      // degenerate, so let ODA have a look the first time.
+      if(rs.allowed.oda && !rs.degeneracy_checked
+         && fermi_level_degenerate_(diagonalized.second)) {
+        log_(5, "Degenerate Fermi level: taking an ODA step.\n");
+        rs.degeneracy_checked = true;
+        run_oda_step_(rs);
+        return;
+      }
       announce_step_(rs, step);
 
-      if(!attempt_extrapolation(weights)) {
+      if(!attempt_orbitals_(diagonalized.first, diagonalized.second)) {
         log_(10, "Warning: did not go down in energy!\n");
         rs.failed_iterations++;
       } else {
@@ -6437,6 +6710,10 @@ namespace OpenOrbitalOptimizer {
       // Stay in DIIS; the pre-step check at the top of the next
       // iteration will move us to ODA / CG if DIIS keeps stalling.
       rs.step = StepKind::DIIS;
+      if(rs.allowed.oda && diis_returned_(rs)) {
+        log_(5, "DIIS returned to an earlier density: taking an ODA step.\n");
+        rs.step = StepKind::ODA;
+      }
     }
 
     LoopAction stop_if_stalled_(RunState & rs) {
@@ -6445,7 +6722,7 @@ namespace OpenOrbitalOptimizer {
       // the last successful step. With DIIS available, DIIS keeps
       // retrying until ``maximum_iterations_`` and the loop never
       // exits early.
-      if(rs.allowed.diis)
+      if(rs.diis_enabled())
         return LoopAction::Proceed;
       const bool all_failed =
         (!rs.allowed.oda || rs.oda_failed) &&
@@ -6559,8 +6836,12 @@ namespace OpenOrbitalOptimizer {
 
       // Compute the occupations
       orbital_occupations_ = update_occupations(orbital_energies);
+      auto even_occupations = orbital_occupations_;
+      const bool filled_evenly =
+        fill_clusters_evenly_(orbital_energies, even_occupations);
       // This routine handles the rest
-      initialize_with_orbitals(orbitals, orbital_occupations_);
+      initialize_with_orbitals(orbitals, even_occupations);
+      guess_filled_evenly_ = filled_evenly;
     }
 
     void initialize_with_orbitals(const Orbitals<Torb> & orbitals, const OrbitalOccupations<Tbase> & orbital_occupations) {
@@ -6597,6 +6878,7 @@ namespace OpenOrbitalOptimizer {
 
       orbital_history_.clear();
       clear_diis_caches_();
+      clear_orbital_rotation_history_();
 
       // Reset the per-run state.
       // A caller that is only relocating the iterate -- moving to trial
@@ -6608,6 +6890,7 @@ namespace OpenOrbitalOptimizer {
       // an order of magnitude before this was noticed.
       if(!relocating_iterate_)
         number_of_fock_evaluations_ = 0;
+      guess_filled_evenly_ = false;
       last_polytope_dimension_ = 0;
       add_entry(std::make_pair(orbitals, orbital_occupations));
 
@@ -6879,6 +7162,7 @@ namespace OpenOrbitalOptimizer {
 
       if(orbital_history_.size()==1) {
         // First try is a success by definition
+        guess_filled_evenly_ = false;
         lowest_energy_ = fock.first;
         return true;
       } else {
@@ -6886,6 +7170,7 @@ namespace OpenOrbitalOptimizer {
         if(becomes_iterate) {
           std::rotate(orbital_history_.begin(), orbital_history_.end()-1, orbital_history_.end());
           lowest_energy_ = std::min(lowest_energy_, fock.first);
+          guess_filled_evenly_ = false;
         }
 
         // The rest of the stack goes in decreasing iteration number so
@@ -7320,7 +7605,13 @@ namespace OpenOrbitalOptimizer {
           rs.iteration <= maximum_iterations_ + rs.rescue_iterations;
           rs.iteration++) {
         begin_iteration_(rs);
-        if(converged()) {
+        // The orbital gradient of an evenly filled guess can vanish by
+        // symmetry. It is a solution only if damping cannot improve on it.
+        const bool untested_guess =
+          guess_filled_evenly_ && rs.allowed.oda && !rs.oda_failed;
+        if(converged() && untested_guess)
+          rs.step = StepKind::ODA;
+        else if(converged()) {
           if(finish_converged_(rs) == LoopAction::Stop)
             break;
           continue;

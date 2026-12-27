@@ -1052,6 +1052,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#variable-degeneracy_checked" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        variable degeneracy_checked
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#variable-diis_densities" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        variable diis_densities
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#variable-diis_error" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1078,6 +1100,17 @@
     <span class="md-ellipsis">
       
         variable failed_iterations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#variable-fractional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        variable fractional
       
     </span>
   </a>
@@ -1218,6 +1251,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#function-diis_enabled" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        function diis_enabled
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#function-pick_next" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1275,6 +1319,14 @@
 <td style="text-align: left;"><a href="#variable-callback_data"><strong>callback_data</strong></a>  <br><em>Data to pass to the callback function.</em></td>
 </tr>
 <tr>
+<td style="text-align: right;">bool</td>
+<td style="text-align: left;"><a href="#variable-degeneracy_checked"><strong>degeneracy_checked</strong></a>   = <code>false</code><br></td>
+</tr>
+<tr>
+<td style="text-align: right;">std::vector&lt; FockMatrix&lt; Torb &gt; &gt;</td>
+<td style="text-align: left;"><a href="#variable-diis_densities"><strong>diis_densities</strong></a>  <br><em>Density matrices of the latest DIIS steps, oldest first.</em></td>
+</tr>
+<tr>
 <td style="text-align: right;">Tbase</td>
 <td style="text-align: left;"><a href="#variable-diis_error"><strong>diis_error</strong></a>   = <code>0</code><br></td>
 </tr>
@@ -1285,6 +1337,10 @@
 <tr>
 <td style="text-align: right;">int</td>
 <td style="text-align: left;"><a href="#variable-failed_iterations"><strong>failed_iterations</strong></a>   = <code>0</code><br><em>Consecutive DIIS steps that have not lowered the energy.</em></td>
+</tr>
+<tr>
+<td style="text-align: right;">bool</td>
+<td style="text-align: left;"><a href="#variable-fractional"><strong>fractional</strong></a>   = <code>false</code><br></td>
 </tr>
 <tr>
 <td style="text-align: right;">size_t</td>
@@ -1345,6 +1401,10 @@
 </thead>
 <tbody>
 <tr>
+<td style="text-align: right;">bool</td>
+<td style="text-align: left;"><a href="#function-diis_enabled"><strong>diis_enabled</strong></a> () const<br></td>
+</tr>
+<tr>
 <td style="text-align: right;">StepKind</td>
 <td style="text-align: left;"><a href="#function-pick_next"><strong>pick_next</strong></a> (std::initializer_list&lt; StepKind &gt; preferences, StepKind fallback) const<br><em>First kind of step in</em> <code>preferences</code> <em>that is allowed.</em></td>
 </tr>
@@ -1370,6 +1430,18 @@
 </code></pre>
 <hr>
 
+<h3 id="variable-degeneracy_checked">variable degeneracy_checked</h3>
+<pre><code class="language-C++">bool OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RunState::degeneracy_checked;
+</code></pre>
+<p>Whether an ODA step has been taken because DIIS met a degenerate Fermi level. </p>
+<hr>
+
+<h3 id="variable-diis_densities">variable diis_densities</h3>
+<p><em>Density matrices of the latest DIIS steps, oldest first.</em> </p>
+<pre><code class="language-C++">std::vector&lt;FockMatrix&lt;Torb&gt; &gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RunState::diis_densities;
+</code></pre>
+<hr>
+
 <h3 id="variable-diis_error">variable diis_error</h3>
 <pre><code class="language-C++">Tbase OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RunState::diis_error;
 </code></pre>
@@ -1385,6 +1457,12 @@
 <p><em>Consecutive DIIS steps that have not lowered the energy.</em> </p>
 <pre><code class="language-C++">int OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RunState::failed_iterations;
 </code></pre>
+<hr>
+
+<h3 id="variable-fractional">variable fractional</h3>
+<pre><code class="language-C++">bool OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RunState::fractional;
+</code></pre>
+<p>Whether the last ODA step left fractional occupations without a gap at the Fermi level. Extrapolating between whole-number fillings cannot reach such a solution, so DIIS is then off. </p>
 <hr>
 
 <h3 id="variable-iteration">variable iteration</h3>
@@ -1438,6 +1516,12 @@
 </code></pre>
 <hr>
 <h2 id="public-functions-documentation">Public Functions Documentation</h2>
+<h3 id="function-diis_enabled">function diis_enabled</h3>
+<pre><code class="language-C++">inline bool RunState::diis_enabled () const
+</code></pre>
+<p>Whether DIIS may take the next step. It stands down for fractional occupations only if the other two kinds of step are there to optimise the occupations and the orbitals. </p>
+<hr>
+
 <h3 id="function-pick_next">function pick_next</h3>
 <p><em>First kind of step in</em> <code>preferences</code> <em>that is allowed.</em></p>
 <pre><code class="language-C++">inline StepKind RunState::pick_next (
