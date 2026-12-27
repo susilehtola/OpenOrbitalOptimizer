@@ -614,7 +614,7 @@ void test_noise_floor(const char * name) {
   Matrix<T> A = make_random_hermitian<T>(n, 7), Q;
   Vector<R> unused;
   sym_eig(A, unused, Q);
-  for (double top : {1e1, 1e4, 1e6}) {
+  for (double top : {1e1, 1e4, 1e6}) for (int capacity : {2, 30}) {
     Vector<R> e(n);
     for (Index i = 0; i < n; ++i)
       e(i) = i < n_occupied
@@ -624,8 +624,8 @@ void test_noise_floor(const char * name) {
     Matrix<T> F = Q * e.template cast<T>().asDiagonal() * Q.adjoint();
     F = (R(0.5) * (F + F.adjoint())).eval();
     for (const char * norm : {"rms", "fro", "2", "1", "inf"}) {
-      SCFSolver<T, R> s(IndexVector::Ones(1), Vector<R>::Constant(1, R(2)),
-                        Vector<R>::Constant(1, R(2 * n_occupied)),
+      SCFSolver<T, R> s(IndexVector::Ones(1), Vector<R>::Constant(1, R(capacity)),
+                        Vector<R>::Constant(1, R(capacity * n_occupied)),
                         [&](const DensityMatrix<T, R> &) {
                           return FockBuilderReturn<T, R>(R(-1), {F});
                         },
@@ -637,8 +637,9 @@ void test_noise_floor(const char * name) {
       s.run();
       const double floor = (double) s.get_real("noise_floor");
       const double error = (double) s.diis_error_norm();
-      std::printf("  noise floor, %s, highest level %.0e, %s: %.2e, "
-                  "error %.2e\n", name, top, norm, floor, error);
+      std::printf("  noise floor, %s, highest level %.0e, capacity %d, %s: "
+                  "%.2e, error %.2e\n", name, top, capacity, norm, floor,
+                  error);
       // Ten is the default safety factor
       REQUIRE(10 * floor >= error);
       REQUIRE(floor <= 15 * error);

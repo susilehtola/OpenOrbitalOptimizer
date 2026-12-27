@@ -1621,7 +1621,8 @@ namespace OpenOrbitalOptimizer {
         elements += components * size * size;
         squares += square;
         absolute += std::sqrt(square * nonzero);
-        largest = std::max(largest, element);
+        largest = std::max(largest, element
+          * occupations.template lpNorm<Eigen::Infinity>());
       }
       const std::string kind = error_norm_;
       if(elements == Tbase(0)) return 0;
