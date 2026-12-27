@@ -985,188 +985,58 @@
 #ifndef OPENORBITALOPTIMIZER_SIMPLEX_WEIGHTS_HPP
 #define OPENORBITALOPTIMIZER_SIMPLEX_WEIGHTS_HPP
 
+#include &quot;polytope_qp.hpp&quot;
 #include &quot;types.hpp&quot;
-#include &quot;eigen_compat.hpp&quot;
 
 #include &lt;algorithm&gt;
-#include &lt;cmath&gt;
 #include &lt;cstddef&gt;
-#include &lt;functional&gt;
-#include &lt;limits&gt;
 #include &lt;vector&gt;
 
 namespace OpenOrbitalOptimizer {
   namespace HelperRoutines {
 
-  enum class AEDIISExit {
-    trivial,       
-    converged,     
-    iteration_cap  
-  };
-
   template &lt;class Tbase&gt;
-  struct AEDIISResult {
-    Vector&lt;Tbase&gt; weights;
-    size_t macroiterations;
-    AEDIISExit exit;
-    Tbase final_change;
-  };
+  Vector&lt;Tbase&gt; aediis_weights(const Vector&lt;Tbase&gt; &amp; b,
+                               const Matrix&lt;Tbase&gt; &amp; A) {
+    const Index n = b.size();
+    if(n &lt;= 1) return Vector&lt;Tbase&gt;::Ones(n);
 
-  template &lt;class Tbase&gt;
-  AEDIISResult&lt;Tbase&gt; aediis_weights(const Vector&lt;Tbase&gt; &amp; b,
-                                     const Matrix&lt;Tbase&gt; &amp; A) {
-    if(b.size()&lt;=1) {
-      // Nothing to optimize. Zero entries reaches this too: the restart
-      // branch at the end reads x(0) unconditionally, which on an empty
-      // vector is a read past the end that only an assertions build
-      // reports. Unreachable while the solver is the only caller, since
-      // it passes one term per history entry, but the routine no longer
-      // gets to assume that.
-      return {Vector&lt;Tbase&gt;::Ones(b.size()), 0,
-              AEDIISExit::trivial, Tbase(0)};
-    }
+    // Only differences of b matter. If b holds total energies, they lose
+    // digits in sums with the much smaller elements of A. The differences
+    // are stored first, as some compilers reorder longer sums.
+    Vector&lt;Tbase&gt; db(n);
+    for(Index i = 0; i &lt; n; i++)
+      db(i) = b(i) - b(0);
 
-    // Parameters
-    const size_t max_iter = 1000000;
-    const Tbase df_tol = Tbase(1e-8);
-
-    std::function&lt;Tbase(const Vector&lt;Tbase&gt; &amp; x)&gt; fx = [b, A](const Vector&lt;Tbase&gt; &amp; x) {
-      return Tbase(1)/Tbase(2)*(x.transpose()*A*x).value() + b.dot(x);
-    };
-
-    std::function&lt;Tbase(const Vector&lt;Tbase&gt; &amp;, const Vector&lt;Tbase&gt; &amp;)&gt; optimal_step = [b, A](const Vector&lt;Tbase&gt; &amp; current_direction, const Vector&lt;Tbase&gt; &amp; x) {
-      return -((current_direction.transpose()*A*x).value() + b.dot(current_direction))
-             / (current_direction.transpose()*A*current_direction).value();
-    };
-
-    std::vector&lt;Vector&lt;Tbase&gt;&gt; xguess;
-    // Center point
-    xguess.push_back(Vector&lt;Tbase&gt;::Constant(b.size(), Tbase(1)/b.size()));
-    // &quot;Gauss&quot; points
-    for(Index i=0;i&lt;b.size();i++) {
-      Vector&lt;Tbase&gt; xtr = Vector&lt;Tbase&gt;::Constant(b.size(), Tbase(1)/(b.size()+2));
-      xtr(i) *= 3;
-      xguess.push_back(xtr);
-    }
-    // End points
-    for(Index i=0;i&lt;b.size();i++) {
-      Vector&lt;Tbase&gt; xtr = Vector&lt;Tbase&gt;::Zero(b.size());
-      xtr(i) = Tbase(1);
-      xguess.push_back(xtr);
-    }
-
-    // Find minimum
-    Vector&lt;Tbase&gt; yguess(xguess.size());
-    for(size_t i=0;i&lt;xguess.size();i++)
-      yguess[i] = fx(xguess[i]);
-
-    IndexVector idx(sort_index_ascending(yguess));
-    Vector&lt;Tbase&gt; x = xguess[idx[0]];
-
-    Matrix&lt;Tbase&gt; search_directions = Matrix&lt;Tbase&gt;::Identity(b.size(), b.size());
-
-    auto current_point = fx(x);
-    auto old_x = x;
-
-    // Powell algorithm
-    // Recorded where the routine leaves the loop, so the caller can
-    // report it without this routine needing a log sink.
-    AEDIISExit exit_reason = AEDIISExit::iteration_cap;
-    size_t exit_iterations = 0;
-    Tbase exit_change = Tbase(0);
-
-    for(size_t imacro=0; imacro&lt;max_iter; imacro++) {
-      Tbase curval(current_point);
-
-      for(Index i=0; i&lt;b.size(); i++) {
-        Vector&lt;Tbase&gt; c_i(search_directions.col(i));
-        // x -&gt; (1-step)*x + step*c_i = x + step*(c_i-x)
-        Tbase step = optimal_step(c_i-x, x);
-        if(!std::isnormal(step))
-          continue;
-        //printf(&quot;Direction %i: optimal step %e\n&quot;,i,step);
-        if(step &gt; Tbase(0) and step &lt;= Tbase(1)) {
-          auto new_point = fx(x+step*(c_i-x));
-          //printf(&quot;Direction %i: optimal step changes energy by %e\n&quot;,(int) i,new_point.first - current_point.first);
-          if(new_point &lt; current_point) {
-            x += step*(c_i-x);
-            current_point = new_point;
-          }
+    Vector&lt;Tbase&gt; best;
+    Tbase best_value = 0;
+    for(Index k = 0; k &lt; n; k++) {
+      // The other weights, lambda, in terms of the full vector
+      std::vector&lt;Index&gt; others;
+      for(Index i = 0; i &lt; n; i++)
+        if(i != k) others.push_back(i);
+      Matrix&lt;Tbase&gt; H(n - 1, n - 1);
+      Vector&lt;Tbase&gt; g(n - 1);
+      for(Index i = 0; i &lt; n - 1; i++) {
+        const Index p = others[i];
+        g(i) = (db(p) - db(k)) + (A(p, k) - A(k, k));
+        for(Index j = 0; j &lt; n - 1; j++) {
+          const Index q = others[j];
+          H(i, j) = (A(p, q) - A(p, k)) - (A(k, q) - A(k, k));
         }
       }
-
-      Tbase dE = current_point - curval;
-      //printf(&quot;Macroiteration %i changed energy by %e\n&quot;, imacro, dE);
-
-      // Update in x
-      Vector&lt;Tbase&gt; dx = x - old_x;
-
-      // Repeat line search along this direction
-      Tbase step = optimal_step(dx, x);
-      // The direction is a difference of two points of the simplex,
-      // so it preserves their unit sum but not their signs: along it
-      // every coordinate whose component is negative falls, and once
-      // one has reached zero the next step carries it below. These
-      // weights multiply densities, and a negative one asks the
-      // extrapolation for a density no combination of the history can
-      // produce, so the step stops at the first coordinate to reach
-      // zero. ``optimal_step`` is the unconstrained minimiser of the
-      // quadratic along the direction and knows nothing of the
-      // bounds; the caller's own 0 &lt; step &lt;= 1 test bounds the
-      // length, not the feasibility.
-      for(Index i = 0; i &lt; dx.size(); i++)
-        if(dx(i) &lt; Tbase(0))
-          step = std::min(step, -x(i) / dx(i));
-      if(std::isnormal(step) and step &gt; Tbase(0) and step &lt;= Tbase(1)) {
-        auto new_point = fx(x+step*dx);
-        if(new_point &lt; current_point) {
-          x += step*dx;
-          //printf(&quot;Line search along dx changes energy by %e\n&quot;, new_point-current_point);
-          current_point = new_point;
-          dE = current_point - curval;
-        }
-      }
-      old_x = x;
-
-      if(dE &gt; -df_tol) {
-          exit_reason = AEDIISExit::converged;
-          exit_iterations = imacro;
-          exit_change = dE;
-        break;
-      } else if(imacro==max_iter-1) {
-          exit_reason = AEDIISExit::iteration_cap;
-          exit_iterations = imacro;
-          exit_change = dE;
-      }
-
-    }
-
-    // Handle the edge case where the last matrix has zero norm
-    if(x(0)==Tbase(0)) {
-      x.setZero();
-      x(0)=Tbase(1);
-      // Reset search directions
-      search_directions.setIdentity();
-      for(Index i=0; i&lt;b.size(); i++) {
-        Vector&lt;Tbase&gt; c_i(search_directions.col(i));
-        // x -&gt; (1-step)*x + step*c_i = x + step*(c_i-x)
-        Tbase step = optimal_step(c_i-x, x);
-        if(!std::isnormal(step))
-          continue;
-        if(step &gt; Tbase(0) and step &lt; Tbase(1)) {
-          auto new_point = fx(x+step*(c_i-x));
-          if(new_point &lt; current_point) {
-            x += step*(c_i-x);
-            current_point = new_point;
-          }
-        }
+      const Tbase start = db(k) + A(k, k) / Tbase(2);
+      const auto [lambda, value] = solve_polytope_qp&lt;Tbase&gt;(
+          H, g, start, {size_t(0)}, {size_t(n - 1)});
+      if(best.size() == 0 || value &lt; best_value) {
+        best_value = value;
+        best = Vector&lt;Tbase&gt;::Zero(n);
+        for(Index i = 0; i &lt; n - 1; i++)
+          best(others[i]) = std::max(Tbase(0), lambda(i));
+        best(k) = std::max(Tbase(0), Tbase(1) - best.sum());
       }
     }
-
-    //printf(&quot;Current energy %e\n&quot;,current_point);
-    //throw std::logic_error(&quot;Stop&quot;);
-
-    return {x, exit_iterations, exit_reason, exit_change};
+    return best / best.sum();
   }
   } // namespace HelperRoutines
 } // namespace OpenOrbitalOptimizer

@@ -29,16 +29,10 @@
 
 | Type | Name |
 | ---: | :--- |
-| struct | [**AEDIISResult**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult.md) &lt;class Tbase&gt;<br>_Minimised weights plus how the minimisation ended._  |
 | struct | [**AufbauFilling**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling.md) &lt;class Tbase&gt;<br> |
 | struct | [**BoundedOccupationStep**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep.md) &lt;class Tbase&gt;<br>_Result of_ `bounded_occupation_step` _._ |
 
 
-## Public Types
-
-| Type | Name |
-| ---: | :--- |
-| enum  | [**AEDIISExit**](#enum-aediisexit)  <br> |
 
 
 
@@ -63,7 +57,7 @@
 
 | Type | Name |
 | ---: | :--- |
-|  [**AEDIISResult**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult.md)&lt; Tbase &gt; | [**aediis\_weights**](#function-aediis_weights) (const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & b, const [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; Tbase &gt; & A) <br>_Calculate ADIIS weights by minimizing quadratic form._  |
+|  [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; | [**aediis\_weights**](#function-aediis_weights) (const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & b, const [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; Tbase &gt; & A) <br> |
 |  [**BoundedOccupationStep**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep.md)&lt; Tbase &gt; | [**bounded\_occupation\_step**](#function-bounded_occupation_step) (const [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; Tbase &gt; & H, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & energies, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & occupations, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & maximum\_occupations, const std::vector&lt; [**Index**](namespaceOpenOrbitalOptimizer.md#typedef-index) &gt; & types={}) <br> |
 |  std::pair&lt; T, T &gt; | [**cubic\_polynomial\_zeros**](#function-cubic_polynomial_zeros) (T a0, T a1, T a2, T a3) <br> |
 |  bool | [**enumerate\_cluster\_vertices**](#function-enumerate_cluster_vertices) (const std::vector&lt; Tbase &gt; & capacities, Tbase particles, Tbase total\_capacity, Tbase tol, size\_t max\_vertices, Emit && emit) <br> |
@@ -101,29 +95,6 @@
 
 
 
-## Public Types Documentation
-
-
-
-
-### enum AEDIISExit 
-
-```C++
-enum OpenOrbitalOptimizer::HelperRoutines::AEDIISExit {
-    trivial,
-    converged,
-    iteration_cap
-};
-```
-
-
-
-How the A/EDIIS weight minimisation finished. The caller logs this; the routine itself takes no log sink, which is what lets it live outside the solver. 
-
-
-        
-
-<hr>
 ## Public Functions Documentation
 
 
@@ -131,10 +102,9 @@ How the A/EDIIS weight minimisation finished. The caller logs this; the routine 
 
 ### function aediis\_weights 
 
-_Calculate ADIIS weights by minimizing quadratic form._ 
 ```C++
 template<class Tbase>
-AEDIISResult < Tbase > OpenOrbitalOptimizer::HelperRoutines::aediis_weights (
+Vector < Tbase > OpenOrbitalOptimizer::HelperRoutines::aediis_weights (
     const Vector < Tbase > & b,
     const Matrix < Tbase > & A
 ) 
@@ -142,6 +112,13 @@ AEDIISResult < Tbase > OpenOrbitalOptimizer::HelperRoutines::aediis_weights (
 
 
 
+A/EDIIS weights: the x that minimises 1/2 x^T A x + b^T x subject to x\_i &gt;= 0 and sum\_i x\_i = 1.
+
+
+One weight follows from the others, which leaves a problem that solve\_polytope\_qp handles. That routine starts from the point where the eliminated weight is one and finds a local minimum. A is often indefinite and there can be several, so every weight is eliminated in turn and the lowest result is taken. 
+
+
+        
 
 <hr>
 

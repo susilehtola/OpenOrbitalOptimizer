@@ -10,6 +10,7 @@
     <includes local="no">utility</includes>
     <includes local="no">vector</includes>
     <includedby refid="scfsolver_8hpp" local="yes">openorbitaloptimizer/scfsolver.hpp</includedby>
+    <includedby refid="simplex__weights_8hpp" local="yes">openorbitaloptimizer/simplex_weights.hpp</includedby>
     <incdepgraph>
       <node id="1">
         <label>openorbitaloptimizer/polytope_qp.hpp</label>
@@ -101,11 +102,19 @@
         <link refid="polytope__qp_8hpp"/>
         <childnode refid="2" relation="include">
         </childnode>
+        <childnode refid="4" relation="include">
+        </childnode>
       </node>
       <node id="2">
         <label>openorbitaloptimizer/scfsolver.hpp</label>
         <link refid="scfsolver_8hpp_source"/>
         <childnode refid="3" relation="include">
+        </childnode>
+      </node>
+      <node id="4">
+        <label>openorbitaloptimizer/simplex_weights.hpp</label>
+        <link refid="simplex__weights_8hpp_source"/>
+        <childnode refid="2" relation="include">
         </childnode>
       </node>
     </invincdepgraph>

@@ -16,7 +16,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7855" column="22" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7855" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7837" column="22" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7837" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a0861d3f50cfe733ea520f2499abdafc7" prot="public" static="no" mutable="no">
         <type>StepKind</type>
@@ -32,7 +32,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7857" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7857" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7839" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7839" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1aa2c930d1195daba7dd49bafab9036d37" prot="public" static="no" mutable="no">
         <type>size_t</type>
@@ -47,7 +47,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7858" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7858" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7840" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7840" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1adca1c0ddf38da88b096dbf7293a57bac" prot="public" static="no" mutable="no">
         <type>bool</type>
@@ -63,7 +63,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7862" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7862" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7844" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7844" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1ad15665ed6cc5da43fa963f7f2ed1b07a" prot="public" static="no" mutable="no">
         <type>bool</type>
@@ -79,7 +79,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7865" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7865" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7847" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7847" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a47515cf47e067be7222fbb4bd887a189" prot="public" static="no" mutable="no">
         <type>std::vector&lt; FockMatrix&lt; Torb &gt; &gt;</type>
@@ -94,7 +94,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7867" column="19" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7867" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7849" column="19" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7849" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a8b2e7660e43e9042aa8e313d85785607" prot="public" static="no" mutable="no">
         <type>int</type>
@@ -110,7 +110,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7869" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7869" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7851" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7851" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a7b09c71ecf5c8a7f8f546c7de529681b" prot="public" static="no" mutable="no">
         <type>size_t</type>
@@ -126,7 +126,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7873" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7873" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7855" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7855" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1ab21ad23ee5a5261203164e204305efe7" prot="public" static="no" mutable="no">
         <type>BurstWatch</type>
@@ -140,7 +140,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7874" column="18" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7874" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7856" column="18" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7856" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a5bba776e90fcda55e1a71b37eece2bc2" prot="public" static="no" mutable="no">
         <type>bool</type>
@@ -156,7 +156,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7879" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7879" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7861" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7861" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1ac5884df79545c0233c7721ebf880ba42" prot="public" static="no" mutable="no">
         <type>bool</type>
@@ -171,7 +171,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7880" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7880" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7862" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7862" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1aeef507447291275ea47c88ee6b0fa679" prot="public" static="no" mutable="no">
         <type>bool</type>
@@ -187,7 +187,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7883" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7883" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7865" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7865" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a2effb15c1c925482cae50af2cda47a65" prot="public" static="no" mutable="no">
         <type>bool</type>
@@ -203,7 +203,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7886" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7886" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7868" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7868" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1ada3760a6e6fcd30191ff01c39d90a5bb" prot="public" static="no" mutable="no">
         <type>size_t</type>
@@ -219,7 +219,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7895" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7895" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7877" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7877" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a06a11e99b2daf86f2604a0f2c4f8b50b" prot="public" static="no" mutable="no">
         <type>Tbase</type>
@@ -235,7 +235,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7900" column="13" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7900" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7882" column="13" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7882" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1ae57fb1bcb9802997c00df6e7b9eb74ca" prot="public" static="no" mutable="no">
         <type>Tbase</type>
@@ -250,7 +250,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7901" column="13" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7901" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7883" column="13" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7883" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a729a9c9e0bdd8381668a5f08857bb34a" prot="public" static="no" mutable="no">
         <type>std::map&lt; std::string, std::any &gt;</type>
@@ -265,7 +265,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7903" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7903" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7885" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7885" bodyend="-1"/>
       </memberdef>
     </sectiondef>
     <sectiondef kind="public-static-attrib">
@@ -282,7 +282,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7896" column="31" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7896" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7878" column="31" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7878" bodyend="-1"/>
       </memberdef>
     </sectiondef>
     <sectiondef kind="public-func">
@@ -299,7 +299,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7908" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7908" bodyend="7911"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7890" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7890" bodyend="7893"/>
       </memberdef>
       <memberdef kind="function" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1a22132fe0ed8726f26a61fc67ef37b372" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>StepKind</type>
@@ -322,7 +322,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7914" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7914" bodyend="7923"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7896" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7896" bodyend="7905"/>
       </memberdef>
     </sectiondef>
     <briefdescription>
@@ -347,7 +347,7 @@
         </childnode>
       </node>
     </collaborationgraph>
-    <location file="openorbitaloptimizer/scfsolver.hpp" line="7853" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7853" bodyend="7924"/>
+    <location file="openorbitaloptimizer/scfsolver.hpp" line="7835" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7835" bodyend="7906"/>
     <listofallmembers>
       <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1ab8be7a426e8d8e0149aaa4d61c5c04ac" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RunState</scope><name>allowed</name></member>
       <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState_1ab21ad23ee5a5261203164e204305efe7" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RunState</scope><name>burst</name></member>

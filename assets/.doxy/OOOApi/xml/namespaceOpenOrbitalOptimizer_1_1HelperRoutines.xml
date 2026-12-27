@@ -2,48 +2,8 @@
 <doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.18.0" xml:lang="en-US">
   <compounddef id="namespaceOpenOrbitalOptimizer_1_1HelperRoutines" kind="namespace" language="C++">
     <compoundname>OpenOrbitalOptimizer::HelperRoutines</compoundname>
-    <innerclass refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult" prot="public">OpenOrbitalOptimizer::HelperRoutines::AEDIISResult</innerclass>
     <innerclass refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling" prot="public">OpenOrbitalOptimizer::HelperRoutines::AufbauFilling</innerclass>
     <innerclass refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep" prot="public">OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep</innerclass>
-    <sectiondef kind="enum">
-      <memberdef kind="enum" id="simplex__weights_8hpp_1acd24a90d4f59dbddfde30402be9cff0b" prot="public" static="no" strong="yes">
-        <type></type>
-        <name>AEDIISExit</name>
-        <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::AEDIISExit</qualifiedname>
-        <enumvalue id="simplex__weights_8hpp_1acd24a90d4f59dbddfde30402be9cff0ba156ecc15f503372b5497d5150ab68b03" prot="public">
-          <name>trivial</name>
-          <briefdescription>
-<para>One entry, nothing to optimise. </para>
-          </briefdescription>
-          <detaileddescription>
-          </detaileddescription>
-        </enumvalue>
-        <enumvalue id="simplex__weights_8hpp_1acd24a90d4f59dbddfde30402be9cff0ba7de33615d7fbc1cb7bc608d12f1993d2" prot="public">
-          <name>converged</name>
-          <briefdescription>
-          </briefdescription>
-          <detaileddescription>
-<para>A macroiteration improved the target by less than the tolerance. </para>
-          </detaileddescription>
-        </enumvalue>
-        <enumvalue id="simplex__weights_8hpp_1acd24a90d4f59dbddfde30402be9cff0ba62922caac3e1f4285efbc93bcb32b397" prot="public">
-          <name>iteration_cap</name>
-          <briefdescription>
-<para>Ran out of macroiterations first. </para>
-          </briefdescription>
-          <detaileddescription>
-          </detaileddescription>
-        </enumvalue>
-        <briefdescription>
-        </briefdescription>
-        <detaileddescription>
-<para>How the A/EDIIS weight minimisation finished. The caller logs this; the routine itself takes no log sink, which is what lets it live outside the solver. </para>
-        </detaileddescription>
-        <inbodydescription>
-        </inbodydescription>
-        <location file="openorbitaloptimizer/simplex_weights.hpp" line="28" column="3" bodyfile="openorbitaloptimizer/simplex_weights.hpp" bodystart="28" bodyend="33"/>
-      </memberdef>
-    </sectiondef>
     <sectiondef kind="func">
       <memberdef kind="function" id="occupation__newton_8hpp_1a762acf888c062462119378e2d00e06e2" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
@@ -299,14 +259,14 @@
         </inbodydescription>
         <location file="openorbitaloptimizer/scfsolver.hpp" line="109" column="7" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="109" bodyend="114"/>
       </memberdef>
-      <memberdef kind="function" id="simplex__weights_8hpp_1a1079d36ece0583692abe67112492117f" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+      <memberdef kind="function" id="simplex__weights_8hpp_1ac2a63ce38680f08e0b9885deef694fae" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
           <param>
             <type>class Tbase</type>
           </param>
         </templateparamlist>
-        <type><ref refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult" kindref="compound">AEDIISResult</ref>&lt; Tbase &gt;</type>
-        <definition>AEDIISResult&lt; Tbase &gt; OpenOrbitalOptimizer::HelperRoutines::aediis_weights</definition>
+        <type><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt;</type>
+        <definition>Vector&lt; Tbase &gt; OpenOrbitalOptimizer::HelperRoutines::aediis_weights</definition>
         <argsstring>(const Vector&lt; Tbase &gt; &amp;b, const Matrix&lt; Tbase &gt; &amp;A)</argsstring>
         <name>aediis_weights</name>
         <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::aediis_weights</qualifiedname>
@@ -319,16 +279,14 @@
           <declname>A</declname>
         </param>
         <briefdescription>
-<para>Calculate ADIIS weights by minimizing quadratic form. </para>
         </briefdescription>
         <detaileddescription>
+<para>A/EDIIS weights: the x that minimises 1/2 x^T A x + b^T x subject to x_i &gt;= 0 and sum_i x_i = 1.</para>
+<para>One weight follows from the others, which leaves a problem that solve_polytope_qp handles. That routine starts from the point where the eliminated weight is one and finds a local minimum. A is often indefinite and there can be several, so every weight is eliminated in turn and the lowest result is taken. </para>
         </detaileddescription>
         <inbodydescription>
-<para>Make initial guesses for parameters</para>
-<para><ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix</ref> of search directions</para>
-<para>Evaluate initial point</para>
         </inbodydescription>
-        <location file="openorbitaloptimizer/simplex_weights.hpp" line="46" column="16" bodyfile="openorbitaloptimizer/simplex_weights.hpp" bodystart="46" bodyend="203"/>
+        <location file="openorbitaloptimizer/simplex_weights.hpp" line="31" column="10" bodyfile="openorbitaloptimizer/simplex_weights.hpp" bodystart="31" bodyend="72"/>
       </memberdef>
       <memberdef kind="function" id="skeletons_8hpp_1a55d6496ba3d7277cebd4fab6e52f9772" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>

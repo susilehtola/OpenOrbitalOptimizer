@@ -71,7 +71,6 @@
 
 ## e
 
-* **exit** ([**OpenOrbitalOptimizer::HelperRoutines::AEDIISResult**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult.md))
 * **error\_norm\_** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
 * **eps** ([**OpenOrbitalOptimizer::SCFSolver::BurstWatch**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch.md), [**OpenOrbitalOptimizer::SCFSolver::KktStepStart**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktStepStart.md), [**OpenOrbitalOptimizer::SCFSolver::PseudoCanonCache**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1PseudoCanonCache.md), [**OpenOrbitalOptimizer::SCFSolver::RotationStepContext**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext.md))
 * **entry\_energy** ([**OpenOrbitalOptimizer::SCFSolver::KktRefinement**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1KktRefinement.md))
@@ -84,7 +83,6 @@
 
 ## f
 
-* **final\_change** ([**OpenOrbitalOptimizer::HelperRoutines::AEDIISResult**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult.md))
 * **found** ([**OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep.md))
 * **fermi\_level\_error\_** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
 * **fixed\_number\_of\_particles\_per\_block\_** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
@@ -158,7 +156,6 @@
 
 ## m
 
-* **macroiterations** ([**OpenOrbitalOptimizer::HelperRoutines::AEDIISResult**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult.md))
 * **max\_oda\_refits\_** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
 * **maximum\_history\_length\_** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
 * **maximum\_iterations\_** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
@@ -282,7 +279,6 @@
 
 ## w
 
-* **weights** ([**OpenOrbitalOptimizer::HelperRoutines::AEDIISResult**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult.md))
 * **writable** ([**OpenOrbitalOptimizer::SCFSolver::OptionInfo**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1OptionInfo.md))
 * **W** ([**OpenOrbitalOptimizer::SCFSolver::ARHModel**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel.md))
 * **writable\_** ([**OpenOrbitalOptimizer::SCFSolver::SettingBase**](classOpenOrbitalOptimizer_1_1SCFSolver_1_1SettingBase.md))

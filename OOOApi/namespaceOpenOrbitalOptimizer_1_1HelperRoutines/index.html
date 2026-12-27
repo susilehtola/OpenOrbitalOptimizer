@@ -974,17 +974,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#public-types" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Public Types
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#public-functions" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -992,34 +981,6 @@
       
     </span>
   </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#public-types-documentation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Public Types Documentation
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Public Types Documentation">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#enum-aediisexit" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        enum AEDIISExit
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -1180,30 +1141,11 @@
 <tbody>
 <tr>
 <td style="text-align: right;">struct</td>
-<td style="text-align: left;"><a href="../structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult/"><strong>AEDIISResult</strong></a> &lt;class Tbase&gt;<br><em>Minimised weights plus how the minimisation ended.</em></td>
-</tr>
-<tr>
-<td style="text-align: right;">struct</td>
 <td style="text-align: left;"><a href="../structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling/"><strong>AufbauFilling</strong></a> &lt;class Tbase&gt;<br></td>
 </tr>
 <tr>
 <td style="text-align: right;">struct</td>
 <td style="text-align: left;"><a href="../structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep/"><strong>BoundedOccupationStep</strong></a> &lt;class Tbase&gt;<br><em>Result of</em> <code>bounded_occupation_step</code> <em>.</em></td>
-</tr>
-</tbody>
-</table>
-<h2 id="public-types">Public Types</h2>
-<table>
-<thead>
-<tr>
-<th style="text-align: right;">Type</th>
-<th style="text-align: left;">Name</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align: right;">enum</td>
-<td style="text-align: left;"><a href="#enum-aediisexit"><strong>AEDIISExit</strong></a>  <br></td>
 </tr>
 </tbody>
 </table>
@@ -1217,8 +1159,8 @@
 </thead>
 <tbody>
 <tr>
-<td style="text-align: right;"><a href="../structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AEDIISResult/"><strong>AEDIISResult</strong></a>&lt; Tbase &gt;</td>
-<td style="text-align: left;"><a href="#function-aediis_weights"><strong>aediis_weights</strong></a> (const <a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt; &amp; b, const <a href="../namespaceOpenOrbitalOptimizer/#typedef-matrix"><strong>Matrix</strong></a>&lt; Tbase &gt; &amp; A) <br><em>Calculate ADIIS weights by minimizing quadratic form.</em></td>
+<td style="text-align: right;"><a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt;</td>
+<td style="text-align: left;"><a href="#function-aediis_weights"><strong>aediis_weights</strong></a> (const <a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt; &amp; b, const <a href="../namespaceOpenOrbitalOptimizer/#typedef-matrix"><strong>Matrix</strong></a>&lt; Tbase &gt; &amp; A) <br></td>
 </tr>
 <tr>
 <td style="text-align: right;"><a href="../structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep/"><strong>BoundedOccupationStep</strong></a>&lt; Tbase &gt;</td>
@@ -1258,25 +1200,16 @@
 </tr>
 </tbody>
 </table>
-<h2 id="public-types-documentation">Public Types Documentation</h2>
-<h3 id="enum-aediisexit">enum AEDIISExit</h3>
-<pre><code class="language-C++">enum OpenOrbitalOptimizer::HelperRoutines::AEDIISExit {
-    trivial,
-    converged,
-    iteration_cap
-};
-</code></pre>
-<p>How the A/EDIIS weight minimisation finished. The caller logs this; the routine itself takes no log sink, which is what lets it live outside the solver. </p>
-<hr>
 <h2 id="public-functions-documentation">Public Functions Documentation</h2>
 <h3 id="function-aediis_weights">function aediis_weights</h3>
-<p><em>Calculate ADIIS weights by minimizing quadratic form.</em> </p>
 <pre><code class="language-C++">template&lt;class Tbase&gt;
-AEDIISResult &lt; Tbase &gt; OpenOrbitalOptimizer::HelperRoutines::aediis_weights (
+Vector &lt; Tbase &gt; OpenOrbitalOptimizer::HelperRoutines::aediis_weights (
     const Vector &lt; Tbase &gt; &amp; b,
     const Matrix &lt; Tbase &gt; &amp; A
 ) 
 </code></pre>
+<p>A/EDIIS weights: the x that minimises 1/2 x^T A x + b^T x subject to x_i &gt;= 0 and sum_i x_i = 1.</p>
+<p>One weight follows from the others, which leaves a problem that solve_polytope_qp handles. That routine starts from the point where the eliminated weight is one and finds a local minimum. A is often indefinite and there can be several, so every weight is eliminated in turn and the lowest result is taken. </p>
 <hr>
 
 <h3 id="function-bounded_occupation_step">function bounded_occupation_step</h3>

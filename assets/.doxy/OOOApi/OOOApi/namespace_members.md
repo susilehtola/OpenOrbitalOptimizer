@@ -5,7 +5,6 @@
 
 ## a
 
-* **AEDIISExit** ([**OpenOrbitalOptimizer::HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md))
 * **aediis\_weights** ([**OpenOrbitalOptimizer::HelperRoutines**](namespaceOpenOrbitalOptimizer_1_1HelperRoutines.md))
 * **apply\_expm\_antihermitian\_lowrank** ([**OpenOrbitalOptimizer**](namespaceOpenOrbitalOptimizer.md))
 

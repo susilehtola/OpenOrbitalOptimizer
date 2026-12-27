@@ -1395,21 +1395,6 @@ namespace OpenOrbitalOptimizer {
       return weights;
     }
 
-    Vector<Tbase> aediis_weights(const Vector<Tbase> & b, const Matrix<Tbase> & A) const {
-      const auto result = HelperRoutines::aediis_weights(b, A);
-      switch(result.exit) {
-      case HelperRoutines::AEDIISExit::converged:
-        log_(10, "A/EDIIS weights converged in %i macroiterations\n",(int) result.macroiterations);
-        break;
-      case HelperRoutines::AEDIISExit::iteration_cap:
-        log_(10, "A/EDIIS weights did not converge in %i macroiterations, dE=%e\n", (int) result.macroiterations, (double) (result.final_change));
-        break;
-      case HelperRoutines::AEDIISExit::trivial:
-        break;
-      }
-      return result.weights;
-    }
-
     Vector<Tbase> adiis_linear_term() const {
       // 2 * (tr(D_i F_0) - tr(D_0 F_0)) per history entry -- both
       // primitives live in trace_DF_cache_ and are shared with the
@@ -1485,11 +1470,11 @@ namespace OpenOrbitalOptimizer {
     }
 
     Vector<Tbase> adiis_weights() const {
-      return aediis_weights(adiis_linear_term(), adiis_quadratic_term());
+      return HelperRoutines::aediis_weights<Tbase>(adiis_linear_term(), adiis_quadratic_term());
     }
 
     Vector<Tbase> ediis_weights() const {
-      return aediis_weights(ediis_linear_term(), ediis_quadratic_term());
+      return HelperRoutines::aediis_weights<Tbase>(ediis_linear_term(), ediis_quadratic_term());
     }
 
     std::tuple<Vector<Tbase>,std::string> minimal_error_sampling_algorithm_weights(Tbase aediis_coeff) const {
