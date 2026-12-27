@@ -198,7 +198,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="61" column="15" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="61" bodyend="78"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="61" column="15" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="61" bodyend="88"/>
       </memberdef>
       <memberdef kind="function" id="scfsolver_8hpp_1a0f476e270a1f74bd790d9a8a6579b199" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
@@ -224,7 +224,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="98" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="98" bodyend="104"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="108" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="108" bodyend="114"/>
       </memberdef>
       <memberdef kind="function" id="scfsolver_8hpp_1a3a581e51e81ad5eb935f477ac4f14e4e" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
@@ -257,7 +257,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="109" column="7" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="109" bodyend="114"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="119" column="7" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="119" bodyend="124"/>
       </memberdef>
       <memberdef kind="function" id="simplex__weights_8hpp_1ac2a63ce38680f08e0b9885deef694fae" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
