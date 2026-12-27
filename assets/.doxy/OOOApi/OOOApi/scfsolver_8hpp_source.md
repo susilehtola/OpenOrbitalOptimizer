@@ -1060,23 +1060,33 @@ namespace OpenOrbitalOptimizer {
 
     Tbase compute_noise_floor() const {
       const Tbase eps = std::numeric_limits<Tbase>::epsilon();
-      std::vector<Matrix<Torb>> mock(number_of_blocks_);
+      // Real and imaginary parts are separate elements of the vector
+      const Tbase components =
+        Eigen::NumTraits<Torb>::IsComplex ? Tbase(2) : Tbase(1);
+      Tbase squares = 0, absolute = 0, largest = 0, elements = 0;
       for(size_t iblock=0; iblock<number_of_blocks_; iblock++) {
         if(empty_block(iblock))
           continue;
-        auto F = get_fock_matrix_block(0, iblock);
-        Index n = F.rows();
-        Tbase per_elem = eps * F.norm();
-        Torb seed;
-        if constexpr (Eigen::NumTraits<Torb>::IsComplex)
-          // Load both real and imag halves of vectorise_real_imag so
-          // the clamp is not looser for complex than for real.
-          seed = Torb(per_elem, per_elem);
-        else
-          seed = Torb(per_elem);
-        mock[iblock] = Matrix<Torb>::Constant(n, n, seed);
+        const Tbase size = Tbase(get_fock_matrix_block(0, iblock).rows());
+        const Tbase element = eps * get_fock_matrix_block(0, iblock).norm();
+        const auto occupations = get_orbital_occupation_block(0, iblock);
+        const Tbase occupied =
+          Tbase((occupations.array() > Tbase(0)).count());
+        const Tbase square = components * 2 * element * element
+          * occupations.squaredNorm();
+        const Tbase nonzero = components * occupied * (2 * size - occupied);
+        elements += components * size * size;
+        squares += square;
+        absolute += std::sqrt(square * nonzero);
+        largest = std::max(largest, element
+          * occupations.template lpNorm<Eigen::Infinity>());
       }
-      return norm(vectorise(mock));
+      const std::string kind = error_norm_;
+      if(elements == Tbase(0)) return 0;
+      if(kind == "rms") return std::sqrt(squares / elements);
+      if(kind == "inf") return largest;
+      if(kind == "1") return absolute;
+      return std::sqrt(squares);
     }
 
     Tbase effective_convergence_threshold_() const {
@@ -1109,11 +1119,23 @@ namespace OpenOrbitalOptimizer {
       auto larger = [negligible](Tbase a, Tbase b) {
         return a > negligible && a > Tbase(1.1) * b;
       };
-      if(larger(orbital, orbital_now)) return false;
+      // A converged orbital gradient has to stay converged, or two entries
+      // on either side of the threshold could replace each other forever
+      const Tbase threshold = effective_convergence_threshold_();
+      if(larger(orbital, orbital_now)
+         || (orbital_now <= threshold && orbital > threshold))
+        return false;
       const Tbase occupation = fermi_level_error(newest);
       const Tbase occupation_now = fermi_level_error();
-      if(larger(occupation, occupation_now)) return false;
-      const bool better = smaller(orbital, orbital_now)
+      // The occupations may get slightly worse when the orbital gradient
+      // converges, since relaxing the orbitals shifts their energies. The
+      // limit is the one in finish_converged_, below which the occupations
+      // are not worth another damping step.
+      const bool converges = orbital_now > threshold && orbital <= threshold;
+      if(larger(occupation, occupation_now)
+         && !(converges && occupation <= std::sqrt(minimum_useful_descent_())))
+        return false;
+      const bool better = converges || smaller(orbital, orbital_now)
         || smaller(occupation, occupation_now);
       if(better)
         log_(5, "Energies are equal to within %e: continuing from the new"
@@ -3417,8 +3439,12 @@ namespace OpenOrbitalOptimizer {
             break;
           }
 
-          const bool energies_equal =
-            std::abs(E_t - ctx.E_ref) <= minimum_useful_descent_();
+          // A rise smaller than the change that the initial slope stands
+          // for is not taken for noise. The step may then have reached a
+          // maximum, where the gradient is small as well.
+          const Tbase dE = E_t - ctx.E_ref;
+          const bool energies_equal = std::abs(dE) <= minimum_useful_descent_()
+            && !(dE > 0 && dE < t * std::abs(slope_0));
           if(energies_equal && d_occ.size() == 0 && diis_error_norm()
              <= effective_convergence_threshold_() / Tbase(10))
             return false;
@@ -3432,9 +3458,11 @@ namespace OpenOrbitalOptimizer {
                              /*need_g_occ=*/d_occ.size() > 0);
           Tbase slope_t = joint_slope_(ctx, d, g_t, d_occ, g_occ_t);
 
-          // Entries of lower energy have been offered already
+          // Entries of lower energy have been offered already. A step
+          // that moves occupations can improve them alone, so there the
+          // decision is left to add_entry.
           if(energies_equal && E_t >= ctx.E_ref
-             && g_t.norm() < Tbase(0.9) * ctx.g.norm()
+             && (d_occ.size() > 0 || g_t.norm() < Tbase(0.9) * ctx.g.norm())
              && add_entry(trial_result.first, trial_result.second)) {
             log_(5, "%s: accepted on the gradient, %e -> %e.\n",
                  tag, (double) ctx.g.norm(), (double) g_t.norm());
@@ -3460,35 +3488,36 @@ namespace OpenOrbitalOptimizer {
 
           if(t <= t_floor) break;
 
-          // Predict next t from the cubic Hermite fit on [0, t] with
-          // E(0) = E_ref, E'(0) = slope_0, E(t) = E_t, E'(t) = slope_t.
-          Tbase t_next = t * Tbase(1)/Tbase(2);
-          try {
-            auto cubic = HelperRoutines::fit_cubic_polynomial_with_derivatives<Tbase>(
-                ctx.E_ref, slope_0, t, E_t, slope_t);
-            Tbase a2 = std::get<2>(cubic);
-            Tbase a3 = std::get<3>(cubic);
-            auto roots = HelperRoutines::cubic_polynomial_zeros<Tbase>(
-                std::get<0>(cubic), std::get<1>(cubic), a2, a3);
-            Tbase t_star = std::numeric_limits<Tbase>::quiet_NaN();
-            for(Tbase r : {roots.first, roots.second}) {
-              if(!(r > 0 && r < t)) continue;
-              if(2*a2 + 6*a3*r > 0) { t_star = r; break; }
-            }
-            if(std::isfinite(t_star) && t_star > 0 && t_star < t) {
-              t_next = t_star;
-              log_(5, "%s: cubic Hermite predicts t = %e (in [0, %e]).\n",
-                     tag, (double) (t_next), (double) (t));
-            }
-          } catch(const std::logic_error &) {
-            // Cubic derivative has no real roots; fall through to halving.
-          }
+          Tbase t_next = t / Tbase(2);
           if(energies_equal) {
             if(std::abs(slope_t) <= std::abs(slope_0) / Tbase(10)) break;
             t_next = slope_t > 0 ? t * slope_0 / (slope_0 - slope_t)
                                  : t / Tbase(2);
             log_(5, "%s: slopes %e and %e predict t = %e.\n", tag,
                  (double) slope_0, (double) slope_t, (double) t_next);
+          } else {
+            // Predict next t from the cubic Hermite fit on [0, t] with
+            // E(0) = E_ref, E'(0) = slope_0, E(t) = E_t, E'(t) = slope_t.
+            try {
+              auto cubic = HelperRoutines::fit_cubic_polynomial_with_derivatives<Tbase>(
+                  ctx.E_ref, slope_0, t, E_t, slope_t);
+              Tbase a2 = std::get<2>(cubic);
+              Tbase a3 = std::get<3>(cubic);
+              auto roots = HelperRoutines::cubic_polynomial_zeros<Tbase>(
+                  std::get<0>(cubic), std::get<1>(cubic), a2, a3);
+              Tbase t_star = std::numeric_limits<Tbase>::quiet_NaN();
+              for(Tbase r : {roots.first, roots.second}) {
+                if(!(r > 0 && r < t)) continue;
+                if(2*a2 + 6*a3*r > 0) { t_star = r; break; }
+              }
+              if(std::isfinite(t_star) && t_star > 0 && t_star < t) {
+                t_next = t_star;
+                log_(5, "%s: cubic Hermite predicts t = %e (in [0, %e]).\n",
+                       tag, (double) (t_next), (double) (t));
+              }
+            } catch(const std::logic_error &) {
+              // Cubic derivative has no real roots; fall through to halving.
+            }
           }
           if(t_next < t_floor) t_next = t_floor;
           if(t_next >= t)      t_next = t * Tbase(1)/Tbase(2);  // ensure progress
@@ -6534,6 +6563,17 @@ namespace OpenOrbitalOptimizer {
       return false;
     }
 
+    void report_energy_() const {
+      if(converged()) {
+        log_(1, "Converged to energy % .10f!\n", (double) (get_energy()));
+      } else {
+        log_(1, "Settled at energy % .10f with the gradient at %e, against"
+                " a threshold of %e.\n",
+             (double) get_energy(), (double) diis_error_norm(),
+             (double) effective_convergence_threshold_());
+      }
+    }
+
     LoopAction finish_converged_(RunState & rs) {
       // The iterate is a mixed density, whose natural occupations
       // are only Aufbau up to the residual mixing. Report the
@@ -6605,14 +6645,7 @@ namespace OpenOrbitalOptimizer {
       // occupations 0.13 outside the Fermi-level window as
       // converged. The settled occupations are worth having; the
       // claim about the gradient is what gives.
-      if(converged()) {
-        log_(1, "Converged to energy % .10f!\n", (double) (get_energy()));
-      } else {
-        log_(1, "Settled at energy % .10f. The occupation cleanup left"
-                " the gradient at %e, against a threshold of %e.\n",
-             (double) get_energy(), (double) diis_error_norm(),
-             (double) effective_convergence_threshold_());
-      }
+      report_energy_();
 
       announce_step_(rs, "Converged");
       return LoopAction::Stop;
@@ -7733,8 +7766,10 @@ namespace OpenOrbitalOptimizer {
       // and the occupations still want settling either way. The guard
       // is set to whatever we are now claiming, so an accepted swap
       // cannot cost a convergence just recovered.
-      if(rs.stopped_on_stall)
+      if(rs.stopped_on_stall) {
         aufbau_cleanup_step(rs.allowed, /*must_stay_converged=*/converged());
+        report_energy_();
+      }
     }
 
     DensityMatrix<Torb, Tbase> get_solution(size_t ihist=0) const {
