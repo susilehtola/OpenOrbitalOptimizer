@@ -156,6 +156,12 @@ template <class T> void check_start_at_bound() {
   REQUIRE(result.pins.size() == 1);
   REQUIRE(result.step(2) == T(0));
   REQUIRE(std::abs(result.step(0) - T(0.1)) <= tolerance<T>());
+
+  // With only one other orbital nothing can move.
+  const auto stuck = bounded_occupation_step<T>(
+      Matrix<T>::Identity(2, 2), eps.tail(2), n.tail(2), n_max.tail(2));
+  REQUIRE(!stuck.found);
+  REQUIRE(stuck.step.norm() == T(0));
 }
 
 /// Orbitals that sink in energy as they fill up. At equal energies the
@@ -168,19 +174,52 @@ template <class T> void check_no_step_uphill() {
   n << T(0.8), T(0.2);
   REQUIRE(!bounded_occupation_step<T>(H, eps, n, n_max).found);
 
-  // The third orbital empties on the way. What is left then has a maximum,
-  // so the step ends there. Going on to it would give back 0.018.
+  // Neither a common shift of the energies nor an empty orbital far above
+  // them changes that.
+  for (T shift : {T(-10200), T(-500), T(500)}) {
+    const Vector<T> shifted = eps.array() + shift;
+    REQUIRE(!bounded_occupation_step<T>(H, shifted, n, n_max).found);
+  }
   Matrix<T> H3 = Matrix<T>::Zero(3, 3);
   H3.diagonal() << T(-0.4), T(-0.4), T(2);
   Vector<T> eps3(3), n3(3);
-  const Vector<T> n3_max = Vector<T>::Ones(3);
-  eps3 << T(-0.3), T(-0.1), T(1);
-  n3 << T(0.5), T(0.4), T(0.1);
-  const auto result = bounded_occupation_step<T>(H3, eps3, n3, n3_max);
-  const T change = eps3.dot(result.step)
-    + result.step.dot(H3 * result.step) / T(2);
+  eps3 << T(-0.001), T(0.001), T(500);
+  n3 << T(0.5025), T(0.497499), T(0.000001);
+  REQUIRE(!bounded_occupation_step<T>(H3, eps3, n3, Vector<T>::Ones(3)).found);
+}
+
+/// A saddle point: the energy falls along the step as a whole, but one of
+/// two particle types, or one pair of orbitals of a single type, climbs to
+/// its maximum.
+template <class T> void check_no_step_to_saddle_point() {
+  Matrix<T> H = Matrix<T>::Zero(4, 4);
+  H.diagonal() << T(1), T(1), T(-0.4), T(-0.4);
+  Vector<T> eps(4), n(4);
+  eps << T(-0.2236), T(0.2236), T(-0.12), T(0.12);
+  n << T(0.2764), T(0.7236), T(0.8), T(0.2);
+  const Vector<T> n_max = Vector<T>::Ones(4);
+  REQUIRE(!bounded_occupation_step<T>(H, eps, n, n_max, {0, 0, 1, 1}).found);
+  REQUIRE(!bounded_occupation_step<T>(H, eps, n, n_max).found);
+}
+
+/// Two coupled types whose energy has a minimum, although the energy of
+/// the second one rises on the way there. The step has to be taken.
+template <class T> void check_type_may_climb_to_minimum() {
+  Matrix<T> H = Matrix<T>::Identity(4, 4);
+  H(0, 2) = H(2, 0) = H(1, 3) = H(3, 1) = T(0.9);
+  Vector<T> eps(4), n(4);
+  eps << T(-0.1), T(0.1), T(-0.05), T(0.05);
+  n << T(0.4), T(0.6), T(0.5), T(0.5);
+  const auto result = bounded_occupation_step<T>(
+      H, eps, n, Vector<T>::Ones(4), {0, 0, 1, 1});
   REQUIRE(result.found);
-  REQUIRE(change < T(-0.1));
+  REQUIRE(eps(2) * result.step(2) + eps(3) * result.step(3) > T(0.01));
+  const T change = eps.dot(result.step)
+    + result.step.dot(H * result.step) / T(2);
+  REQUIRE(change < T(-0.001));
+  const Vector<T> after = eps + H * result.step;
+  REQUIRE(std::abs(after(0) - after(1)) <= T(10) * tolerance<T>());
+  REQUIRE(std::abs(after(2) - after(3)) <= T(10) * tolerance<T>());
 }
 
 /// Nothing to transfer between, or input that is not finite. Whatever is
@@ -243,6 +282,8 @@ template <class T> void check_all(const char * label) {
   check_two_types<T>();
   check_no_step<T>();
   check_no_step_uphill<T>();
+  check_no_step_to_saddle_point<T>();
+  check_type_may_climb_to_minimum<T>();
   check_rank_one<T>();
 }
 

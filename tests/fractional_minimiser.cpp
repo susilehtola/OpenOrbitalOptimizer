@@ -8,8 +8,8 @@
 
 // Runs the solver on energies whose minimum is known exactly and has
 // fractional occupations; see FractionalMinimum in model_energies.hpp. A
-// converged run has to end there. Two smaller models check how the run
-// ends when the occupations are what is left to settle.
+// converged run has to end there. Smaller models check how the run ends
+// when the occupations are what is left to settle.
 
 #include <openorbitaloptimizer/scfsolver.hpp>
 
@@ -313,6 +313,52 @@ void check_small_gain_keeps_convergence() {
   REQUIRE(s.converged());
 }
 
+/// Two particle types that do not interact. The orbitals of the first
+/// repel their own particles and share them; those of the second attract
+/// them, so that equal orbital energies are a maximum there. The descent of
+/// the first type may not hide the climb of the second.
+void check_shared_and_whole_fillings() {
+  const double shared = 4.5e-3, whole = 1.5e-3;
+  Vector<double> side(6);
+  side << -1, -1, -1, 1, 1, 1;
+  const FockBuilder<double, double> fock =
+    [&](const DensityMatrix<double, double> & dm) {
+      std::vector<Matrix<double>> F(2);
+      double E = 0.0;
+      for (int t = 0; t < 2; ++t) {
+        F[t] = dm.first[t] * dm.second[t].asDiagonal()
+               * dm.first[t].transpose();
+        const Vector<double> d = F[t].diagonal();
+        E += 0.5 * (F[t].squaredNorm() - d.squaredNorm());
+        if (t == 0) {
+          const Vector<double> x = d.array() - 0.5;
+          E += shared * side.dot(d) + 0.05 * x.squaredNorm();
+          F[t].diagonal() = shared * side + 0.1 * x;
+        } else {
+          E += whole * side.dot(d) - 0.2 * d.squaredNorm();
+          F[t].diagonal() = whole * side - 0.4 * d;
+        }
+      }
+      return FockBuilderReturn<double, double>(E, F);
+    };
+  const double exact = -30.0 * shared * shared - 3.0 * whole - 0.6;
+  for (const char * methods : {"ODA + LBFGS", "ODA + CG", "ODA + ARH"}) {
+    SCFSolver<double, double> s(IndexVector::Ones(2), Vector<double>::Ones(2),
+                                Vector<double>::Constant(2, 3.0), fock,
+                                {"shared", "whole"});
+    s.set(std::string("verbosity"), 0);
+    s.set(std::string("methods"), std::string(methods));
+    s.initialize_with_orbitals(
+        {Matrix<double>::Identity(6, 6), Matrix<double>::Identity(6, 6)},
+        {Vector<double>::Constant(6, 0.5), 0.5 - 0.005 * side.array()});
+    s.run();
+    std::printf("  shared and whole fillings, %s: %.3e above the minimum\n",
+                methods, s.get_energy() - exact);
+    REQUIRE(s.converged());
+    REQUIRE(std::abs(s.get_energy() - exact) < 1e-8);
+  }
+}
+
 }  // namespace
 
 int main() {
@@ -322,6 +368,7 @@ int main() {
   check_diis_stands_down();
   check_wide_shell_is_divided_fully();
   check_small_gain_keeps_convergence();
+  check_shared_and_whole_fillings();
   if (ooo_test::failures) {
     std::printf("%d check(s) failed\n", ooo_test::failures);
     return 1;

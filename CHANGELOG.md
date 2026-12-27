@@ -539,9 +539,9 @@
       the earlier run.
     - L-BFGS drops earlier steps whose gradient change is almost
       perpendicular to them. They only added noise to the model.
-* The refinement of partial occupations no longer steps uphill in energy
-  if orbitals sink as they fill up. Equal orbital energies then belong to
-  a maximum. It leaves such shells to the optimal-damping step.
+* The refinement of partial occupations no longer moves to a maximum or a
+  saddle point of the energy, where orbitals have equal energies but sink
+  as they fill up. It leaves such shells to the optimal-damping step.
 * The model minimisation of the optimal-damping step
   (``solve_polytope_qp``) reaches the minimum also when the model has no
   curvature in some or all directions. It stopped early, in the worst

@@ -37,6 +37,40 @@ namespace OpenOrbitalOptimizer {
     std::vector<Pin> pins;
   };
 
+  /// Whether the energy curves upward along every transfer of particles
+  /// between orbitals of the same type, so that occupations at which each
+  /// type has a common orbital energy belong to a minimum. ``H`` is the
+  /// symmetric matrix of second derivatives by the occupations, and
+  /// ``types`` is as in ``bounded_occupation_step``.
+  template <class Tbase>
+  bool transfers_have_positive_curvature(const Matrix<Tbase> & H,
+                                         const std::vector<Index> & types) {
+    const Index n = H.rows();
+    if(!H.allFinite()) return false;
+    // Orthonormal basis of the transfers: the contrasts between an orbital
+    // and the mean of those of its type before it.
+    Matrix<Tbase> basis = Matrix<Tbase>::Zero(n, n);
+    Index ntransfers = 0;
+    for(Index k = 0; k < n; k++) {
+      std::vector<Index> before;
+      for(Index l = 0; l < k; l++)
+        if(types.empty() || types[l] == types[k]) before.push_back(l);
+      if(before.empty()) continue;
+      const Tbase m = Tbase(before.size());
+      const Tbase scale = std::sqrt(m / (m + Tbase(1)));
+      for(Index l : before) basis(l, ntransfers) = -scale / m;
+      basis(k, ntransfers++) = scale;
+    }
+    if(ntransfers == 0) return true;
+    const auto transfers = basis.leftCols(ntransfers);
+    const Matrix<Tbase> reduced = transfers.transpose() * H * transfers;
+    const Eigen::SelfAdjointEigenSolver<Matrix<Tbase>> es(
+        reduced, Eigen::EigenvaluesOnly);
+    return es.info() == Eigen::Success
+      && es.eigenvalues()(0) > Tbase(100)
+           * std::numeric_limits<Tbase>::epsilon() * H.norm();
+  }
+
   /// Newton step to occupations at which the orbitals share a chemical
   /// potential, within the bounds on each occupation. ``H`` holds the
   /// derivatives of the orbital energies by the occupations.
@@ -71,8 +105,9 @@ namespace OpenOrbitalOptimizer {
   /// indefinitely, creeping toward a bound it never reaches.
   ///
   /// A common chemical potential can also belong to a maximum of the
-  /// energy, or to a saddle point. The walk ends before a step that goes
-  /// uphill, so no step is found if the first one does.
+  /// energy, or to a saddle point. No step is found unless it belongs to a
+  /// minimum. The slope along the step would not tell, because a descent
+  /// in one direction can hide a climb in another.
   template <class Tbase>
   BoundedOccupationStep<Tbase> bounded_occupation_step(
       const Matrix<Tbase> & H, const Vector<Tbase> & energies,
@@ -86,6 +121,8 @@ namespace OpenOrbitalOptimizer {
     std::vector<bool> pinned(n, false);
     BoundedOccupationStep<Tbase> result;
     result.step = Vector<Tbase>::Zero(n);
+    // Pinning orbitals only takes transfers away, so once is enough.
+    if(!transfers_have_positive_curvature(H, types)) return result;
     Vector<Tbase> eps_model = energies;
     for(Index round = 0; round < n; round++) {
       // An orbital with no other of its type to exchange with stays put.
@@ -119,11 +156,6 @@ namespace OpenOrbitalOptimizer {
 
       Vector<Tbase> direction = Vector<Tbase>::Zero(n);
       for(Index a = 0; a < nf; a++) direction(free_idx[a]) = solution(a);
-      // The energies are the slopes of the total energy
-      const Tbase slope = eps_model.dot(direction);
-      const Tbase roundoff = Tbase(100) * std::numeric_limits<Tbase>::epsilon()
-        * eps_model.norm() * direction.norm();
-      if(slope > roundoff) break;
 
       // How far along it before something hits a bound.
       Tbase alpha = 1;
@@ -145,7 +177,8 @@ namespace OpenOrbitalOptimizer {
 
       result.step += alpha * direction;
       eps_model += alpha * (H * direction);
-      result.found = true;
+      // An orbital that starts at its bound may only have been pinned.
+      if(alpha > 0) result.found = true;
       if(blocking < 0) break;
 
       pinned[blocking] = true;
