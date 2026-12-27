@@ -1998,6 +1998,32 @@ namespace OpenOrbitalOptimizer {
       return join_columns(error_vectors);
     }
 
+    Tbase largest_orbital_gradient_() const {
+      Tbase largest = 0;
+      for(size_t iblock = 0; iblock &lt; number_of_blocks_; iblock++) {
+        if(empty_block(iblock)) continue;
+        const Matrix&lt;Torb&gt; C = get_orbital_block(0, iblock);
+        const Vector&lt;Tbase&gt; n = get_orbital_occupation_block(0, iblock);
+        const Matrix&lt;Torb&gt; F = get_fock_matrix_block(0, iblock);
+        std::vector&lt;Index&gt; rows;
+        for(Index i = 0; i &lt; n.size(); i++)
+          if(n(i) != Tbase(0)) rows.push_back(i);
+        Matrix&lt;Torb&gt; C_rows(C.rows(), (Index) rows.size());
+        for(Index r = 0; r &lt; C_rows.cols(); r++)
+          C_rows.col(r) = C.col(rows[r]);
+        const Matrix&lt;Torb&gt; F_C = (Tbase(1)/Tbase(2))
+          * (F * C_rows + F.adjoint() * C_rows);
+        const Matrix&lt;Torb&gt; F_mo = C.adjoint() * F_C;
+        for(Index r = 0; r &lt; C_rows.cols(); r++)
+          for(Index i = 0; i &lt; n.size(); i++) {
+            const Torb gradient = F_mo(i, r) * (n(rows[r]) - n(i));
+            largest = std::max({largest, std::abs(std::real(gradient)),
+                                std::abs(std::imag(gradient))});
+          }
+      }
+      return largest;
+    }
+
     Tbase compute_noise_floor() const {
       const Tbase eps = std::numeric_limits&lt;Tbase&gt;::epsilon();
       std::vector&lt;Matrix&lt;Torb&gt;&gt; mock(number_of_blocks_);
@@ -2453,7 +2479,7 @@ namespace OpenOrbitalOptimizer {
       return HelperRoutines::aediis_weights&lt;Tbase&gt;(ediis_linear_term(), ediis_quadratic_term());
     }
 
-    std::tuple&lt;Vector&lt;Tbase&gt;,std::string&gt; minimal_error_sampling_algorithm_weights(Tbase aediis_coeff) const {
+    std::tuple&lt;Vector&lt;Tbase&gt;,std::string&gt; minimal_error_sampling_algorithm_weights(Tbase aediis_coeff, DiagonalizedFockMatrix&lt;Torb, Tbase&gt; &amp; diagonalized) const {
       // Form the linear-extrapolation weights. LCIIS replaces Pulay's
       // CDIIS coefficients with the minimiser of the commutator norm
       // between the predicted Fock matrix and the predicted density;
@@ -2484,8 +2510,15 @@ namespace OpenOrbitalOptimizer {
       std::string step;
 
       Vector&lt;Tbase&gt; density_projections = Vector&lt;Tbase&gt;::Zero(candidate_w.cols());
+      std::vector&lt;DiagonalizedFockMatrix&lt;Torb, Tbase&gt;&gt; candidates(candidate_w.cols());
       for(Index iw=0;iw&lt;candidate_w.cols();iw++) {
-        density_projections(iw) = density_projection(Vector&lt;Tbase&gt;(candidate_w.col(iw)));
+        // The two methods often agree
+        if(iw &gt; 0 &amp;&amp; candidate_w.col(iw) == candidate_w.col(0)) {
+          density_projections(iw) = density_projections(0);
+          continue;
+        }
+        candidates[iw] = compute_orbitals(extrapolate_fock(Vector&lt;Tbase&gt;(candidate_w.col(iw))));
+        density_projections(iw) = density_projection(candidates[iw]);
       }
       log_stream_(10) &lt;&lt; &quot;Density projections: &quot; &lt;&lt; density_projections.transpose() &lt;&lt; std::endl;
 
@@ -2497,6 +2530,7 @@ namespace OpenOrbitalOptimizer {
       Vector&lt;Tbase&gt; weights(aediis_coeff * aediis_w + (Tbase(1) - aediis_coeff) * diis_w);
       if(aediis_coeff == Tbase(1)) {
         step = weight_legend[idx];
+        diagonalized = std::move(candidates[idx]);
       } else {
         step = weight_legend[idx] + &quot;+&quot; + linear_step;
       }
@@ -2504,18 +2538,45 @@ namespace OpenOrbitalOptimizer {
       return std::make_tuple(weights,step);
     }
 
-    Tbase density_projection(const Vector&lt;Tbase&gt; &amp; weights) const {
-      // Get the extrapolated Fock matrix
-      auto fock(extrapolate_fock(weights));
+    DiagonalizedFockMatrix&lt;Torb,Tbase&gt; diagonalise_(const FockMatrix&lt;Torb&gt; &amp; fock, bool with_orbitals) const {
+      DiagonalizedFockMatrix&lt;Torb, Tbase&gt; diagonalized_fock;
+      // Allocate memory for orbitals and orbital energies
+      diagonalized_fock.first.resize(fock.size());
+      diagonalized_fock.second.resize(fock.size());
 
+      // Diagonalize all blocks
+      const Index nblocks = static_cast&lt;Index&gt;(fock.size());
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic) if(nblocks &gt; 1)
+#endif
+      for(Index ib = 0; ib &lt; nblocks; ib++) {
+        const size_t iblock = static_cast&lt;size_t&gt;(ib);
+        if(fock[iblock].size()==0)
+          continue;
+        // Symmetrize Fock matrix
+        Matrix&lt;Torb&gt; fsymm((Tbase(1)/Tbase(2))*(fock[iblock]+fock[iblock].adjoint()));
+        sym_eig(fsymm, diagonalized_fock.second[iblock], diagonalized_fock.first[iblock], with_orbitals);
+      }
+
+      if(verbosity_ &gt;= 10) {
+        for(size_t iblock = 0; iblock &lt; fock.size(); iblock++) {
+          if(fock[iblock].size()==0)
+            continue;
+          log_stream_(10) &lt;&lt; block_descriptions_[iblock] + &quot; orbital energies: &quot; &lt;&lt; diagonalized_fock.second[iblock].transpose() &lt;&lt; std::endl;
+          log_flush_();
+        }
+      }
+
+      return diagonalized_fock;
+    }
+
+    Tbase density_projection(const DiagonalizedFockMatrix&lt;Torb, Tbase&gt; &amp; diagonalized_fock) const {
       // Reference calculation
       const auto reference_orbitals = get_orbitals();
       const auto reference_occupations = get_orbital_occupations();
 
-      // Diagonalize the extrapolated Fock matrix
-      auto diagonalized_fock = compute_orbitals(fock);
-      auto &amp; new_orbitals = diagonalized_fock.first;
-      auto &amp; new_orbital_energies = diagonalized_fock.second;
+      const auto &amp; new_orbitals = diagonalized_fock.first;
+      const auto &amp; new_orbital_energies = diagonalized_fock.second;
 
       // Determine new occupations
       auto new_occupations = update_occupations(new_orbital_energies);
@@ -4699,12 +4760,68 @@ namespace OpenOrbitalOptimizer {
       const size_t nblocks = ctx.C_pseudo.size();
       if(nhist &lt; 2) return 0;
 
-      std::vector&lt;Matrix&lt;Torb&gt;&gt; D0(nblocks), F0(nblocks), F0_mo(nblocks);
+      // One orbital of every rotation is active, so besides the diagonals
+      // only the rows of those are needed of the matrices in the MO basis
+      std::vector&lt;std::vector&lt;Index&gt;&gt; row(nblocks);
+      std::vector&lt;Matrix&lt;Torb&gt;&gt; C_active(nblocks);
+      for(size_t b = 0; b &lt; nblocks; b++) {
+        const auto &amp; Cp = ctx.C_pseudo[b];
+        if(Cp.cols() == 0) continue;
+        std::vector&lt;Index&gt; active, passive;
+        partition_rotation_orbitals_(ctx.n_ref[b], maximum_occupation_(b),
+                                     active, passive);
+        row[b].assign(Cp.cols(), -1);
+        C_active[b].resize(Cp.rows(), (Index) active.size());
+        for(size_t k = 0; k &lt; active.size(); k++) {
+          row[b][active[k]] = (Index) k;
+          C_active[b].col((Index) k) = Cp.col(active[k]);
+        }
+      }
+      struct MOBlock {
+        Matrix&lt;Torb&gt; rows;
+        Vector&lt;Tbase&gt; diagonal;
+      };
+      auto density_mo = [&amp;](size_t ihist, size_t b) {
+        Matrix&lt;Torb&gt; C;
+        Vector&lt;Tbase&gt; n;
+        active_natural_orbitals_(get_orbital_block(ihist, b),
+                                 get_orbital_occupation_block(ihist, b),
+                                 maximum_occupation_(b), C, n);
+        const auto &amp; Cp = ctx.C_pseudo[b];
+        MOBlock D;
+        if(n.size() == 0) {
+          D.rows = Matrix&lt;Torb&gt;::Zero(C_active[b].cols(), Cp.cols());
+          D.diagonal = Vector&lt;Tbase&gt;::Zero(Cp.cols());
+          return D;
+        }
+        const Matrix&lt;Torb&gt; overlap = Cp.adjoint() * C;
+        D.rows = (C_active[b].adjoint() * C) * n.asDiagonal()
+          * overlap.adjoint();
+        D.diagonal = overlap.cwiseAbs2() * n;
+        return D;
+      };
+      auto fock_mo = [&amp;](size_t ihist, size_t b) {
+        const auto &amp; Cp = ctx.C_pseudo[b];
+        const Matrix&lt;Torb&gt; F = get_fock_matrix_block(ihist, b);
+        const Matrix&lt;Torb&gt; F_sym = (Tbase(1)/Tbase(2)) * (F + F.adjoint());
+        const Matrix&lt;Torb&gt; FC = F_sym * Cp;
+        MOBlock f;
+        f.rows = C_active[b].adjoint() * FC;
+        f.diagonal =
+          Cp.conjugate().cwiseProduct(FC).colwise().sum().real().transpose();
+        return f;
+      };
+      auto element = [&amp;](const MOBlock &amp; M, size_t b, Index i, Index j) {
+        return row[b][i] &gt;= 0
+          ? M.rows(row[b][i], j)
+          : Torb(Eigen::numext::conj(M.rows(row[b][j], i)));
+      };
+
+      std::vector&lt;MOBlock&gt; D0(nblocks), F0(nblocks);
       for(size_t b = 0; b &lt; nblocks; b++) {
         if(ctx.C_pseudo[b].cols() == 0) continue;
-        D0[b] = get_density_matrix_block(0, b);
-        F0[b] = get_fock_matrix_block(0, b);
-        F0_mo[b] = ctx.C_pseudo[b].adjoint() * F0[b] * ctx.C_pseudo[b];
+        D0[b] = density_mo(0, b);
+        F0[b] = fock_mo(0, b);
       }
 
       // Coordinate layout: the rotation amplitudes, followed by one
@@ -4739,18 +4856,12 @@ namespace OpenOrbitalOptimizer {
           continue;
         }
 
-        // Density and Fock differences in the reference MO basis. The
-        // pseudo-canonicalisation only mixes orbitals of equal
-        // occupation, so D_0 is diag(n_ref) in this basis and the
-        // difference is the displacement from it.
-        std::vector&lt;Matrix&lt;Torb&gt;&gt; dD(nblocks), dF(nblocks);
+        // Density and Fock matrices in the reference MO basis
+        std::vector&lt;MOBlock&gt; Di(nblocks), Fi(nblocks);
         for(size_t b = 0; b &lt; nblocks; b++) {
           if(ctx.C_pseudo[b].cols() == 0) continue;
-          const auto &amp; Cp = ctx.C_pseudo[b];
-          dD[b] = Cp.adjoint()
-            * (get_density_matrix_block(ihist, b) - D0[b]) * Cp;
-          dF[b] = Cp.adjoint()
-            * (get_fock_matrix_block(ihist, b) - F0[b]) * Cp;
+          Di[b] = density_mo(ihist, b);
+          Fi[b] = fock_mo(ihist, b);
         }
 
         Vector&lt;Tbase&gt; s = Vector&lt;Tbase&gt;::Zero(n_extended);
@@ -4785,9 +4896,9 @@ namespace OpenOrbitalOptimizer {
           const Tbase dn_entry = n_entry(j) - n_entry(i);
           if(!(std::abs(dn_entry) &gt;= occupation_change_threshold_)) continue;
 
-          const Torb dDij = dD[b](i, j);
-          const Torb F0ij = F0_mo[b](i, j);
-          const Torb Fiij = F0ij + dF[b](i, j);
+          const Torb dDij = element(Di[b], b, i, j) - element(D0[b], b, i, j);
+          const Torb F0ij = element(F0[b], b, i, j);
+          const Torb Fiij = element(Fi[b], b, i, j);
           s(a) = std::real(dDij) / dn_entry;
           y(a) = 2 * (std::real(Fiij) * dn_entry - std::real(F0ij) * dn_ref);
           if(ctx.is_complex) {
@@ -4818,8 +4929,8 @@ namespace OpenOrbitalOptimizer {
           if(ctx.C_pseudo[b].cols() == 0) continue;
           for(Index k = 0; k &lt; ctx.C_pseudo[b].cols(); k++) {
             const size_t idx = ctx.n_par + ctx.occupation_offset[b] + (size_t) k;
-            s(idx) = std::real(dD[b](k, k));
-            y(idx) = std::real(dF[b](k, k));
+            s(idx) = Di[b].diagonal(k) - D0[b].diagonal(k);
+            y(idx) = Fi[b].diagonal(k) - F0[b].diagonal(k);
           }
         }
 
@@ -7331,7 +7442,7 @@ namespace OpenOrbitalOptimizer {
     void begin_iteration_(RunState &amp; rs) const {
       // Compute DIIS error
       rs.diis_error = diis_error_norm();
-      rs.diis_max_error = diis_error_vector(0).template lpNorm&lt;Eigen::Infinity&gt;();
+      rs.diis_max_error = largest_orbital_gradient_();
       Tbase dE = get_energy() - old_energy_;
 
       // Data to pass to callback function
@@ -7520,7 +7631,7 @@ namespace OpenOrbitalOptimizer {
       // A mixed density has fractional occupations also on the way to a
       // whole-number solution, but that one has a gap.
       rs.fractional = !integer_occupations
-        &amp;&amp; fermi_level_degenerate_(compute_orbitals(get_fock_matrix()).second);
+        &amp;&amp; fermi_level_degenerate_(diagonalise_(get_fock_matrix(), false).second);
       rs.diis_densities.clear();
       if(oda_ok) {
         rs.failed_iterations = 0;
@@ -7642,11 +7753,13 @@ namespace OpenOrbitalOptimizer {
       }
       Vector&lt;Tbase&gt; weights;
       std::string step;
-      std::tie(weights, step) = minimal_error_sampling_algorithm_weights(aediis_coeff);
+      DiagonalizedFockMatrix&lt;Torb, Tbase&gt; diagonalized;
+      std::tie(weights, step) = minimal_error_sampling_algorithm_weights(aediis_coeff, diagonalized);
       log_(5, &quot;%s step\n&quot;,step.c_str());
       log_stream_(10) &lt;&lt; &quot;Extrapolation weights: &quot; &lt;&lt; weights.transpose() &lt;&lt; std::endl;
 
-      const auto diagonalized = compute_orbitals(extrapolate_fock(weights));
+      if(diagonalized.first.empty())
+        diagonalized = compute_orbitals(extrapolate_fock(weights));
       // The solution may be fractional where the Fermi level is
       // degenerate, so let ODA have a look the first time.
       if(rs.allowed.oda &amp;&amp; !rs.degeneracy_checked
@@ -8166,35 +8279,7 @@ namespace OpenOrbitalOptimizer {
     }
 
     DiagonalizedFockMatrix&lt;Torb,Tbase&gt; compute_orbitals(const FockMatrix&lt;Torb&gt; &amp; fock) const {
-      DiagonalizedFockMatrix&lt;Torb, Tbase&gt; diagonalized_fock;
-      // Allocate memory for orbitals and orbital energies
-      diagonalized_fock.first.resize(fock.size());
-      diagonalized_fock.second.resize(fock.size());
-
-      // Diagonalize all blocks
-      const Index nblocks = static_cast&lt;Index&gt;(fock.size());
-#ifdef _OPENMP
-#pragma omp parallel for schedule(dynamic) if(nblocks &gt; 1)
-#endif
-      for(Index ib = 0; ib &lt; nblocks; ib++) {
-        const size_t iblock = static_cast&lt;size_t&gt;(ib);
-        if(fock[iblock].size()==0)
-          continue;
-        // Symmetrize Fock matrix
-        Matrix&lt;Torb&gt; fsymm((Tbase(1)/Tbase(2))*(fock[iblock]+fock[iblock].adjoint()));
-        sym_eig(fsymm, diagonalized_fock.second[iblock], diagonalized_fock.first[iblock], true);
-      }
-
-      if(verbosity_ &gt;= 10) {
-        for(size_t iblock = 0; iblock &lt; fock.size(); iblock++) {
-          if(fock[iblock].size()==0)
-            continue;
-          log_stream_(10) &lt;&lt; block_descriptions_[iblock] + &quot; orbital energies: &quot; &lt;&lt; diagonalized_fock.second[iblock].transpose() &lt;&lt; std::endl;
-          log_flush_();
-        }
-      }
-
-      return diagonalized_fock;
+      return diagonalise_(fock, /*with_orbitals=*/true);
     }
 
     Index particle_block_offset(size_t iparticle) const {

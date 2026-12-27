@@ -375,6 +375,7 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1af90efd12764b66464a252ac4faf76cef" kind="function"><name>diis_residual</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aa5026b63d96fd799e395bd41e7849527" kind="function"><name>diis_error_vector</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a8d70c6f14814f04fa47ac358c2ce7c16" kind="function"><name>diis_error_vector</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a0ceb0b66ff70695e4de3cb96e7d2875e" kind="function"><name>largest_orbital_gradient_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1acb1c694b52ecaccf0109fa957b380412" kind="function"><name>compute_noise_floor</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a0e6dc57d1888e62d24621155c011845a" kind="function"><name>effective_convergence_threshold_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a0fdff0174c7ff9422da8bbb9054d3fcb" kind="function"><name>minimum_useful_descent_</name></member>
@@ -393,8 +394,9 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a44d008460a14b3a25c68891e13603b61" kind="function"><name>ediis_quadratic_term</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a8528a8ada83e6db3713309b67a05279b" kind="function"><name>adiis_weights</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a65269e6b7149f0e7fedd7677793412b0" kind="function"><name>ediis_weights</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a4c70df224daa8a93ea30c84d3236236f" kind="function"><name>minimal_error_sampling_algorithm_weights</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a6408d81be7fd7010b740179b673cd213" kind="function"><name>density_projection</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a9e83e40921e509c8544aeb0ab44acc58" kind="function"><name>minimal_error_sampling_algorithm_weights</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a5b228897d410db9900d3a5600a5ea9d5" kind="function"><name>diagonalise_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a7073c46262846d741d8b2b605896d5d4" kind="function"><name>density_projection</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a8ee859e6748aecd2d56e67c3c6f64c6b" kind="function"><name>occupation_difference</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a81d901152bd83e694040fab0f310f7d9" kind="function"><name>extrapolate_fock</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1acdb8cdd9f410e6dd7aa832a47cba0026" kind="function"><name>natural_orbitals_</name></member>
