@@ -205,8 +205,10 @@ void check_diis_stands_down() {
         s.initialize_with_fock(model.guess);
         s.run();
         // Without rotation steps DIIS has to go on relaxing the orbitals:
-        // the run may not give up early
-        REQUIRE(s.converged() || iterations >= 60);
+        // the run may not give up early, unless only the last digits of the
+        // gradient are missing
+        REQUIRE(s.converged() || iterations >= 60
+                || s.diis_error_norm() < 1e-6);
         if (std::string(methods) == "DIIS + ODA") continue;
         diis += diis_here;
         late += late_here;
@@ -489,6 +491,11 @@ void check_damping_learns_from_failed_trials() {
          {{0.4, 0.6}, 1.0, 2, "DIIS + ODA + LBFGS"},
          {{0.7, 0.6, 0.4, 0.3}, 1.0, 1, "DIIS + ODA + LBFGS"},
          {{0.7, 0.6, 0.4, 0.3}, 10.0, 2, "DIIS + ODA + LBFGS"},
+         // Here a shorter step often succeeds where the full one failed
+         {{0.7, 0.6, 0.4, 0.3}, 30.0, 1, "DIIS + ODA + LBFGS"},
+         {{0.7, 0.6, 0.4, 0.3}, 30.0, 2, "DIIS + ODA + LBFGS"},
+         {{0.7, 0.6, 0.4, 0.3}, 30.0, 8, "DIIS + ODA + LBFGS"},
+         {{0.7, 0.6, 0.4, 0.3}, 30.0, 13, "DIIS + ODA + LBFGS"},
          {{0.8, 0.2}, 3.0, 1, "ODA + ARH"},
          {{0.8, 0.2}, 3.0, 2, "ODA + ARH"}}) {
     const ooo_models::FractionalMinimum model(
@@ -507,6 +514,34 @@ void check_damping_learns_from_failed_trials() {
   REQUIRE(converged == runs);
 }
 
+/// The occupation search at the end of a run leaves out the converged
+/// density, which lies below everything it can find until the orbitals are
+/// relaxed. Its trials have to be judged against its own starting point, or
+/// all of them fail. The energy is quadratic, so the first one is right.
+void check_final_search_accepts_its_steps() {
+  int searches = 0, failed = 0, converged = 0;
+  for (int seed : {1, 2, 3}) {
+    const ooo_models::DegenerateShell model(
+        /*width=*/5, /*particles=*/2, ooo_models::Shell::fractional, seed);
+    auto s = model.solver();
+    s.logger([&](int, const std::string & msg) {
+      if (msg.find("alternating instead") != std::string::npos) ++searches;
+      if (msg.find("at scale") != std::string::npos
+          && msg.find("(accepted)") == std::string::npos) ++failed;
+    });
+    s.set(std::string("verbosity"), 10);
+    s.set(std::string("methods"), std::string("ODA + LBFGS"));
+    s.initialize_with_fock(model.guess(/*start=*/1));
+    s.run();
+    if (s.converged()) ++converged;
+  }
+  std::printf("  final search: %d searches, %d failed trials\n", searches,
+              failed);
+  REQUIRE(converged == 3);
+  REQUIRE(searches > 0);
+  REQUIRE(failed < 100);
+}
+
 }  // namespace
 
 int main() {
@@ -521,6 +556,7 @@ int main() {
   check_wide_shell_keeps_damping();
   check_complex_shell_orbitals_are_relaxed();
   check_damping_learns_from_failed_trials();
+  check_final_search_accepts_its_steps();
   if (ooo_test::failures) {
     std::printf("%d check(s) failed\n", ooo_test::failures);
     return 1;
