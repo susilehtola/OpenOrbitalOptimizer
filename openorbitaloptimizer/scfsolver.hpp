@@ -3672,8 +3672,19 @@ namespace OpenOrbitalOptimizer {
       bool succ = false;
       Vector<Tbase> x_accepted;
       std::pair<DensityMatrix<Torb,Tbase>,FockBuilderReturn<Torb,Tbase>> eval_accepted;
+      // The steps of the latest scale that were rejected, and the gradients
+      // found there.
+      std::vector<std::pair<Vector<Tbase>, Vector<Tbase>>> nearby;
+      auto gradient_at = [&](const FockMatrix<Torb> & fock) {
+        Vector<Tbase> g(npars);
+        for(size_t i = 0; i < npars; i++)
+          g(i) = trace_diff_range(D_axis[i], D_orig, fock,
+                                  axis_b_begin[i], axis_b_end[i]);
+        return g;
+      };
       for(int scalefac=0; scalefac<=5; scalefac++) {
         Tbase scale = std::pow(Tbase(2), -scalefac);
+        nearby.clear();
         for(const auto & cand : candidates) {
           Vector<Tbase> x_scaled = scale * cand.lam;
           auto eval = evaluate(x_scaled);
@@ -3694,12 +3705,27 @@ namespace OpenOrbitalOptimizer {
                  (double) ((ok ? eval_accepted.second.first : eval.second.first) - E_orig),
                  ok ? " (accepted)" : "");
           if(ok) break;
+          nearby.emplace_back(x_scaled, gradient_at(eval.second.second));
         }
         if(succ) break;
       }
 
-      // Trust-region refinement: after the initial descent, re-anchor
-      // the polytope quadratic model at the accepted iterate using
+      // The model rests on fillings far from the reference. Trials that
+      // failed show that it is wrong nearby: its minimum can even lie in a
+      // direction that goes uphill from the start, however short the step.
+      // Correct the curvature with the slopes they found.
+      for(const auto & [step, gradient] : nearby)
+        HelperRoutines::symmetric_rank_one_update<Tbase>(hess, step,
+                                                         gradient - grad);
+      // The refinement below then starts from the reference.
+      if(!succ) {
+        x_accepted = Vector<Tbase>::Zero(npars);
+        eval_accepted = std::make_pair(P_orig, std::make_pair(E_orig, F_orig));
+      }
+
+      // Trust-region refinement: after the initial descent, or if every
+      // trial failed, re-anchor the polytope quadratic model at the
+      // accepted iterate or at the reference using
       // the gradient observed there (free -- F_accepted has just been
       // computed) and re-solve the QP. Along a linear ray in density
       // space the Hartree-Fock energy is exactly quadratic, so this
@@ -3713,9 +3739,9 @@ namespace OpenOrbitalOptimizer {
       //   (b) the actual energy drop this refit is below one tenth
       //       of the SCF convergence threshold (further Fock builds
       //       cannot influence the outer SCF stopping decision);
-      //   (c) the refit fails to descend;
+      //   (c) the refit fails to descend and teaches the model nothing;
       //   (d) max_oda_refits_ iterations have been taken.
-      if(succ && max_oda_refits_ > 0) {
+      if((succ || !nearby.empty()) && max_oda_refits_ > 0) {
         // Anchor for the "worth refining" test: use the improvement
         // achieved by the accepted initial trial-loop step. Refits
         // that squeeze at most one-tenth of the convergence threshold
@@ -3724,9 +3750,7 @@ namespace OpenOrbitalOptimizer {
         for(int refit=0; refit < max_oda_refits_; refit++) {
           const auto & F_at_x = eval_accepted.second.second;
           Tbase E_at_x = eval_accepted.second.first;
-          Vector<Tbase> g_at_x(npars);
-          for(size_t i=0; i<npars; i++)
-            g_at_x(i) = trace_diff(D_axis[i], D_orig, F_at_x);
+          const Vector<Tbase> g_at_x = gradient_at(F_at_x);
           // Re-express the model anchored at x_accepted in the QP's
           // canonical (E_const + g*lambda + 0.5 lambda^T H lambda)
           // form. Expanding the Taylor around x_accepted:
@@ -3767,11 +3791,21 @@ namespace OpenOrbitalOptimizer {
                    "actual E = % .10f, change %e%s\n",
                    refit + 1, (double) (delta_inf), (double) (model_min_new), (double) (E_new), (double) (delta_E),
                    ok ? " (accepted)" : "");
+          if(exclude_reference && E_new < best_evaluated.second.first)
+            best_evaluated = eval_new;
+          // Once a trial has failed, the model is known to be wrong here:
+          // correct its curvature with the slopes found, also after a good
+          // step, which can have been far too short.
+          const bool corrected = (!ok || !nearby.empty())
+            && HelperRoutines::symmetric_rank_one_update<Tbase>(
+                 hess, delta, gradient_at(eval_new.second.second) - g_at_x);
           if(!ok) {
-            // Refined step didn't improve on the previously accepted
-            // one. Keep the previous accept and stop refining.
-            break;
+            // Keep the previous accept. The same model would give the
+            // same step again.
+            if(!corrected) break;
+            continue;
           }
+          succ = true;
           x_accepted = lam_new;
           eval_accepted = std::move(eval_new);
           if(-delta_E < refit_progress_tol) {

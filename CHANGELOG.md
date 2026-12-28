@@ -535,6 +535,13 @@
   builds. Complex orbitals get two rotations for each pair, one for either
   part of the mixing. Shells of more than five orbitals still get a single
   rotation, since they need the iterations for the damping steps.
+* The optimal-damping step learns from trials that fail. It modelled the
+  energy on whole-number fillings, which can be far off, and shortened
+  the same step until it gave up. The run could then stall with some
+  1e-5 particles left in high orbitals. The slopes found by the trials
+  now correct the model. On model energies that are far from quadratic,
+  all runs converge, with ``DIIS + ODA + LBFGS`` in a fifth of the Fock
+  builds. Nothing changes for energies that are exactly quadratic.
 * The L-BFGS and conjugate-gradient steps make full use of earlier
   steps. Between two steps the solver mixes orbitals of equal occupation
   and can flip their signs, but the stored vectors stayed in the old
