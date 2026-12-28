@@ -527,6 +527,12 @@
       Fock builds against the true 272.
 
 #### Bug Fixes
+* Open shells whose orbitals share particles unequally converge more
+  reliably. After a damping step the solver takes one orbital rotation for
+  each pair of nearly degenerate orbitals with different occupations. It
+  counted one for the whole shell. On such model energies, 107 of 108 runs
+  now converge with ``ODA + LBFGS`` instead of 35, in half the Fock
+  builds.
 * The L-BFGS and conjugate-gradient steps make full use of earlier
   steps. Between two steps the solver mixes orbitals of equal occupation
   and can flip their signs, but the stored vectors stayed in the old

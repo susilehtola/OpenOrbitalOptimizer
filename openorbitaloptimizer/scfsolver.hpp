@@ -6250,19 +6250,14 @@ namespace OpenOrbitalOptimizer {
               start, (size_t)n_b,
               [&](size_t k) { return eps[b](order[k]); });
 
-          // Skip clusters whose lowest energy is above the window
-          // edge, and singletons, which carry no rotation pair.
-          if(eps_start <= edge && end - start >= 2) {
-            Tbase min_n = n[b](order[start]);
-            Tbase max_n = min_n;
-            for(size_t k = start + 1; k < end; k++) {
-              Tbase nk = n[b](order[k]);
-              if(nk < min_n) min_n = nk;
-              if(nk > max_n) max_n = nk;
-            }
-            if(max_n - min_n >= occupation_change_threshold_)
-              total++;
-          }
+          // Rotating two equally occupied orbitals changes nothing, and
+          // clusters above the window edge are empty.
+          if(eps_start <= edge)
+            for(size_t k = start; k < end; k++)
+              for(size_t l = k + 1; l < end; l++)
+                if(std::abs(n[b](order[k]) - n[b](order[l]))
+                     >= occupation_change_threshold_)
+                  total++;
           start = end;
         }
       }

@@ -359,6 +359,37 @@ void check_shared_and_whole_fillings() {
   }
 }
 
+/// Orbitals of one block that share particles unequally have to be rotated
+/// among themselves, one rotation for each pair, before the next damping
+/// step can divide the particles any better.
+void check_shell_orbitals_are_relaxed() {
+  int converged = 0, runs = 0;
+  size_t most_rotations = 0;
+  for (int width : {3, 4, 5})
+    for (int particles : {1, 2})
+      for (const char * methods : {"ODA + LBFGS", "ODA + CG"}) {
+        const ooo_models::DegenerateShell model(
+            width, particles, ooo_models::Shell::fractional, /*seed=*/1);
+        auto s = model.solver();
+        s.logger([&](int, const std::string & msg) {
+          int remaining;
+          if (std::sscanf(msg.c_str(), "L-BFGS step (%d remaining", &remaining)
+                == 1 && width == 5)
+            most_rotations = std::max(most_rotations, (size_t) remaining);
+        });
+        s.set(std::string("verbosity"), 5);
+        s.set(std::string("methods"), std::string(methods));
+        s.initialize_with_fock(model.guess(/*start=*/1));
+        s.run();
+        ++runs;
+        if (s.converged()) ++converged;
+      }
+  std::printf("  fractional shells: %d of %d runs converged, up to %zu "
+              "rotations per damping step\n", converged, runs, most_rotations);
+  REQUIRE(converged == runs);
+  REQUIRE(most_rotations == 10);
+}
+
 }  // namespace
 
 int main() {
@@ -369,6 +400,7 @@ int main() {
   check_wide_shell_is_divided_fully();
   check_small_gain_keeps_convergence();
   check_shared_and_whole_fillings();
+  check_shell_orbitals_are_relaxed();
   if (ooo_test::failures) {
     std::printf("%d check(s) failed\n", ooo_test::failures);
     return 1;
