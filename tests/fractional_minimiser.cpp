@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -359,6 +360,111 @@ void check_shared_and_whole_fillings() {
   }
 }
 
+/// Orbitals of one block that share particles unequally have to be rotated
+/// among themselves, one rotation for each pair, before the next damping
+/// step can divide the particles any better.
+void check_shell_orbitals_are_relaxed() {
+  int converged = 0, runs = 0;
+  size_t most_rotations = 0;
+  for (int width : {3, 4, 5})
+    for (int particles : {1, 2})
+      for (const char * methods : {"ODA + LBFGS", "ODA + CG"}) {
+        const ooo_models::DegenerateShell model(
+            width, particles, ooo_models::Shell::fractional, /*seed=*/1);
+        auto s = model.solver();
+        s.logger([&](int, const std::string & msg) {
+          int remaining;
+          if (std::sscanf(msg.c_str(), "L-BFGS step (%d remaining", &remaining)
+                == 1 && width == 5)
+            most_rotations = std::max(most_rotations, (size_t) remaining);
+        });
+        s.set(std::string("verbosity"), 5);
+        s.set(std::string("methods"), std::string(methods));
+        s.initialize_with_fock(model.guess(/*start=*/1));
+        s.run();
+        ++runs;
+        if (s.converged()) ++converged;
+      }
+  std::printf("  fractional shells: %d of %d runs converged, up to %zu "
+              "rotations per damping step\n", converged, runs, most_rotations);
+  REQUIRE(converged == runs);
+  REQUIRE(most_rotations == 10);
+}
+
+/// In a shell too wide to search, the damping steps need the iterations:
+/// relaxing every pair of orbitals after each would use them all up.
+void check_wide_shell_keeps_damping() {
+  int converged = 0, runs = 0;
+  for (int seed : {1, 2, 3, 4})
+    for (int start : {1, 2, 3}) {
+      const ooo_models::DegenerateShell model(
+          /*width=*/16, /*particles=*/3, ooo_models::Shell::fractional, seed);
+      auto s = model.solver();
+      s.set(std::string("verbosity"), 0);
+      s.set(std::string("methods"), std::string("ODA + LBFGS"));
+      s.initialize_with_fock(model.guess(start));
+      s.run();
+      ++runs;
+      if (s.converged()) ++converged;
+    }
+  std::printf("  wide shells: %d of %d runs converged\n", converged, runs);
+  REQUIRE(2 * converged > runs);
+}
+
+/// A pair of complex orbitals mixes with a real and an imaginary amplitude,
+/// here with different curvatures.
+void check_complex_shell_orbitals_are_relaxed() {
+  typedef std::complex<double> Complex;
+  using namespace OpenOrbitalOptimizer;
+  int converged = 0, runs = 0;
+  for (int seed : {1, 2, 3})
+    for (int start : {1, 2, 3, 4}) {
+      const ooo_models::DegenerateShell model(
+          /*width=*/3, /*particles=*/2, ooo_models::Shell::fractional, seed);
+      const Index n = model.h.rows();
+      Matrix<Complex> h = model.h.cast<Complex>();
+      ooo_models::Sequence next{(unsigned long long) (77 * seed + 3)};
+      for (int i = 0; i < 9; ++i) next();
+      for (Index i = 0; i < n; ++i)
+        for (Index j = 0; j < i; ++j) {
+          const Complex x(0, 0.02 * next());
+          h(i, j) += x;
+          h(j, i) -= x;
+        }
+      const FockBuilder<Complex, double> fock =
+          [&](const DensityMatrix<Complex, double> & dm) {
+            const Matrix<Complex> D = dm.first[0]
+                * dm.second[0].cast<Complex>().asDiagonal()
+                * dm.first[0].adjoint();
+            const Vector<double> d = D.diagonal().real(), v = model.J * d;
+            Matrix<Complex> F = h;
+            double E = (h * D).trace().real() + 0.5 * d.dot(v);
+            for (Index i = 0; i < n; ++i)
+              for (Index j = 0; j < n; ++j) {
+                if (i == j) {
+                  F(i, i) += v(i);
+                  continue;
+                }
+                const double re = D(i, j).real(), im = D(i, j).imag();
+                E += 0.05 * re * re + 0.25 * im * im;
+                F(i, j) += Complex(0.1 * re, 0.5 * im);
+              }
+            return FockBuilderReturn<Complex, double>(E, {F});
+          };
+      SCFSolver<Complex, double> s(
+          IndexVector::Ones(1), Vector<double>::Ones(1),
+          Vector<double>::Constant(1, model.particles), fock, {"a"});
+      s.set(std::string("verbosity"), 0);
+      s.set(std::string("methods"), std::string("ODA + LBFGS"));
+      s.initialize_with_fock({model.guess(start)[0].cast<Complex>()});
+      s.run();
+      ++runs;
+      if (s.converged()) ++converged;
+    }
+  std::printf("  complex shells: %d of %d runs converged\n", converged, runs);
+  REQUIRE(4 * converged > 3 * runs);
+}
+
 }  // namespace
 
 int main() {
@@ -369,6 +475,9 @@ int main() {
   check_wide_shell_is_divided_fully();
   check_small_gain_keeps_convergence();
   check_shared_and_whole_fillings();
+  check_shell_orbitals_are_relaxed();
+  check_wide_shell_keeps_damping();
+  check_complex_shell_orbitals_are_relaxed();
   if (ooo_test::failures) {
     std::printf("%d check(s) failed\n", ooo_test::failures);
     return 1;

@@ -502,7 +502,9 @@ namespace OpenOrbitalOptimizer {
     /// count from the most recent ODA call" -- the number of orbital-
     /// rotation pairs that lie inside a degenerate group and have
     /// different occupations, summed across particles and blocks
-    /// (see last_active_rotation_count_). That count is at most one
+    /// (see last_active_rotation_count_). Complex orbitals have two
+    /// rotations per pair, and in shells of more than five orbitals each
+    /// group counts only once. That count is at most one
     /// per Krylov dimension of the badly-preconditioned subspace, so
     /// the orbital-rotation burst naturally scales with the hard-to-precondition
     /// part of the active space; 1 orbital-rotation step is taken as a floor.
@@ -6209,7 +6211,15 @@ namespace OpenOrbitalOptimizer {
       F_pseudo_out = pseudo_canon_cache_.F_pseudo;
     }
 
+    /// Number of orbital rotations to take after an ODA step: the
+    /// rotations between nearly degenerate orbitals with different
+    /// occupations, or one per cluster in wide shells.
     size_t compute_active_rotation_count() const {
+      // The widest shell whose rotations are all counted
+      const size_t widest_relaxed_shell = 5;
+      // Complex orbitals mix with a real and an imaginary amplitude
+      const size_t rotations_per_pair
+        = Eigen::NumTraits<Torb>::IsComplex ? 2 : 1;
       const auto C  = get_orbitals();
       const auto n  = get_orbital_occupations();
       OrbitalEnergies<Tbase> eps;
@@ -6242,6 +6252,16 @@ namespace OpenOrbitalOptimizer {
         std::sort(order.begin(), order.end(),
                   [&](size_t a, size_t bb) { return eps[b](a) < eps[b](bb); });
 
+        // A wide shell needs many damping steps to divide its particles,
+        // and every rotation uses up an iteration: take one rotation for
+        // each cluster. The levels of the shell can be spread over several
+        // clusters, so go by the number of partially filled orbitals,
+        // without the traces that damping leaves in other orbitals.
+        const Tbase trace = maximum_occupation_(b) / Tbase(100);
+        const bool wide = (size_t) (n[b].array() >= trace
+            && n[b].array() <= maximum_occupation_(b) - trace).count()
+          > widest_relaxed_shell;
+
         // Walk sorted orbitals and identify ODA-style clusters.
         size_t start = 0;
         while(start < (size_t)n_b) {
@@ -6250,19 +6270,19 @@ namespace OpenOrbitalOptimizer {
               start, (size_t)n_b,
               [&](size_t k) { return eps[b](order[k]); });
 
-          // Skip clusters whose lowest energy is above the window
-          // edge, and singletons, which carry no rotation pair.
-          if(eps_start <= edge && end - start >= 2) {
-            Tbase min_n = n[b](order[start]);
-            Tbase max_n = min_n;
-            for(size_t k = start + 1; k < end; k++) {
-              Tbase nk = n[b](order[k]);
-              if(nk < min_n) min_n = nk;
-              if(nk > max_n) max_n = nk;
-            }
-            if(max_n - min_n >= occupation_change_threshold_)
-              total++;
-          }
+          // Rotating two equally occupied orbitals changes nothing, and
+          // clusters above the window edge are empty.
+          size_t pairs = 0;
+          if(eps_start <= edge)
+            for(size_t k = start; k < end; k++)
+              for(size_t l = k + 1; l < end; l++)
+                if(std::abs(n[b](order[k]) - n[b](order[l]))
+                     >= occupation_change_threshold_)
+                  pairs++;
+          if(wide || end - start > widest_relaxed_shell)
+            total += std::min<size_t>(pairs, 1);
+          else
+            total += rotations_per_pair * pairs;
           start = end;
         }
       }
@@ -7592,14 +7612,24 @@ namespace OpenOrbitalOptimizer {
         // actually did. Re-probing here would throw that information
         // away and pay |A|+1 Fock builds to recover the fixed-orbital
         // answer we already know is the wrong one.
-        const Tbase previous = memory.H(0, 0);
+        //
+        // The orbital energies of one step do not settle the curvature in
+        // the other directions, so a correction can make a minimum look
+        // like a saddle point. Such a correction is left out.
+        Matrix<Tbase> updated = memory.H;
         if(memory.has_pair
            && HelperRoutines::symmetric_rank_one_update<Tbase>(
-                memory.H, memory.step_previous,
-                start.eps_active - memory.eps_previous))
-          log_(5, "KKT refinement: curvature updated on the secant pair,"
-                  " diagonal now %e (was %e).\n",
-               (double) memory.H(0, 0), (double) previous);
+                updated, memory.step_previous,
+                start.eps_active - memory.eps_previous)) {
+          const bool usable =
+            HelperRoutines::transfers_have_positive_curvature<Tbase>(
+                updated, start.types);
+          log_(5, "KKT refinement: curvature %s the secant pair,"
+                  " diagonal %e (was %e).\n",
+               usable ? "updated on" : "would turn negative with",
+               (double) updated(0, 0), (double) memory.H(0, 0));
+          if(usable) memory.H = updated;
+        }
       } else {
         Matrix<Tbase> H;
         if(!probe_occupation_curvature_(start, H))
