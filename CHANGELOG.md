@@ -527,6 +527,14 @@
       Fock builds against the true 272.
 
 #### Bug Fixes
+* Open shells whose orbitals share particles unequally converge more
+  reliably. After a damping step the solver takes one orbital rotation for
+  each pair of nearly degenerate orbitals with different occupations. It
+  counted one for the whole shell. On such model energies, 107 of 108 runs
+  now converge with ``ODA + LBFGS`` instead of 35, in half the Fock
+  builds. Complex orbitals get two rotations for each pair, one for either
+  part of the mixing. Shells of more than five orbitals still get a single
+  rotation, since they need the iterations for the damping steps.
 * The optimal-damping step learns from trials that fail. It modelled the
   energy on whole-number fillings, which can be far off, and shortened
   the same step until it gave up. The run could then stall with some
@@ -549,6 +557,8 @@
 * The refinement of partial occupations no longer moves to a maximum or a
   saddle point of the energy, where orbitals have equal energies but sink
   as they fill up. It leaves such shells to the optimal-damping step.
+  A correction to the curvature that would make a minimum look like such a
+  point is left out.
 * The model minimisation of the optimal-damping step
   (``solve_polytope_qp``) reaches the minimum also when the model has no
   curvature in some or all directions. It stopped early, in the worst
