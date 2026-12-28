@@ -532,7 +532,9 @@
   each pair of nearly degenerate orbitals with different occupations. It
   counted one for the whole shell. On such model energies, 107 of 108 runs
   now converge with ``ODA + LBFGS`` instead of 35, in half the Fock
-  builds.
+  builds. Complex orbitals get two rotations for each pair, one for either
+  part of the mixing. Shells of more than five orbitals still get a single
+  rotation, since they need the iterations for the damping steps.
 * The L-BFGS and conjugate-gradient steps make full use of earlier
   steps. Between two steps the solver mixes orbitals of equal occupation
   and can flip their signs, but the stored vectors stayed in the old

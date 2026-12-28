@@ -502,7 +502,9 @@ namespace OpenOrbitalOptimizer {
     /// count from the most recent ODA call" -- the number of orbital-
     /// rotation pairs that lie inside a degenerate group and have
     /// different occupations, summed across particles and blocks
-    /// (see last_active_rotation_count_). That count is at most one
+    /// (see last_active_rotation_count_). Complex orbitals have two
+    /// rotations per pair, and in shells of more than five orbitals each
+    /// group counts only once. That count is at most one
     /// per Krylov dimension of the badly-preconditioned subspace, so
     /// the orbital-rotation burst naturally scales with the hard-to-precondition
     /// part of the active space; 1 orbital-rotation step is taken as a floor.
@@ -6209,7 +6211,15 @@ namespace OpenOrbitalOptimizer {
       F_pseudo_out = pseudo_canon_cache_.F_pseudo;
     }
 
+    /// Number of orbital rotations to take after an ODA step: the
+    /// rotations between nearly degenerate orbitals with different
+    /// occupations, or one per cluster in wide shells.
     size_t compute_active_rotation_count() const {
+      // The widest shell whose rotations are all counted
+      const size_t widest_relaxed_shell = 5;
+      // Complex orbitals mix with a real and an imaginary amplitude
+      const size_t rotations_per_pair
+        = Eigen::NumTraits<Torb>::IsComplex ? 2 : 1;
       const auto C  = get_orbitals();
       const auto n  = get_orbital_occupations();
       OrbitalEnergies<Tbase> eps;
@@ -6242,6 +6252,16 @@ namespace OpenOrbitalOptimizer {
         std::sort(order.begin(), order.end(),
                   [&](size_t a, size_t bb) { return eps[b](a) < eps[b](bb); });
 
+        // A wide shell needs many damping steps to divide its particles,
+        // and every rotation uses up an iteration: take one rotation for
+        // each cluster. The levels of the shell can be spread over several
+        // clusters, so go by the number of partially filled orbitals,
+        // without the traces that damping leaves in other orbitals.
+        const Tbase trace = maximum_occupation_(b) / Tbase(100);
+        const bool wide = (size_t) (n[b].array() >= trace
+            && n[b].array() <= maximum_occupation_(b) - trace).count()
+          > widest_relaxed_shell;
+
         // Walk sorted orbitals and identify ODA-style clusters.
         size_t start = 0;
         while(start < (size_t)n_b) {
@@ -6252,12 +6272,17 @@ namespace OpenOrbitalOptimizer {
 
           // Rotating two equally occupied orbitals changes nothing, and
           // clusters above the window edge are empty.
+          size_t pairs = 0;
           if(eps_start <= edge)
             for(size_t k = start; k < end; k++)
               for(size_t l = k + 1; l < end; l++)
                 if(std::abs(n[b](order[k]) - n[b](order[l]))
                      >= occupation_change_threshold_)
-                  total++;
+                  pairs++;
+          if(wide || end - start > widest_relaxed_shell)
+            total += std::min<size_t>(pairs, 1);
+          else
+            total += rotations_per_pair * pairs;
           start = end;
         }
       }
