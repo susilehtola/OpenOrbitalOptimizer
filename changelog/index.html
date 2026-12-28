@@ -1869,8 +1869,12 @@
   the same step until it gave up. The run could then stall with some
   1e-5 particles left in high orbitals. The slopes found by the trials
   now correct the model. On model energies that are far from quadratic,
-  all runs converge, with ``DIIS + ODA + LBFGS`` in a fifth of the Fock
+  all runs converge, with ``DIIS + ODA + LBFGS`` in an eighth of the Fock
   builds. Nothing changes for energies that are exactly quadratic.
+* The search for the final occupations of an open shell no longer rejects
+  all of its own steps. It compared them with the density it leaves out,
+  which is lower until the orbitals are relaxed. On model energies with an
+  open shell this saves about 30 % of all Fock builds.
 * The L-BFGS and conjugate-gradient steps make full use of earlier
   steps. Between two steps the solver mixes orbitals of equal occupation
   and can flip their signs, but the stored vectors stayed in the old
