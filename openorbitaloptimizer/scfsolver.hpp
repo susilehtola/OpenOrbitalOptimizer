@@ -3672,8 +3672,8 @@ namespace OpenOrbitalOptimizer {
       bool succ = false;
       Vector<Tbase> x_accepted;
       std::pair<DensityMatrix<Torb,Tbase>,FockBuilderReturn<Torb,Tbase>> eval_accepted;
-      // The steps of the latest scale that were rejected, and the gradients
-      // found there.
+      // The steps of the latest scale with rejected trials, and the
+      // gradients found there.
       std::vector<std::pair<Vector<Tbase>, Vector<Tbase>>> nearby;
       auto gradient_at = [&](const FockMatrix<Torb> & fock) {
         Vector<Tbase> g(npars);
@@ -3682,9 +3682,16 @@ namespace OpenOrbitalOptimizer {
                                   axis_b_begin[i], axis_b_end[i]);
         return g;
       };
+      // Whether a density improves on the one the search has reached. The
+      // history can hold the excluded density, which may lie below
+      // everything found here until the orbitals are relaxed.
+      auto accept = [&](const auto & eval, Tbase energy_reached) {
+        const bool lowest = add_entry(eval.first, eval.second);
+        return exclude_reference ? eval.second.first < energy_reached : lowest;
+      };
       for(int scalefac=0; scalefac<=5; scalefac++) {
         Tbase scale = std::pow(Tbase(2), -scalefac);
-        nearby.clear();
+        bool first_rejection = true;
         for(const auto & cand : candidates) {
           Vector<Tbase> x_scaled = scale * cand.lam;
           auto eval = evaluate(x_scaled);
@@ -3694,7 +3701,7 @@ namespace OpenOrbitalOptimizer {
           if(exclude_reference
              && eval.second.first < best_evaluated.second.first)
             best_evaluated = eval;
-          bool ok = add_entry(eval.first, eval.second);
+          bool ok = accept(eval, E_orig);
           if(ok) {
             succ = true;
             x_accepted = x_scaled;
@@ -3705,6 +3712,8 @@ namespace OpenOrbitalOptimizer {
                  (double) ((ok ? eval_accepted.second.first : eval.second.first) - E_orig),
                  ok ? " (accepted)" : "");
           if(ok) break;
+          if(first_rejection) nearby.clear();
+          first_rejection = false;
           nearby.emplace_back(x_scaled, gradient_at(eval.second.second));
         }
         if(succ) break;
@@ -3784,7 +3793,7 @@ namespace OpenOrbitalOptimizer {
             break;
           }
           auto eval_new = evaluate(lam_new);
-          bool ok = add_entry(eval_new.first, eval_new.second);
+          bool ok = accept(eval_new, E_at_x);
           Tbase E_new = eval_new.second.first;
           Tbase delta_E = E_new - E_at_x;
           log_(10, "ODA refit %i: |dlambda|_inf = %e, model E = % .10f, "
