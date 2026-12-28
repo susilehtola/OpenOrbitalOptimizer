@@ -129,7 +129,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7956" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7956" bodyend="7956"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7958" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7958" bodyend="7958"/>
       </memberdef>
       <memberdef kind="enum" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a6822edfb2350fda9d286fc1acb5cd55b" prot="private" static="no" strong="yes">
         <type></type>
@@ -163,7 +163,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7962" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7962" bodyend="7962"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7964" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7964" bodyend="7964"/>
       </memberdef>
       <memberdef kind="typedef" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a4775320c866547b9c39a705062be5920" prot="private" static="no">
         <type>std::vector&lt; std::vector&lt; std::vector&lt; <ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt; &gt; &gt; &gt;</type>
@@ -5010,7 +5010,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7772" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7772" bodyend="7809"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7772" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7772" bodyend="7811"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a4737a55559c878cc008637fcfa5faaf8" prot="private" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>bool</type>
@@ -5033,7 +5033,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7840" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7840" bodyend="7902"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7842" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7842" bodyend="7904"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a2eee17eaafc4a9e013c7e8ea5fc7894a" prot="private" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -5061,7 +5061,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7912" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7912" bodyend="7953"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7914" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7914" bodyend="7955"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a66ddbb3617d91a0e7b973d593e7fa87b" prot="private" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>RunState</type>
@@ -5076,7 +5076,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8070" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8070" bodyend="8139"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8072" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8072" bodyend="8141"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1ae899167ff7b79877ef9e01e32f676d05" prot="private" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -5099,7 +5099,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8143" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8143" bodyend="8147"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8145" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8145" bodyend="8149"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a47948373bf8cc88f9c73308a66be952e" prot="private" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -5118,7 +5118,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8151" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8151" bodyend="8184"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8153" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8153" bodyend="8186"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a7f67cacd5121058ed7f3448db07891ef" prot="private" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>bool</type>
@@ -5137,7 +5137,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8188" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8188" bodyend="8254"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8190" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8190" bodyend="8256"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1ae1b59e485c49e8ab7eea82f948f5b279" prot="private" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -5156,7 +5156,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8258" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8258" bodyend="8289"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8260" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8260" bodyend="8291"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1ac57bc8f146d910519d73ee818ce45cbf" prot="private" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>bool</type>
@@ -5175,7 +5175,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8294" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8294" bodyend="8320"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8296" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8296" bodyend="8322"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a8deaa23fa66db297fde7710a5f8a7122" prot="private" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -5190,7 +5190,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8323" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8323" bodyend="8332"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8325" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8325" bodyend="8334"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a17735a74759a8b36b5c5cdfefba3eaa2" prot="private" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>LoopAction</type>
@@ -5209,7 +5209,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8336" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8336" bodyend="8411"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8338" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8338" bodyend="8413"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1ac0b5f3a6641c711342a8aee1b09c2607" prot="private" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -5228,7 +5228,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8414" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8414" bodyend="8439"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8416" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8416" bodyend="8441"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a7c23c58a1bc209e029751adf726cdaf3" prot="private" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -5247,7 +5247,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8442" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8442" bodyend="8499"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8444" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8444" bodyend="8501"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a900f14fb56ae82c03aa48d212bdb39c4" prot="private" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -5266,7 +5266,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8502" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8502" bodyend="8539"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8504" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8504" bodyend="8541"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a85c34f0d663c6db86df578b80457f262" prot="private" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>bool</type>
@@ -5285,7 +5285,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8546" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8546" bodyend="8576"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8548" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8548" bodyend="8578"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a7d1c9535d88a89dae131463d6e71298f" prot="private" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -5304,7 +5304,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8579" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8579" bodyend="8626"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8581" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8581" bodyend="8628"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1aaa173d87518c1268cc6096ec8b99b2d0" prot="private" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>LoopAction</type>
@@ -5323,7 +5323,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8630" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8630" bodyend="8716"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8632" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8632" bodyend="8718"/>
       </memberdef>
     </sectiondef>
     <sectiondef kind="friend">
@@ -5519,7 +5519,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8720" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8720" bodyend="8738"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8722" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8722" bodyend="8740"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a38bdbc6d77676038e447b7493835e918" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -5538,7 +5538,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8744" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8744" bodyend="8761"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8746" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8746" bodyend="8763"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a582f71dacbb5aaf5e3ee62b35ab58e30" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -5561,7 +5561,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8764" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8764" bodyend="8845"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8766" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8766" bodyend="8847"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a36031fe09b3d0985bddf5fe60faa7ee2" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -5580,7 +5580,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8858" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8858" bodyend="8860"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8860" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8860" bodyend="8862"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a30055a2606ce74a447accf31ecc821d8" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <templateparamlist>
@@ -5613,7 +5613,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8913" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8913" bodyend="8915"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8915" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8915" bodyend="8917"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a30055a2606ce74a447accf31ecc821d8" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <templateparamlist>
@@ -5644,7 +5644,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8921" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8921" bodyend="8923"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8923" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8923" bodyend="8925"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a302c36e0733322fa2ffa43401c49ead5" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -5666,7 +5666,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8925" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8925" bodyend="8927"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8927" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8927" bodyend="8929"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a1cc49ed7dec0bdd7ffacb93c4d1b8545" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -5689,7 +5689,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8932" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8932" bodyend="8934"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8934" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8934" bodyend="8936"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1ae3be972653cc6db76ae5f6cb62ff1edd" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -5712,7 +5712,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8938" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8938" bodyend="8940"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8940" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8940" bodyend="8942"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a8bfb9624313655799943a91507871763" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -5735,7 +5735,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8943" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8943" bodyend="8945"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8945" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8945" bodyend="8947"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a41463164d0b974a0ce523bab88e8768e" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -5758,7 +5758,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8948" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8948" bodyend="8950"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8950" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8950" bodyend="8952"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a5ac6d48e7f2115e7987ea38597309b46" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>Tbase</type>
@@ -5777,7 +5777,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8953" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8953" bodyend="8956"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8955" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8955" bodyend="8958"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a997b9caf9f83d4cc12a9a58be6cc852a" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>int</type>
@@ -5796,7 +5796,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8959" column="9" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8959" bodyend="8962"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8961" column="9" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8961" bodyend="8964"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a8d4a98b383fb427ea5d1e146c39a1bfb" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>std::string</type>
@@ -5815,7 +5815,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8965" column="17" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8965" bodyend="8968"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8967" column="17" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8967" bodyend="8970"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a4ff536b269e17cecdf6435b24411a127" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -5835,7 +5835,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8974" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8974" bodyend="9004"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8976" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8976" bodyend="9006"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1aec54d5f47ed34b6436e19c41f085c0d4" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -5854,7 +5854,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9033" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9033" bodyend="9035"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9035" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9035" bodyend="9037"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1aa5a8f07e0b6cf24ec9b6be6e5b9cf4ee" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>bool</type>
@@ -5869,7 +5869,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9038" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9038" bodyend="9040"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9040" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9040" bodyend="9042"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1ab21294662e1f2558b29e6cedc6300718" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>Tbase</type>
@@ -5889,7 +5889,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9043" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9043" bodyend="9047"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9045" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9045" bodyend="9049"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a43a2ae208b8cb57cd653fe61a02d84b5" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>Tbase</type>
@@ -5912,7 +5912,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9051" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9051" bodyend="9074"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9053" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9053" bodyend="9076"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1ab2d40aa25410bd74891f5707fb1fd502" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>Tbase</type>
@@ -5936,7 +5936,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9077" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9077" bodyend="9096"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9079" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9079" bodyend="9098"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a268ea9ddb743a9ba6fdb46d71812c498" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type><ref refid="namespaceOpenOrbitalOptimizer_1a2c84d2590c434f7efe17cf8e9742bc4f" kindref="member">OrbitalHistoryEntry</ref>&lt; Torb, Tbase &gt;</type>
@@ -5960,7 +5960,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9109" column="25" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9109" bodyend="9111"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9111" column="25" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9111" bodyend="9113"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a947e5a5cc12070b4f441424c85d574c5" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>bool</type>
@@ -5979,7 +5979,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9115" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9115" bodyend="9125"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9117" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9117" bodyend="9127"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a73a5a99a48840b0e19ae2ef4a8f04de8" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>bool</type>
@@ -6002,7 +6002,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9129" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9129" bodyend="9186"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9131" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9131" bodyend="9188"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a83718b48c4f1180324b256f013e11ce9" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -6017,7 +6017,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9189" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9189" bodyend="9194"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9191" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9191" bodyend="9196"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a1cd4b2212f3985975fd5c4898be2211f" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -6032,7 +6032,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9197" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9197" bodyend="9201"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9199" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9199" bodyend="9203"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a05154d8013f3c8c326ded36a2bfd0f6a" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type><ref refid="namespaceOpenOrbitalOptimizer_1a94441b13ffeb32bc80f40744d0e47dd5" kindref="member">DiagonalizedFockMatrix</ref>&lt; Torb, Tbase &gt;</type>
@@ -6051,7 +6051,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9204" column="28" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9204" bodyend="9206"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9206" column="28" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9206" bodyend="9208"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a7c64b8e93ae142c7585b99ff44d2565a" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type><ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref></type>
@@ -6070,7 +6070,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9209" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9209" bodyend="9211"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9211" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9211" bodyend="9213"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1af42651c092ba5d6b20e3687ab917a8b2" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>std::vector&lt; std::tuple&lt; Tbase, size_t, size_t &gt; &gt;</type>
@@ -6093,7 +6093,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9215" column="17" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9215" bodyend="9223"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9217" column="17" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9217" bodyend="9225"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1ad361054089302a8160954d44c3eacbb7" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type><ref refid="namespaceOpenOrbitalOptimizer_1a46b4f99efd161f0e9d8a40140b5ab97a" kindref="member">Vector</ref>&lt; Tbase &gt;</type>
@@ -6112,7 +6112,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9226" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9226" bodyend="9250"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9228" column="12" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9228" bodyend="9252"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a924d6a3808cc3254bd2395bdc719f27a" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>OrbitalOccupations&lt; Tbase &gt;</type>
@@ -6131,7 +6131,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9253" column="24" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9253" bodyend="9303"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9255" column="24" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9255" bodyend="9305"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a55e788f92870d4480abcf74145445ff7" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>Tbase</type>
@@ -6147,7 +6147,7 @@ count from the most recent ODA call&quot; <ndash/> the number of orbital- rotati
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9317" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9317" bodyend="9333"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9319" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9319" bodyend="9335"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a153d13081a5d25d7be56586e9987e5e8" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>Tbase</type>
@@ -6169,7 +6169,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9367" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9367" bodyend="9369"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9369" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9369" bodyend="9371"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a1b20d7ec840cec6c1624956c6294048c" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>Tbase</type>
@@ -6188,7 +6188,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9372" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9372" bodyend="9458"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9374" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9374" bodyend="9460"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1aa524238ecd40fa2b0a164d5a85db3570" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>Tbase</type>
@@ -6205,7 +6205,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9479" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9479" bodyend="9563"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9481" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9481" bodyend="9565"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a58a06e07f31e735df58658be2e00cbef" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>Tbase</type>
@@ -6226,7 +6226,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9577" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9577" bodyend="9625"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9579" column="11" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9579" bodyend="9627"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a05e8fd7e915665580418ab47e44629e5" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>bool</type>
@@ -6241,7 +6241,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9628" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9628" bodyend="9646"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9630" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9630" bodyend="9648"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a36dce86c316e6604bbe28235135c7392" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>bool</type>
@@ -6257,7 +6257,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9661" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9661" bodyend="9664"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9663" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9663" bodyend="9666"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a0e46cd54304afa2a530f4ef787fb2335" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -6275,7 +6275,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9705" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9705" bodyend="9763"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9707" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9707" bodyend="9765"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1ac6c5ba9873cbd926433d1d7827eaedd4" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type><ref refid="namespaceOpenOrbitalOptimizer_1af8ece4fcb196c317d23632712f94e07d" kindref="member">DensityMatrix</ref>&lt; Torb, Tbase &gt;</type>
@@ -6295,7 +6295,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9766" column="19" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9766" bodyend="9768"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9768" column="19" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9768" bodyend="9770"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a31954e994daecb7c8ac07ef063a3508a" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type><ref refid="namespaceOpenOrbitalOptimizer_1ad8356304bd9645dc06f25e08486b3209" kindref="member">Orbitals</ref>&lt; Torb &gt;</type>
@@ -6315,7 +6315,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9771" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9771" bodyend="9773"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9773" column="14" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9773" bodyend="9775"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a419a31b06513b66c3d9836c24d9c561f" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>OrbitalOccupations&lt; Tbase &gt;</type>
@@ -6335,7 +6335,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9776" column="24" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9776" bodyend="9778"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9778" column="24" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9778" bodyend="9780"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a43bdad00e9e22b7b40a377480857f8d4" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type><ref refid="namespaceOpenOrbitalOptimizer_1aa53c0be96b15a930c3b932ff060b3b63" kindref="member">FockBuilderReturn</ref>&lt; Torb, Tbase &gt;</type>
@@ -6355,7 +6355,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9781" column="23" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9781" bodyend="9783"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9783" column="23" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9783" bodyend="9785"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a325f1538e5fc350c13e66838cef13b64" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>FockMatrix&lt; Torb &gt;</type>
@@ -6375,7 +6375,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9786" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9786" bodyend="9788"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9788" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9788" bodyend="9790"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a1c8c9606adb3ddef58c791a6ccf028a0" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -6390,7 +6390,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9796" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9796" bodyend="10033"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9798" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9798" bodyend="10035"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a7f4222276dfeecdd45be72ef733df016" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -6409,7 +6409,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="10035" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="10035" bodyend="10037"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="10037" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="10037" bodyend="10039"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1ae140f5487bbff0063dadaa15739c1c77" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -6428,7 +6428,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="10039" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="10039" bodyend="10041"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="10041" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="10041" bodyend="10043"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a701beeb8dc0a2626462e26a6fb44f350" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -6448,7 +6448,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="10048" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="10048" bodyend="10050"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="10050" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="10050" bodyend="10052"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1adc9044ebe68a1635474376262983c313" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
         <type>bool</type>
@@ -6463,7 +6463,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="10053" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="10053" bodyend="10055"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="10055" column="10" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="10055" bodyend="10057"/>
       </memberdef>
     </sectiondef>
     <sectiondef kind="public-static-func">
@@ -6481,7 +6481,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="8889" column="31" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8889" bodyend="8897"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="8891" column="31" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="8891" bodyend="8899"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1a388c7da7112b9de5c86cbdc6bbb0f373" prot="public" static="yes" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>std::string</type>
@@ -6496,7 +6496,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9009" column="24" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9009" bodyend="9015"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9011" column="24" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9011" bodyend="9017"/>
       </memberdef>
       <memberdef kind="function" id="classOpenOrbitalOptimizer_1_1SCFSolver_1aabb583dd96a1ec4a342b25fd12644f77" prot="public" static="yes" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type>void</type>
@@ -6516,7 +6516,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="9018" column="17" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9018" bodyend="9022"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="9020" column="17" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="9020" bodyend="9024"/>
       </memberdef>
     </sectiondef>
     <briefdescription>
@@ -6525,7 +6525,7 @@ eps_k &lt;= mu      where n_k = n_max       (full)
 <para>SCF solver class.</para>
 <para>Parallelism: when compiled with OpenMP enabled (<computeroutput>-fopenmp</computeroutput> / <computeroutput>_OPENMP</computeroutput> defined), per-block linear-algebra loops across symmetry blocks execute in parallel via <computeroutput>#pragma omp parallel for</computeroutput> with serial fixed-order reductions so floating-point summation order stays bit-reproducible across thread counts. The library takes no position on OpenMP nesting: a caller that already parallelises over outer work should set <computeroutput>omp_set_max_active_levels(1)</computeroutput> (or <computeroutput>OMP_MAX_ACTIVE_LEVELS=1</computeroutput>) or accept oversubscription. </para>
     </detaileddescription>
-    <location file="openorbitaloptimizer/scfsolver.hpp" line="138" column="15" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="138" bodyend="10056"/>
+    <location file="openorbitaloptimizer/scfsolver.hpp" line="138" column="15" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="138" bodyend="10058"/>
     <listofallmembers>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a0ff8269a6c1a229836b51d3f9e5ec648" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>active_energies_at_</name></member>
       <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a59f508d422edcad40076da952b2131e6" prot="private" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver</scope><name>active_natural_orbitals_</name></member>

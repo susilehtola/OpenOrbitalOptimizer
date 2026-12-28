@@ -1008,6 +1008,35 @@ namespace OpenOrbitalOptimizer {
   };
 
   template &lt;class Tbase&gt;
+  bool transfers_have_positive_curvature(const Matrix&lt;Tbase&gt; &amp; H,
+                                         const std::vector&lt;Index&gt; &amp; types) {
+    const Index n = H.rows();
+    if(!H.allFinite()) return false;
+    // Orthonormal basis of the transfers: the contrasts between an orbital
+    // and the mean of those of its type before it.
+    Matrix&lt;Tbase&gt; basis = Matrix&lt;Tbase&gt;::Zero(n, n);
+    Index ntransfers = 0;
+    for(Index k = 0; k &lt; n; k++) {
+      std::vector&lt;Index&gt; before;
+      for(Index l = 0; l &lt; k; l++)
+        if(types.empty() || types[l] == types[k]) before.push_back(l);
+      if(before.empty()) continue;
+      const Tbase m = Tbase(before.size());
+      const Tbase scale = std::sqrt(m / (m + Tbase(1)));
+      for(Index l : before) basis(l, ntransfers) = -scale / m;
+      basis(k, ntransfers++) = scale;
+    }
+    if(ntransfers == 0) return true;
+    const auto transfers = basis.leftCols(ntransfers);
+    const Matrix&lt;Tbase&gt; reduced = transfers.transpose() * H * transfers;
+    const Eigen::SelfAdjointEigenSolver&lt;Matrix&lt;Tbase&gt;&gt; es(
+        reduced, Eigen::EigenvaluesOnly);
+    return es.info() == Eigen::Success
+      &amp;&amp; es.eigenvalues()(0) &gt; Tbase(100)
+           * std::numeric_limits&lt;Tbase&gt;::epsilon() * H.norm();
+  }
+
+  template &lt;class Tbase&gt;
   BoundedOccupationStep&lt;Tbase&gt; bounded_occupation_step(
       const Matrix&lt;Tbase&gt; &amp; H, const Vector&lt;Tbase&gt; &amp; energies,
       const Vector&lt;Tbase&gt; &amp; occupations,
@@ -1020,6 +1049,8 @@ namespace OpenOrbitalOptimizer {
     std::vector&lt;bool&gt; pinned(n, false);
     BoundedOccupationStep&lt;Tbase&gt; result;
     result.step = Vector&lt;Tbase&gt;::Zero(n);
+    // Pinning orbitals only takes transfers away, so once is enough.
+    if(!transfers_have_positive_curvature(H, types)) return result;
     Vector&lt;Tbase&gt; eps_model = energies;
     for(Index round = 0; round &lt; n; round++) {
       // An orbital with no other of its type to exchange with stays put.
@@ -1074,7 +1105,8 @@ namespace OpenOrbitalOptimizer {
 
       result.step += alpha * direction;
       eps_model += alpha * (H * direction);
-      result.found = true;
+      // An orbital that starts at its bound may only have been pinned.
+      if(alpha &gt; 0) result.found = true;
       if(blocking &lt; 0) break;
 
       pinned[blocking] = true;

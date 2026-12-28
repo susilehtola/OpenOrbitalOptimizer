@@ -5,6 +5,34 @@
     <innerclass refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling" prot="public">OpenOrbitalOptimizer::HelperRoutines::AufbauFilling</innerclass>
     <innerclass refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep" prot="public">OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep</innerclass>
     <sectiondef kind="func">
+      <memberdef kind="function" id="occupation__newton_8hpp_1a9e4cb60e33b67e80e6dc6b494fd35a95" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+        <templateparamlist>
+          <param>
+            <type>class Tbase</type>
+          </param>
+        </templateparamlist>
+        <type>bool</type>
+        <definition>bool OpenOrbitalOptimizer::HelperRoutines::transfers_have_positive_curvature</definition>
+        <argsstring>(const Matrix&lt; Tbase &gt; &amp;H, const std::vector&lt; Index &gt; &amp;types)</argsstring>
+        <name>transfers_have_positive_curvature</name>
+        <qualifiedname>OpenOrbitalOptimizer::HelperRoutines::transfers_have_positive_curvature</qualifiedname>
+        <param>
+          <type>const <ref refid="namespaceOpenOrbitalOptimizer_1ab8526433af73c930c520858c7ec19f57" kindref="member">Matrix</ref>&lt; Tbase &gt; &amp;</type>
+          <declname>H</declname>
+        </param>
+        <param>
+          <type>const std::vector&lt; <ref refid="namespaceOpenOrbitalOptimizer_1a969a98950723c337864d375176ee4051" kindref="member">Index</ref> &gt; &amp;</type>
+          <declname>types</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>Whether the energy curves upward along every transfer of particles between orbitals of the same type, so that occupations at which each type has a common orbital energy belong to a minimum. <computeroutput>H</computeroutput> is the symmetric matrix of second derivatives by the occupations, and <computeroutput>types</computeroutput> is as in <computeroutput>bounded_occupation_step</computeroutput>. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="openorbitaloptimizer/occupation_newton.hpp" line="46" column="8" bodyfile="openorbitaloptimizer/occupation_newton.hpp" bodystart="46" bodyend="72"/>
+      </memberdef>
       <memberdef kind="function" id="occupation__newton_8hpp_1a762acf888c062462119378e2d00e06e2" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
           <param>
@@ -45,11 +73,12 @@
 <para>eps_k + sum_l H_kl dn_l = mu, sum_l dn_l = 0,</para>
 <para>which is the bordered system solved here. Two things follow from writing it this way. mu comes out of the solve instead of being averaged over the fractional orbitals, and taking an orbital out of the active set is the deletion of a row and a column <ndash/> which is what makes the bound handling expressible at all. In the transfer parametrisation the reference orbital appears in every coordinate, so pinning <emphasis>it</emphasis> redefines all of them.</para>
 <para><computeroutput>types</computeroutput> gives the particle type of each orbital, counted from zero. Every type conserves its own particle number and has its own mu, so it gets its own border; <computeroutput>H</computeroutput> couples them. An empty <computeroutput>types</computeroutput> means that all orbitals are of one type.</para>
-<para>If the step drives an occupation past zero or past its maximum, the model is telling us that orbital belongs at the bound. Take the step as far as the bound, pin the orbital there, and solve again over what is left <ndash/> the standard primal active-set walk, which terminates in at most one pass per orbital. Scaling the whole step back instead, so that nothing ever quite pins, would keep an orbital the model wants empty in the active set indefinitely, creeping toward a bound it never reaches. </para>
+<para>If the step drives an occupation past zero or past its maximum, the model is telling us that orbital belongs at the bound. Take the step as far as the bound, pin the orbital there, and solve again over what is left <ndash/> the standard primal active-set walk, which terminates in at most one pass per orbital. Scaling the whole step back instead, so that nothing ever quite pins, would keep an orbital the model wants empty in the active set indefinitely, creeping toward a bound it never reaches.</para>
+<para>A common chemical potential can also belong to a maximum of the energy, or to a saddle point. No step is found unless it belongs to a minimum. The slope along the step would not tell, because a descent in one direction can hide a climb in another. </para>
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/occupation_newton.hpp" line="73" column="25" bodyfile="openorbitaloptimizer/occupation_newton.hpp" bodystart="73" bodyend="148"/>
+        <location file="openorbitaloptimizer/occupation_newton.hpp" line="112" column="25" bodyfile="openorbitaloptimizer/occupation_newton.hpp" bodystart="112" bodyend="190"/>
       </memberdef>
       <memberdef kind="function" id="occupation__newton_8hpp_1a62adea07adde88ccc3297d5778c03b20" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>
@@ -82,7 +111,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/occupation_newton.hpp" line="159" column="8" bodyfile="openorbitaloptimizer/occupation_newton.hpp" bodystart="159" bodyend="170"/>
+        <location file="openorbitaloptimizer/occupation_newton.hpp" line="201" column="8" bodyfile="openorbitaloptimizer/occupation_newton.hpp" bodystart="201" bodyend="212"/>
       </memberdef>
       <memberdef kind="function" id="polytope__qp_8hpp_1add41e44a74de472af3b37fee3e361adf" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <templateparamlist>

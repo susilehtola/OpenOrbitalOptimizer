@@ -1096,6 +1096,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#function-transfers_have_positive_curvature" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        function transfers_have_positive_curvature
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#function-vertex_skeletons" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1195,6 +1206,10 @@
 <td style="text-align: left;"><a href="#function-symmetric_rank_one_update"><strong>symmetric_rank_one_update</strong></a> (<a href="../namespaceOpenOrbitalOptimizer/#typedef-matrix"><strong>Matrix</strong></a>&lt; Tbase &gt; &amp; H, const <a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt; &amp; step, const <a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt; &amp; change) <br></td>
 </tr>
 <tr>
+<td style="text-align: right;">bool</td>
+<td style="text-align: left;"><a href="#function-transfers_have_positive_curvature"><strong>transfers_have_positive_curvature</strong></a> (const <a href="../namespaceOpenOrbitalOptimizer/#typedef-matrix"><strong>Matrix</strong></a>&lt; Tbase &gt; &amp; H, const std::vector&lt; <a href="../namespaceOpenOrbitalOptimizer/#typedef-index"><strong>Index</strong></a> &gt; &amp; types) <br></td>
+</tr>
+<tr>
 <td style="text-align: right;">std::vector&lt; std::vector&lt; <a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt; &gt; &gt;</td>
 <td style="text-align: left;"><a href="#function-vertex_skeletons"><strong>vertex_skeletons</strong></a> (const <a href="../structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling/"><strong>AufbauFilling</strong></a>&lt; Tbase &gt; &amp; filling, Tbase tol, size_t max_skeletons, size_t &amp; evenly_filled) <br></td>
 </tr>
@@ -1227,7 +1242,8 @@ BoundedOccupationStep &lt; Tbase &gt; OpenOrbitalOptimizer::HelperRoutines::boun
 <p>eps_k + sum_l H_kl dn_l = mu, sum_l dn_l = 0,</p>
 <p>which is the bordered system solved here. Two things follow from writing it this way. mu comes out of the solve instead of being averaged over the fractional orbitals, and taking an orbital out of the active set is the deletion of a row and a column  which is what makes the bound handling expressible at all. In the transfer parametrisation the reference orbital appears in every coordinate, so pinning <em>it</em> redefines all of them.</p>
 <p><code>types</code> gives the particle type of each orbital, counted from zero. Every type conserves its own particle number and has its own mu, so it gets its own border; <code>H</code> couples them. An empty <code>types</code> means that all orbitals are of one type.</p>
-<p>If the step drives an occupation past zero or past its maximum, the model is telling us that orbital belongs at the bound. Take the step as far as the bound, pin the orbital there, and solve again over what is left  the standard primal active-set walk, which terminates in at most one pass per orbital. Scaling the whole step back instead, so that nothing ever quite pins, would keep an orbital the model wants empty in the active set indefinitely, creeping toward a bound it never reaches. </p>
+<p>If the step drives an occupation past zero or past its maximum, the model is telling us that orbital belongs at the bound. Take the step as far as the bound, pin the orbital there, and solve again over what is left  the standard primal active-set walk, which terminates in at most one pass per orbital. Scaling the whole step back instead, so that nothing ever quite pins, would keep an orbital the model wants empty in the active set indefinitely, creeping toward a bound it never reaches.</p>
+<p>A common chemical potential can also belong to a maximum of the energy, or to a saddle point. No step is found unless it belongs to a minimum. The slope along the step would not tell, because a descent in one direction can hide a climb in another. </p>
 <hr>
 
 <h3 id="function-cubic_polynomial_zeros">function cubic_polynomial_zeros</h3>
@@ -1315,6 +1331,16 @@ bool OpenOrbitalOptimizer::HelperRoutines::symmetric_rank_one_update (
 </code></pre>
 <p>Symmetric rank-one update of <code>H</code> that makes it satisfy the secant condition <code>H step = change</code>. Returns whether it was applied.</p>
 <p>The usual safeguard: the rank-one update is unbounded where the pair says nothing about the curvature along the step, and applying it there is worse than keeping the stale value. The bound may not lie below the roundoff in the overlap of two orthogonal vectors, which would pass for signal. </p>
+<hr>
+
+<h3 id="function-transfers_have_positive_curvature">function transfers_have_positive_curvature</h3>
+<pre><code class="language-C++">template&lt;class Tbase&gt;
+bool OpenOrbitalOptimizer::HelperRoutines::transfers_have_positive_curvature (
+    const Matrix &lt; Tbase &gt; &amp; H,
+    const std::vector&lt; Index &gt; &amp; types
+) 
+</code></pre>
+<p>Whether the energy curves upward along every transfer of particles between orbitals of the same type, so that occupations at which each type has a common orbital energy belong to a minimum. <code>H</code> is the symmetric matrix of second derivatives by the occupations, and <code>types</code> is as in <code>bounded_occupation_step</code>. </p>
 <hr>
 
 <h3 id="function-vertex_skeletons">function vertex_skeletons</h3>

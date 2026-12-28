@@ -672,6 +672,7 @@
     <member refid="armadillo__compat_8hpp_1ab79f09c773f080467bd965fa7deac79d" kind="function"><name>to_arma</name></member>
   </compound>
   <compound refid="namespaceOpenOrbitalOptimizer_1_1HelperRoutines" kind="namespace"><name>OpenOrbitalOptimizer::HelperRoutines</name>
+    <member refid="occupation__newton_8hpp_1a9e4cb60e33b67e80e6dc6b494fd35a95" kind="function"><name>transfers_have_positive_curvature</name></member>
     <member refid="occupation__newton_8hpp_1a762acf888c062462119378e2d00e06e2" kind="function"><name>bounded_occupation_step</name></member>
     <member refid="occupation__newton_8hpp_1a62adea07adde88ccc3297d5778c03b20" kind="function"><name>symmetric_rank_one_update</name></member>
     <member refid="polytope__qp_8hpp_1add41e44a74de472af3b37fee3e361adf" kind="function"><name>solve_polytope_qp</name></member>

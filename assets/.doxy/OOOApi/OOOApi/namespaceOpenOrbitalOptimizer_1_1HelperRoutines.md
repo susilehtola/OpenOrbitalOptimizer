@@ -66,6 +66,7 @@
 |  void | [**project\_onto\_unit\_simplex**](#function-project_onto_unit_simplex) ([**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; T &gt; & v) <br> |
 |  std::pair&lt; [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt;, Tbase &gt; | [**solve\_polytope\_qp**](#function-solve_polytope_qp) (const [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; Tbase &gt; & H, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & g, Tbase E\_orig, const std::vector&lt; size\_t &gt; & particle\_off, const std::vector&lt; size\_t &gt; & particle\_len) <br> |
 |  bool | [**symmetric\_rank\_one\_update**](#function-symmetric_rank_one_update) ([**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; Tbase &gt; & H, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & step, const [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; & change) <br> |
+|  bool | [**transfers\_have\_positive\_curvature**](#function-transfers_have_positive_curvature) (const [**Matrix**](namespaceOpenOrbitalOptimizer.md#typedef-matrix)&lt; Tbase &gt; & H, const std::vector&lt; [**Index**](namespaceOpenOrbitalOptimizer.md#typedef-index) &gt; & types) <br> |
 |  std::vector&lt; std::vector&lt; [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; &gt; &gt; | [**vertex\_skeletons**](#function-vertex_skeletons) (const [**AufbauFilling**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling.md)&lt; Tbase &gt; & filling, Tbase tol, size\_t max\_skeletons, size\_t & evenly\_filled) <br> |
 
 
@@ -154,7 +155,10 @@ which is the bordered system solved here. Two things follow from writing it this
 `types` gives the particle type of each orbital, counted from zero. Every type conserves its own particle number and has its own mu, so it gets its own border; `H` couples them. An empty `types` means that all orbitals are of one type.
 
 
-If the step drives an occupation past zero or past its maximum, the model is telling us that orbital belongs at the bound. Take the step as far as the bound, pin the orbital there, and solve again over what is left  the standard primal active-set walk, which terminates in at most one pass per orbital. Scaling the whole step back instead, so that nothing ever quite pins, would keep an orbital the model wants empty in the active set indefinitely, creeping toward a bound it never reaches. 
+If the step drives an occupation past zero or past its maximum, the model is telling us that orbital belongs at the bound. Take the step as far as the bound, pin the orbital there, and solve again over what is left  the standard primal active-set walk, which terminates in at most one pass per orbital. Scaling the whole step back instead, so that nothing ever quite pins, would keep an orbital the model wants empty in the active set indefinitely, creeping toward a bound it never reaches.
+
+
+A common chemical potential can also belong to a maximum of the energy, or to a saddle point. No step is found unless it belongs to a minimum. The slope along the step would not tell, because a descent in one direction can hide a climb in another. 
 
 
         
@@ -329,6 +333,27 @@ Symmetric rank-one update of `H` that makes it satisfy the secant condition `H s
 
 
 The usual safeguard: the rank-one update is unbounded where the pair says nothing about the curvature along the step, and applying it there is worse than keeping the stale value. The bound may not lie below the roundoff in the overlap of two orthogonal vectors, which would pass for signal. 
+
+
+        
+
+<hr>
+
+
+
+### function transfers\_have\_positive\_curvature 
+
+```C++
+template<class Tbase>
+bool OpenOrbitalOptimizer::HelperRoutines::transfers_have_positive_curvature (
+    const Matrix < Tbase > & H,
+    const std::vector< Index > & types
+) 
+```
+
+
+
+Whether the energy curves upward along every transfer of particles between orbitals of the same type, so that occupations at which each type has a common orbital energy belong to a minimum. `H` is the symmetric matrix of second derivatives by the occupations, and `types` is as in `bounded_occupation_step`. 
 
 
         
