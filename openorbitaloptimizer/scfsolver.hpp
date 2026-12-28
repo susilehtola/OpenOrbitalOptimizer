@@ -7587,14 +7587,24 @@ namespace OpenOrbitalOptimizer {
         // actually did. Re-probing here would throw that information
         // away and pay |A|+1 Fock builds to recover the fixed-orbital
         // answer we already know is the wrong one.
-        const Tbase previous = memory.H(0, 0);
+        //
+        // The orbital energies of one step do not settle the curvature in
+        // the other directions, so a correction can make a minimum look
+        // like a saddle point. Such a correction is left out.
+        Matrix<Tbase> updated = memory.H;
         if(memory.has_pair
            && HelperRoutines::symmetric_rank_one_update<Tbase>(
-                memory.H, memory.step_previous,
-                start.eps_active - memory.eps_previous))
-          log_(5, "KKT refinement: curvature updated on the secant pair,"
-                  " diagonal now %e (was %e).\n",
-               (double) memory.H(0, 0), (double) previous);
+                updated, memory.step_previous,
+                start.eps_active - memory.eps_previous)) {
+          const bool usable =
+            HelperRoutines::transfers_have_positive_curvature<Tbase>(
+                updated, start.types);
+          log_(5, "KKT refinement: curvature %s the secant pair,"
+                  " diagonal %e (was %e).\n",
+               usable ? "updated on" : "would turn negative with",
+               (double) updated(0, 0), (double) memory.H(0, 0));
+          if(usable) memory.H = updated;
+        }
       } else {
         Matrix<Tbase> H;
         if(!probe_occupation_curvature_(start, H))

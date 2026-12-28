@@ -191,8 +191,10 @@ void check_wide_cluster() {
 
 // Six orbitals sharing two particles have fifteen fillings, more than are
 // searched by default. The run has to end where the full search does.
+// From starts 3, 8 and 16 a correction to the curvature of the occupation
+// refinement can turn it negative, which must not end the refinement.
 void check_unsearched_cluster() {
-  for (int start : {1, 2, 3}) {
+  for (int start : {1, 2, 3, 8, 16}) {
     double reference = 0.0;
     for (const char * methods :
          {"full search", "ODA + ARH", "ODA + LBFGS", "ODA + CG"}) {

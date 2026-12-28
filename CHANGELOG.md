@@ -548,6 +548,8 @@
 * The refinement of partial occupations no longer moves to a maximum or a
   saddle point of the energy, where orbitals have equal energies but sink
   as they fill up. It leaves such shells to the optimal-damping step.
+  A correction to the curvature that would make a minimum look like such a
+  point is left out.
 * The model minimisation of the optimal-damping step
   (``solve_polytope_qp``) reaches the minimum also when the model has no
   curvature in some or all directions. It stopped early, in the worst
