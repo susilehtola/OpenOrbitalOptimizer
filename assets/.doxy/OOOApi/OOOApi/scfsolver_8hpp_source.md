@@ -1060,23 +1060,33 @@ namespace OpenOrbitalOptimizer {
 
     Tbase compute_noise_floor() const {
       const Tbase eps = std::numeric_limits<Tbase>::epsilon();
-      std::vector<Matrix<Torb>> mock(number_of_blocks_);
+      // Real and imaginary parts are separate elements of the vector
+      const Tbase components =
+        Eigen::NumTraits<Torb>::IsComplex ? Tbase(2) : Tbase(1);
+      Tbase squares = 0, absolute = 0, largest = 0, elements = 0;
       for(size_t iblock=0; iblock<number_of_blocks_; iblock++) {
         if(empty_block(iblock))
           continue;
-        auto F = get_fock_matrix_block(0, iblock);
-        Index n = F.rows();
-        Tbase per_elem = eps * F.norm();
-        Torb seed;
-        if constexpr (Eigen::NumTraits<Torb>::IsComplex)
-          // Load both real and imag halves of vectorise_real_imag so
-          // the clamp is not looser for complex than for real.
-          seed = Torb(per_elem, per_elem);
-        else
-          seed = Torb(per_elem);
-        mock[iblock] = Matrix<Torb>::Constant(n, n, seed);
+        const Tbase size = Tbase(get_fock_matrix_block(0, iblock).rows());
+        const Tbase element = eps * get_fock_matrix_block(0, iblock).norm();
+        const auto occupations = get_orbital_occupation_block(0, iblock);
+        const Tbase occupied =
+          Tbase((occupations.array() > Tbase(0)).count());
+        const Tbase square = components * 2 * element * element
+          * occupations.squaredNorm();
+        const Tbase nonzero = components * occupied * (2 * size - occupied);
+        elements += components * size * size;
+        squares += square;
+        absolute += std::sqrt(square * nonzero);
+        largest = std::max(largest, element
+          * occupations.template lpNorm<Eigen::Infinity>());
       }
-      return norm(vectorise(mock));
+      const std::string kind = error_norm_;
+      if(elements == Tbase(0)) return 0;
+      if(kind == "rms") return std::sqrt(squares / elements);
+      if(kind == "inf") return largest;
+      if(kind == "1") return absolute;
+      return std::sqrt(squares);
     }
 
     Tbase effective_convergence_threshold_() const {

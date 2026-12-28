@@ -15,7 +15,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7289" column="13" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7289" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7302" column="13" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7302" bodyend="-1"/>
       </memberdef>
       <memberdef kind="variable" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard_1a1b2125a256bb6e7d14c4469720be72e7" prot="public" static="no" mutable="no">
         <type>const bool</type>
@@ -29,7 +29,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7290" column="18" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7290" bodyend="-1"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7303" column="18" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7303" bodyend="-1"/>
       </memberdef>
     </sectiondef>
     <sectiondef kind="public-func">
@@ -49,7 +49,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7291" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7291" bodyend="7292"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7304" column="16" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7304" bodyend="7305"/>
       </memberdef>
       <memberdef kind="function" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard_1a22faa67990ea81f3544f67b6d2664fa9" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
         <type></type>
@@ -63,7 +63,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7293" column="7" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7293" bodyend="7293"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7306" column="7" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7306" bodyend="7306"/>
       </memberdef>
       <memberdef kind="function" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard_1a4bac0664fc35b5af5472c6d05765206f" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <type></type>
@@ -80,7 +80,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7294" column="7"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7307" column="7"/>
       </memberdef>
       <memberdef kind="function" id="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard_1a6310cca1f92d589b84b24e2c33844308" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
         <type>RelocationGuard &amp;</type>
@@ -97,7 +97,7 @@
         </detaileddescription>
         <inbodydescription>
         </inbodydescription>
-        <location file="openorbitaloptimizer/scfsolver.hpp" line="7295" column="24"/>
+        <location file="openorbitaloptimizer/scfsolver.hpp" line="7308" column="24"/>
       </memberdef>
     </sectiondef>
     <briefdescription>
@@ -105,7 +105,7 @@
     </briefdescription>
     <detaileddescription>
     </detaileddescription>
-    <location file="openorbitaloptimizer/scfsolver.hpp" line="7288" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7288" bodyend="7296"/>
+    <location file="openorbitaloptimizer/scfsolver.hpp" line="7301" column="5" bodyfile="openorbitaloptimizer/scfsolver.hpp" bodystart="7301" bodyend="7309"/>
     <listofallmembers>
       <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard_1a9bcb96822d5206023e8ccc467f17273b" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RelocationGuard</scope><name>flag</name></member>
       <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard_1a6310cca1f92d589b84b24e2c33844308" prot="public" virt="non-virtual"><scope>OpenOrbitalOptimizer::SCFSolver::RelocationGuard</scope><name>operator=</name></member>
