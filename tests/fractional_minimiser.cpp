@@ -176,7 +176,7 @@ void check_slow_refinement_is_finished() {
 /// How DIIS and optimal damping share the work when both are enabled,
 /// read off the log.
 void check_diis_stands_down() {
-  int diis = 0, steps = 0, returns = 0;
+  int diis = 0, late = 0, steps = 0, returns = 0;
   for (const auto & fractions : std::vector<std::vector<double>>{
          {0.8, 0.2}, {0.7, 0.6, 0.4, 0.3}})
     for (int seed : {1, 2})
@@ -185,12 +185,16 @@ void check_diis_stands_down() {
             fractions, /*coupling=*/0.1, /*curvature=*/0.4, /*quartic=*/1.0,
             seed);
         auto s = model.solver();
-        int iterations = 0, diis_here = 0;
+        int iterations = 0, diis_here = 0, damping = 0, late_here = 0;
         s.logger([&](int, const std::string & msg) {
           int number;
           if (std::sscanf(msg.c_str(), " Iteration %d:", &number) == 1)
             iterations = number;
-          if (msg.find("DIIS step") != std::string::npos) ++diis_here;
+          if (msg.find("Optimal damping step") != std::string::npos) ++damping;
+          if (msg.find("DIIS step") != std::string::npos) {
+            ++diis_here;
+            if (damping > 1) ++late_here;
+          }
           if (msg.find("returned to an earlier density") != std::string::npos)
             ++returns;
         });
@@ -204,12 +208,16 @@ void check_diis_stands_down() {
         REQUIRE(s.converged() || iterations >= 60);
         if (std::string(methods) == "DIIS + ODA") continue;
         diis += diis_here;
+        late += late_here;
         steps += iterations;
       }
-  std::printf("  fractional minima: %d DIIS steps in %d iterations, %d "
-              "returns to an earlier density\n", diis, steps, returns);
-  // Off once the occupations are known to be fractional
-  REQUIRE(3 * diis < steps);
+  std::printf("  fractional minima: %d DIIS steps in %d iterations, %d of "
+              "them late, %d returns to an earlier density\n", diis, steps,
+              late, returns);
+  // Off once the occupations are known to be fractional, which the second
+  // damping step shows at the latest
+  REQUIRE(diis > 0);
+  REQUIRE(late == 0);
   REQUIRE(returns > 0);
 }
 
@@ -359,6 +367,40 @@ void check_shared_and_whole_fillings() {
   }
 }
 
+/// The energy is far from quadratic, so whole-number fillings say little
+/// about it near the minimum. The damping step has to learn from the trials
+/// that fail. Repeating them leaves particles in high orbitals.
+void check_damping_learns_from_failed_trials() {
+  struct Case {
+    std::vector<double> fractions;
+    double quartic;
+    int seed;
+    const char * methods;
+  };
+  int converged = 0, runs = 0, builds = 0;
+  for (const auto & c : std::vector<Case>{
+         {{0.8, 0.2}, 10.0, 6, "DIIS + ODA + LBFGS"},
+         {{0.4, 0.6}, 1.0, 2, "DIIS + ODA + LBFGS"},
+         {{0.7, 0.6, 0.4, 0.3}, 1.0, 1, "DIIS + ODA + LBFGS"},
+         {{0.7, 0.6, 0.4, 0.3}, 10.0, 2, "DIIS + ODA + LBFGS"},
+         {{0.8, 0.2}, 3.0, 1, "ODA + ARH"},
+         {{0.8, 0.2}, 3.0, 2, "ODA + ARH"}}) {
+    const ooo_models::FractionalMinimum model(
+        c.fractions, /*coupling=*/0.1, /*curvature=*/0.4, c.quartic, c.seed);
+    auto s = model.solver();
+    s.set(std::string("verbosity"), 0);
+    s.set(std::string("methods"), std::string(c.methods));
+    s.initialize_with_fock(model.guess);
+    s.run();
+    ++runs;
+    if (s.converged() && std::abs(s.get_energy()) < 1e-8) ++converged;
+    builds += s.get_int("number_of_fock_evaluations");
+  }
+  std::printf("  far from quadratic: %d of %d runs reached the minimum, %d "
+              "builds\n", converged, runs, builds);
+  REQUIRE(converged == runs);
+}
+
 }  // namespace
 
 int main() {
@@ -369,6 +411,7 @@ int main() {
   check_wide_shell_is_divided_fully();
   check_small_gain_keeps_convergence();
   check_shared_and_whole_fillings();
+  check_damping_learns_from_failed_trials();
   if (ooo_test::failures) {
     std::printf("%d check(s) failed\n", ooo_test::failures);
     return 1;
