@@ -21,6 +21,11 @@ jobs:
             runs-on: ubuntu-latest
             python-version: "3.12"
             cmargs: ""
+            # The six largest translation units need about 23 GB together,
+            # more than the runner has, and Ninja's default width can
+            # compile them at the same time. A runner that runs out of
+            # memory is lost, and the job fails without a log.
+            build_parallel: "2"
           - lane: linux-clang
             runs-on: ubuntu-latest
             python-version: "3.12"
@@ -43,16 +48,7 @@ jobs:
             runs-on: ubuntu-24.04-arm
             python-version: "3.12"
             cmargs: ""
-            # A precaution, not a diagnosis. This lane has been lost
-            # partway through the build with ninja reporting "interrupted
-            # by user" and the step exiting 143, which the log attributes
-            # to the runner receiving a shutdown signal rather than to
-            # anything the build did -- the same has happened to
-            # linux-gnu, which has memory to spare. One translation unit
-            # of the solver header does need several GB against Ninja's
-            # default width of the core count plus two, so capping the
-            # width costs this lane little and removes the one cause that
-            # would be ours to fix.
+            # For the same reason as in linux-gnu.
             build_parallel: "2"
           - lane: macos-silicon-clang
             runs-on: macos-latest

@@ -564,6 +564,11 @@
   two coupled particle types, 87 % now reach the target residual instead
   of 55 %, in about half the Fock builds. Nothing changes when only one
   particle type has occupations to refine.
+* The convergence threshold is no longer raised much further than
+  roundoff requires. The noise estimate assumed the largest possible
+  error in every element of the commutator, which made it 6 to 300 times
+  too high for the ``rms`` and ``fro`` error norms in bases with steep
+  functions, and even more for ``1``.
 * ``add_entry`` checks a Fock build before storing it. A build with a
   NaN or infinite energy or Fock matrix was refused with an exception but
   stayed in the history, where a caller that caught the exception would
@@ -605,6 +610,15 @@
       Reported against HelFEM's ``gensap``, where a hydrogen atom with
       ``--lmax=0 --nelem=3 --method=HF --scfmethods="ODA + CG"`` died at
       iteration 2 and now converges to -0.4999999941.
+* The orbital rotations treat energies that are equal within the noise
+  more carefully.
+    - With a loose convergence threshold, a step could end at a maximum
+      of the energy.
+    - Augmented Roothaan-Hall steps that improve only the occupations are
+      accepted.
+    - A step that converges the orbital gradient is accepted also if it
+      makes the occupations slightly worse. Runs could stall there.
+* A run that stalls and is then converged by the Aufbau cleanup says so.
 * ``run()`` no longer announces a convergence the Aufbau cleanup has
   spent. The cleanup is adopted on the energy and says nothing about
   the commutator, so it can settle the occupations at the cost of the
