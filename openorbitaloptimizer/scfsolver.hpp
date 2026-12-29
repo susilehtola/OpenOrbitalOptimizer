@@ -498,20 +498,23 @@ namespace OpenOrbitalOptimizer {
     /// next state at all -- ODA accept with integer occupations still
     /// skips CG and hands directly to DIIS). The orbital-rotation steps relax the
     /// orbital rotations at the ODA-chosen occupations before DIIS
-    /// gets its turn. Default value 0 means "use the active-rotation
-    /// count from the most recent ODA call" -- the number of orbital-
+    /// gets its turn, and a watch on the orbitals ends them early when
+    /// the occupations need another look. Default value 0 means "relax
+    /// the orbitals fully", unless the active-rotation count from the
+    /// most recent ODA call is positive, which then sets the number of
+    /// steps. That count is the number of orbital-
     /// rotation pairs that lie inside a degenerate group and have
     /// different occupations, summed across particles and blocks
     /// (see last_active_rotation_count_). Complex orbitals have two
     /// rotations per pair, and in shells of more than five orbitals each
-    /// group counts only once. That count is at most one
+    /// group counts only once. It is at most one
     /// per Krylov dimension of the badly-preconditioned subspace, so
     /// the orbital-rotation burst naturally scales with the hard-to-precondition
-    /// part of the active space; 1 orbital-rotation step is taken as a floor.
+    /// part of the active space.
     /// Set to an explicit positive value to override.
     Setting<int> orbital_rotation_steps_after_oda_{
         settings_, "orbital_rotation_steps_after_oda",
-        "orbital-rotation steps after each ODA (0 = use last_active_rotation_count)",
+        "orbital-rotation steps after each ODA (0 = use last_active_rotation_count, or relax fully if that is zero)",
         0};
 
     /// Minimal normalized projection of preconditioned search direction onto gradient
@@ -8519,17 +8522,16 @@ namespace OpenOrbitalOptimizer {
       announce_step_(rs, "ODA");
       const Tbase energy_before = get_energy();
       bool oda_ok = optimal_damping_step();
-      // Size the orbital-rotation burst: explicit orbital_rotation_steps_after_oda_ if the
-      // user has set it, otherwise the count of orbital-rotation
-      // DOFs at the new iterate that live inside a degenerate
-      // group (sum_p sum_b sum_g N_g (K_g - N_g) at a polytope
-      // vertex; up to K_g (K_g - 1)/2 at an interior point). One
-      // orbital-rotation step is taken as a floor so a trivial polytope still
-      // gets at least the Roothaan relaxation pass after each
-      // ODA call.
+      // Relax the orbitals before the next look at the occupations. The
+      // burst watch ends this early if the orbitals change too much for
+      // the occupations to stay right. Where nearly degenerate orbitals of
+      // one block have different occupations, the damping step has to take
+      // turns with the rotations between them, so take one step for each.
       size_t orbital_rotation_burst = orbital_rotation_steps_after_oda_ > 0
                           ? orbital_rotation_steps_after_oda_
-                          : std::max<size_t>(last_active_rotation_count_, 1);
+                          : last_active_rotation_count_ > 0
+                              ? last_active_rotation_count_
+                              : maximum_iterations_;
       const bool integer_occupations = has_integer_occupations();
       // A mixed density has fractional occupations also on the way to a
       // whole-number solution, but that one has a gap.
