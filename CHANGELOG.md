@@ -542,6 +542,9 @@
   now correct the model. On model energies that are far from quadratic,
   all runs converge, with ``DIIS + ODA + LBFGS`` in an eighth of the Fock
   builds. Nothing changes for energies that are exactly quadratic.
+  Once a step has gained most of what it can, it stops trying after a
+  failure. In large systems far from convergence the next orbital
+  rotation gains far more.
 * A run in which every method has failed no longer ends at a much higher
   energy. It moved to the density with the smallest gradient it had seen,
   which could lie 0.2 Eh higher. It now considers only densities whose
