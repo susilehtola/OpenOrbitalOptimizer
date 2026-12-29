@@ -2685,7 +2685,9 @@ namespace OpenOrbitalOptimizer {
     /// spanned by (P_reference, P_skel_1, ..., P_skel_n) with
     /// analytic-gradient cubic line searches along the axes and the
     /// pairwise vertex-vertex diagonals. Returns true if an entry
-    /// strictly below the reference reached the orbital history.
+    /// strictly below the reference reached the orbital history, or
+    /// with ``exclude_reference`` if the search improved on the filling
+    /// it started from.
     ///
     /// A particle type with more fillings than
     /// ``optimal_damping_maximum_fillings`` has its degenerate orbitals
@@ -8119,12 +8121,10 @@ namespace OpenOrbitalOptimizer {
       /// Data to pass to the callback function.
       std::map<std::string, std::any> callback_data;
 
-      /// Whether DIIS may take the next step. It stands down for
-      /// fractional occupations only if the other two kinds of step are
-      /// there to optimise the occupations and the orbitals.
+      /// Whether DIIS may take the next step. It leaves fractional
+      /// occupations to the optimal-damping steps.
       bool diis_enabled() const {
-        return allowed.diis
-          && !(fractional && allowed.oda && allowed.orbital_rotation());
+        return allowed.diis && !(fractional && allowed.oda);
       }
 
       /// First kind of step in ``preferences`` that is allowed.

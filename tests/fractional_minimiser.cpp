@@ -177,7 +177,7 @@ void check_slow_refinement_is_finished() {
 /// How DIIS and optimal damping share the work when both are enabled,
 /// read off the log.
 void check_diis_stands_down() {
-  int diis = 0, late = 0, steps = 0, returns = 0;
+  int diis = 0, late = 0, steps = 0, returns = 0, settled = 0, runs = 0;
   for (const auto & fractions : std::vector<std::vector<double>>{
          {0.8, 0.2}, {0.7, 0.6, 0.4, 0.3}})
     for (int seed : {1, 2})
@@ -204,24 +204,24 @@ void check_diis_stands_down() {
         s.set(std::string("methods"), std::string(methods));
         s.initialize_with_fock(model.guess);
         s.run();
-        // Without rotation steps DIIS has to go on relaxing the orbitals:
-        // the run may not give up early, unless only the last digits of the
-        // gradient are missing
-        REQUIRE(s.converged() || iterations >= 60
-                || s.diis_error_norm() < 1e-6);
-        if (std::string(methods) == "DIIS + ODA") continue;
+        ++runs;
+        // Without rotation steps the last digits of the gradient can be
+        // out of reach
+        if (std::abs(s.get_energy()) < 1e-8 && s.diis_error_norm() < 1e-6)
+          ++settled;
         diis += diis_here;
         late += late_here;
         steps += iterations;
       }
   std::printf("  fractional minima: %d DIIS steps in %d iterations, %d of "
-              "them late, %d returns to an earlier density\n", diis, steps,
-              late, returns);
+              "them late, %d returns to an earlier density, %d of %d runs "
+              "at the minimum\n", diis, steps, late, returns, settled, runs);
   // Off once the occupations are known to be fractional, which the second
   // damping step shows at the latest
   REQUIRE(diis > 0);
   REQUIRE(late == 0);
   REQUIRE(returns > 0);
+  REQUIRE(settled == runs);
 }
 
 /// A shell too wide for its fillings to be searched starts out evenly
