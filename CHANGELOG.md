@@ -27,7 +27,8 @@
     - The check for a degenerate Fermi level after an optimal-damping step
       computes orbital energies only.
 * The orbitals are relaxed between optimal-damping steps, until the
-  orbitals have changed enough for the occupations to need another look.
+  orbitals have changed enough for the occupations to need another look,
+  or the occupations have more to gain than the orbitals.
   Until now there was a single rotation where each block has at most one
   open orbital, as in spherical atoms, so that conjugate gradients and
   L-BFGS never got to use earlier steps. Atoms from Ti to Ni need a third

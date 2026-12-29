@@ -510,8 +510,6 @@ void check_damping_learns_from_failed_trials() {
         c.fractions, /*coupling=*/0.1, /*curvature=*/0.4, c.quartic, c.seed);
     auto s = model.solver();
     s.set(std::string("verbosity"), 0);
-    // Rotations between the damping steps count as iterations
-    s.set(std::string("maximum_iterations"), 400);
     s.set(std::string("methods"), std::string(c.methods));
     s.initialize_with_fock(model.guess);
     s.run();
@@ -583,6 +581,34 @@ void check_orbitals_are_relaxed_between_damping() {
   }
 }
 
+/// Relaxing the orbitals stops when the occupations have more to gain, so
+/// that the run does not use up its iterations on tiny rotations.
+void check_relaxation_leaves_iterations() {
+  int converged = 0, runs = 0, worst = 0;
+  for (const char * methods : {"ODA + CG", "DIIS + ODA + LBFGS"})
+    for (double quartic : {3.0, 10.0})
+      for (int seed = 1; seed <= 6; ++seed) {
+        const ooo_models::FractionalMinimum model(
+            {0.4, 0.6}, /*coupling=*/0.1, /*curvature=*/0.4, quartic, seed);
+        auto s = model.solver();
+        int iteration = 0;
+        s.logger([&](int, const std::string & msg) {
+          int n;
+          if (std::sscanf(msg.c_str(), " Iteration %d:", &n) == 1) iteration = n;
+        });
+        s.set(std::string("verbosity"), 5);
+        s.set(std::string("methods"), std::string(methods));
+        s.initialize_with_fock(model.guess);
+        s.run();
+        ++runs;
+        if (s.converged() && std::abs(s.get_energy()) < 1e-8) ++converged;
+        worst = std::max(worst, iteration);
+      }
+  std::printf("  relaxation: %d of %d runs converged, in up to %d iterations\n",
+              converged, runs, worst);
+  REQUIRE(converged == runs);
+}
+
 }  // namespace
 
 int main() {
@@ -599,6 +625,7 @@ int main() {
   check_damping_learns_from_failed_trials();
   check_final_search_accepts_its_steps();
   check_orbitals_are_relaxed_between_damping();
+  check_relaxation_leaves_iterations();
   if (ooo_test::failures) {
     std::printf("%d check(s) failed\n", ooo_test::failures);
     return 1;
