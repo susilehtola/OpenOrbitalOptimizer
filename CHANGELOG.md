@@ -542,6 +542,9 @@
   now correct the model. On model energies that are far from quadratic,
   all runs converge, with ``DIIS + ODA + LBFGS`` in an eighth of the Fock
   builds. Nothing changes for energies that are exactly quadratic.
+  Once a step has gained most of what it can, it stops trying after a
+  failure. In large systems far from convergence the next orbital
+  rotation gains far more.
 * The search for the final occupations of an open shell no longer rejects
   all of its own steps. It compared them with the density it leaves out,
   which is lower until the orbitals are relaxed. On model energies with an

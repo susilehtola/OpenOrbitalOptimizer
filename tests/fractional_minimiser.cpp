@@ -17,6 +17,7 @@
 #include <cmath>
 #include <complex>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -542,6 +543,61 @@ void check_final_search_accepts_its_steps() {
   REQUIRE(failed < 100);
 }
 
+/// A damping step that has lowered the energy a lot must not spend Fock
+/// builds on a last small gain after a refinement has failed: the orbitals
+/// have to be relaxed first.
+void check_small_gains_are_left() {
+  int failed = 0, little = 0, wasted = 0, converged = 0, runs = 0;
+  for (double quartic : {3.0, 10.0})
+    for (int seed = 1; seed <= 6; ++seed) {
+      const ooo_models::FractionalMinimum model(
+          {0.8, 0.2}, /*coupling=*/1.0, /*curvature=*/0.4, quartic, seed);
+      auto s = model.solver();
+      double gain = 0;
+      bool finished = false;
+      s.logger([&](int, const std::string & msg) {
+        if (msg.find("Optimal damping step") != std::string::npos) {
+          gain = 0;
+          finished = false;
+        }
+        const bool accepted = msg.find("(accepted)") != std::string::npos;
+        const size_t at = msg.find("change ");
+        if (at == std::string::npos) return;
+        const double change = std::atof(msg.c_str() + at + 7);
+        if (msg.find("at scale") != std::string::npos && accepted)
+          gain = -change;
+        double step, predicted, actual;
+        int refit;
+        if (std::sscanf(msg.c_str(), "ODA refit %d: |dlambda|_inf = %lf, "
+                        "model E = %lf, actual E = %lf", &refit, &step,
+                        &predicted, &actual) != 4)
+          return;
+        if (finished) ++wasted;
+        if (accepted) {
+          gain -= change;
+        } else {
+          ++failed;
+          // The energy before the refinement is actual - change. The factor
+          // leaves room for the digits lost in printing.
+          finished = actual - change - predicted < 0.009 * gain;
+          if (finished) ++little;
+        }
+      });
+      s.set(std::string("verbosity"), 10);
+      s.set(std::string("methods"), std::string("ODA + LBFGS"));
+      s.initialize_with_fock(model.guess);
+      s.run();
+      ++runs;
+      if (s.converged()) ++converged;
+    }
+  std::printf("  small gains: %d failed refinements, %d of them with little "
+              "left to gain, %d builds after those, %d of %d runs converged\n",
+              failed, little, wasted, converged, runs);
+  REQUIRE(little > 0);
+  REQUIRE(wasted == 0);
+  REQUIRE(converged == runs);
+}
+
 }  // namespace
 
 int main() {
@@ -557,6 +613,7 @@ int main() {
   check_complex_shell_orbitals_are_relaxed();
   check_damping_learns_from_failed_trials();
   check_final_search_accepts_its_steps();
+  check_small_gains_are_left();
   if (ooo_test::failures) {
     std::printf("%d check(s) failed\n", ooo_test::failures);
     return 1;
