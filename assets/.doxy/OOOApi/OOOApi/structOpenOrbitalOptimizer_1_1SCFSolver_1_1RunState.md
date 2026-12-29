@@ -402,7 +402,7 @@ inline bool RunState::diis_enabled () const
 
 
 
-Whether DIIS may take the next step. It stands down for fractional occupations only if the other two kinds of step are there to optimise the occupations and the orbitals. 
+Whether DIIS may take the next step. It leaves fractional occupations to the optimal-damping steps. 
 
 
         

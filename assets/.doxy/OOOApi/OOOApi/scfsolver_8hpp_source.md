@@ -6376,8 +6376,7 @@ namespace OpenOrbitalOptimizer {
       std::map<std::string, std::any> callback_data;
 
       bool diis_enabled() const {
-        return allowed.diis
-          && !(fractional && allowed.oda && allowed.orbital_rotation());
+        return allowed.diis && !(fractional && allowed.oda);
       }
 
       StepKind pick_next(std::initializer_list<StepKind> preferences,
@@ -6605,6 +6604,14 @@ namespace OpenOrbitalOptimizer {
       }
     }
 
+    void note_damped_occupations_(RunState & rs) const {
+      // A mixed density has fractional occupations also on the way to a
+      // whole-number solution, but that one has a gap.
+      rs.fractional = !has_integer_occupations()
+        && fermi_level_degenerate_(diagonalise_(get_fock_matrix(), false).second);
+      rs.diis_densities.clear();
+    }
+
     bool resume_with_damping_(RunState & rs) {
       // A step too small to resume for has to be undone: it mixes in
       // unrelaxed orbitals, and with them the converged gradient is lost.
@@ -6616,6 +6623,7 @@ namespace OpenOrbitalOptimizer {
       if(descended && actual_descent > min_useful_descent) {
         log_(5, "Optimal damping found a %e Eh descent after "
                 "convergence; resuming SCF.\n", (double) (actual_descent));
+        note_damped_occupations_(rs);
         // Same preference as after a normal ODA step: relax at the
         // new occupations before revisiting DIIS.
         rs.step = rs.pick_next({StepKind::OrbitalRotation, StepKind::DIIS},
@@ -6765,11 +6773,7 @@ namespace OpenOrbitalOptimizer {
                           ? orbital_rotation_steps_after_oda_
                           : std::max<size_t>(last_active_rotation_count_, 1);
       const bool integer_occupations = has_integer_occupations();
-      // A mixed density has fractional occupations also on the way to a
-      // whole-number solution, but that one has a gap.
-      rs.fractional = !integer_occupations
-        && fermi_level_degenerate_(diagonalise_(get_fock_matrix(), false).second);
-      rs.diis_densities.clear();
+      note_damped_occupations_(rs);
       if(oda_ok) {
         rs.failed_iterations = 0;
         rs.oda_failed = rs.rotation_failed = false;
@@ -6961,7 +6965,11 @@ namespace OpenOrbitalOptimizer {
       if(orbital_history_.size() > 1) {
         size_t best_index = 0;
         Tbase best_gradient = diis_error_norm();
+        // Rejected trials and whole-number fillings are in the history
+        // too, and one with a small gradient can lie far higher.
+        const Tbase highest = lowest_energy_ + minimum_useful_descent_();
         for(size_t ihist = 1; ihist < orbital_history_.size(); ihist++) {
+          if(get_energy(ihist) > highest) continue;
           const Tbase gradient = diis_error_norm(ihist);
           if(gradient < best_gradient) {
             best_gradient = gradient;
