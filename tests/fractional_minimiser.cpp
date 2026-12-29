@@ -17,6 +17,7 @@
 #include <cmath>
 #include <complex>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -177,7 +178,7 @@ void check_slow_refinement_is_finished() {
 /// How DIIS and optimal damping share the work when both are enabled,
 /// read off the log.
 void check_diis_stands_down() {
-  int diis = 0, late = 0, steps = 0, returns = 0;
+  int diis = 0, late = 0, steps = 0, returns = 0, settled = 0, runs = 0;
   for (const auto & fractions : std::vector<std::vector<double>>{
          {0.8, 0.2}, {0.7, 0.6, 0.4, 0.3}})
     for (int seed : {1, 2})
@@ -204,24 +205,55 @@ void check_diis_stands_down() {
         s.set(std::string("methods"), std::string(methods));
         s.initialize_with_fock(model.guess);
         s.run();
-        // Without rotation steps DIIS has to go on relaxing the orbitals:
-        // the run may not give up early, unless only the last digits of the
-        // gradient are missing
-        REQUIRE(s.converged() || iterations >= 60
-                || s.diis_error_norm() < 1e-6);
-        if (std::string(methods) == "DIIS + ODA") continue;
+        ++runs;
+        // Without rotation steps the last digits of the gradient can be
+        // out of reach
+        if (std::abs(s.get_energy()) < 1e-8 && s.diis_error_norm() < 1e-6)
+          ++settled;
         diis += diis_here;
         late += late_here;
         steps += iterations;
       }
   std::printf("  fractional minima: %d DIIS steps in %d iterations, %d of "
-              "them late, %d returns to an earlier density\n", diis, steps,
-              late, returns);
+              "them late, %d returns to an earlier density, %d of %d runs "
+              "at the minimum\n", diis, steps, late, returns, settled, runs);
   // Off once the occupations are known to be fractional, which the second
   // damping step shows at the latest
   REQUIRE(diis > 0);
   REQUIRE(late == 0);
   REQUIRE(returns > 0);
+  REQUIRE(settled == runs);
+}
+
+/// When every method has failed, the run may move to an earlier density
+/// with a smaller gradient, but not to one that is higher in energy. The
+/// history of a wide shell holds fillings that are.
+void check_stalled_run_stays_low() {
+  double worst = 0;
+  int stalled = 0;
+  for (int seed : {1, 2, 3}) {
+    const ooo_models::DegenerateShell model(
+        /*width=*/6, /*particles=*/3, ooo_models::Shell::fractional, seed);
+    double energy[2];
+    for (int i : {0, 1}) {
+      auto s = model.solver();
+      s.logger([&](int, const std::string & msg) {
+        if (msg.find("All allowed SCF methods failed") != std::string::npos)
+          ++stalled;
+      });
+      s.set(std::string("verbosity"), 1);
+      s.set(std::string("methods"),
+            std::string(i ? "DIIS + ODA" : "ODA + LBFGS"));
+      s.initialize_with_fock(model.guess(/*start=*/1));
+      s.run();
+      energy[i] = s.get_energy();
+    }
+    worst = std::max(worst, energy[1] - energy[0]);
+  }
+  std::printf("  stalled runs: %d, up to %.1e above the runs with rotation "
+              "steps\n", stalled, worst);
+  REQUIRE(stalled > 0);
+  REQUIRE(worst < 1e-3);
 }
 
 /// A shell too wide for its fillings to be searched starts out evenly
@@ -609,6 +641,61 @@ void check_relaxation_leaves_iterations() {
   REQUIRE(converged == runs);
 }
 
+/// A damping step that has lowered the energy a lot must not spend Fock
+/// builds on a last small gain after a refinement has failed: the orbitals
+/// have to be relaxed first.
+void check_small_gains_are_left() {
+  int failed = 0, little = 0, wasted = 0, converged = 0, runs = 0;
+  for (double quartic : {3.0, 10.0})
+    for (int seed = 1; seed <= 6; ++seed) {
+      const ooo_models::FractionalMinimum model(
+          {0.8, 0.2}, /*coupling=*/1.0, /*curvature=*/0.4, quartic, seed);
+      auto s = model.solver();
+      double gain = 0;
+      bool finished = false;
+      s.logger([&](int, const std::string & msg) {
+        if (msg.find("Optimal damping step") != std::string::npos) {
+          gain = 0;
+          finished = false;
+        }
+        const bool accepted = msg.find("(accepted)") != std::string::npos;
+        const size_t at = msg.find("change ");
+        if (at == std::string::npos) return;
+        const double change = std::atof(msg.c_str() + at + 7);
+        if (msg.find("at scale") != std::string::npos && accepted)
+          gain = -change;
+        double step, predicted, actual;
+        int refit;
+        if (std::sscanf(msg.c_str(), "ODA refit %d: |dlambda|_inf = %lf, "
+                        "model E = %lf, actual E = %lf", &refit, &step,
+                        &predicted, &actual) != 4)
+          return;
+        if (finished) ++wasted;
+        if (accepted) {
+          gain -= change;
+        } else {
+          ++failed;
+          // The energy before the refinement is actual - change. The factor
+          // leaves room for the digits lost in printing.
+          finished = actual - change - predicted < 0.009 * gain;
+          if (finished) ++little;
+        }
+      });
+      s.set(std::string("verbosity"), 10);
+      s.set(std::string("methods"), std::string("ODA + LBFGS"));
+      s.initialize_with_fock(model.guess);
+      s.run();
+      ++runs;
+      if (s.converged()) ++converged;
+    }
+  std::printf("  small gains: %d failed refinements, %d of them with little "
+              "left to gain, %d builds after those, %d of %d runs converged\n",
+              failed, little, wasted, converged, runs);
+  REQUIRE(little > 0);
+  REQUIRE(wasted == 0);
+  REQUIRE(converged == runs);
+}
+
 }  // namespace
 
 int main() {
@@ -616,6 +703,7 @@ int main() {
   check_refinement_is_finished();
   check_slow_refinement_is_finished();
   check_diis_stands_down();
+  check_stalled_run_stays_low();
   check_wide_shell_is_divided_fully();
   check_small_gain_keeps_convergence();
   check_shared_and_whole_fillings();
@@ -626,6 +714,7 @@ int main() {
   check_final_search_accepts_its_steps();
   check_orbitals_are_relaxed_between_damping();
   check_relaxation_leaves_iterations();
+  check_small_gains_are_left();
   if (ooo_test::failures) {
     std::printf("%d check(s) failed\n", ooo_test::failures);
     return 1;

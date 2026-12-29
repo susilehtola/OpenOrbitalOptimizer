@@ -2688,7 +2688,9 @@ namespace OpenOrbitalOptimizer {
     /// spanned by (P_reference, P_skel_1, ..., P_skel_n) with
     /// analytic-gradient cubic line searches along the axes and the
     /// pairwise vertex-vertex diagonals. Returns true if an entry
-    /// strictly below the reference reached the orbital history.
+    /// strictly below the reference reached the orbital history, or
+    /// with ``exclude_reference`` if the search improved on the filling
+    /// it started from.
     ///
     /// A particle type with more fillings than
     /// ``optimal_damping_maximum_fillings`` has its degenerate orbitals
@@ -3751,7 +3753,8 @@ namespace OpenOrbitalOptimizer {
       //   (b) the actual energy drop this refit is below one tenth
       //       of the SCF convergence threshold (further Fock builds
       //       cannot influence the outer SCF stopping decision);
-      //   (c) the refit fails to descend and teaches the model nothing;
+      //   (c) the refit fails to descend, and teaches the model nothing
+      //       or promised less than a hundredth of the step's gain;
       //   (d) max_oda_refits_ iterations have been taken.
       if((succ || !nearby.empty()) && max_oda_refits_ > 0) {
         // Anchor for the "worth refining" test: use the improvement
@@ -3815,6 +3818,10 @@ namespace OpenOrbitalOptimizer {
             // Keep the previous accept. The same model would give the
             // same step again.
             if(!corrected) break;
+            // Nor is it worth more Fock builds for a small part of what
+            // the step has already gained: far from convergence, the
+            // orbitals have to be relaxed first.
+            if(-model_delta < Tbase(1)/Tbase(100) * (E_orig - E_at_x)) break;
             continue;
           }
           succ = true;
@@ -8127,12 +8134,10 @@ namespace OpenOrbitalOptimizer {
       /// Data to pass to the callback function.
       std::map<std::string, std::any> callback_data;
 
-      /// Whether DIIS may take the next step. It stands down for
-      /// fractional occupations only if the other two kinds of step are
-      /// there to optimise the occupations and the orbitals.
+      /// Whether DIIS may take the next step. It leaves fractional
+      /// occupations to the optimal-damping steps.
       bool diis_enabled() const {
-        return allowed.diis
-          && !(fractional && allowed.oda && allowed.orbital_rotation());
+        return allowed.diis && !(fractional && allowed.oda);
       }
 
       /// First kind of step in ``preferences`` that is allowed.
@@ -8371,6 +8376,15 @@ namespace OpenOrbitalOptimizer {
       }
     }
 
+    /// Record what a damping step has found out about the occupations.
+    void note_damped_occupations_(RunState & rs) const {
+      // A mixed density has fractional occupations also on the way to a
+      // whole-number solution, but that one has a gap.
+      rs.fractional = !has_integer_occupations()
+        && fermi_level_degenerate_(diagonalise_(get_fock_matrix(), false).second);
+      rs.diis_densities.clear();
+    }
+
     /// Take an optimal-damping step from an iterate whose orbital
     /// gradient has converged. Returns true, with the next step chosen,
     /// if it lowered the energy by more than the noise.
@@ -8385,6 +8399,7 @@ namespace OpenOrbitalOptimizer {
       if(descended && actual_descent > min_useful_descent) {
         log_(5, "Optimal damping found a %e Eh descent after "
                 "convergence; resuming SCF.\n", (double) (actual_descent));
+        note_damped_occupations_(rs);
         // Same preference as after a normal ODA step: relax at the
         // new occupations before revisiting DIIS.
         rs.step = rs.pick_next({StepKind::OrbitalRotation, StepKind::DIIS},
@@ -8538,11 +8553,7 @@ namespace OpenOrbitalOptimizer {
                               ? last_active_rotation_count_
                               : maximum_iterations_;
       const bool integer_occupations = has_integer_occupations();
-      // A mixed density has fractional occupations also on the way to a
-      // whole-number solution, but that one has a gap.
-      rs.fractional = !integer_occupations
-        && fermi_level_degenerate_(diagonalise_(get_fock_matrix(), false).second);
-      rs.diis_densities.clear();
+      note_damped_occupations_(rs);
       if(oda_ok) {
         rs.failed_iterations = 0;
         rs.oda_failed = rs.rotation_failed = false;
@@ -8759,7 +8770,11 @@ namespace OpenOrbitalOptimizer {
       if(orbital_history_.size() > 1) {
         size_t best_index = 0;
         Tbase best_gradient = diis_error_norm();
+        // Rejected trials and whole-number fillings are in the history
+        // too, and one with a small gradient can lie far higher.
+        const Tbase highest = lowest_energy_ + minimum_useful_descent_();
         for(size_t ihist = 1; ihist < orbital_history_.size(); ihist++) {
+          if(get_energy(ihist) > highest) continue;
           const Tbase gradient = diis_error_norm(ihist);
           if(gradient < best_gradient) {
             best_gradient = gradient;
