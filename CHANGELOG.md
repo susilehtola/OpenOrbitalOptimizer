@@ -545,6 +545,11 @@
   Once a step has gained most of what it can, it stops trying after a
   failure. In large systems far from convergence the next orbital
   rotation gains far more.
+* A run in which every method has failed no longer ends at a much higher
+  energy. It moved to the density with the smallest gradient it had seen,
+  which could lie 0.2 Eh higher. It now considers only densities whose
+  energy equals the lowest one to within a tenth of the convergence
+  threshold.
 * The search for the final occupations of an open shell no longer rejects
   all of its own steps. It compared them with the density it leaves out,
   which is lower until the orbitals are relaxed. On model energies with an
