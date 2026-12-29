@@ -2922,7 +2922,8 @@ namespace OpenOrbitalOptimizer {
       //   (b) the actual energy drop this refit is below one tenth
       //       of the SCF convergence threshold (further Fock builds
       //       cannot influence the outer SCF stopping decision);
-      //   (c) the refit fails to descend and teaches the model nothing;
+      //   (c) the refit fails to descend, and teaches the model nothing
+      //       or promised less than a hundredth of the step's gain;
       //   (d) max_oda_refits_ iterations have been taken.
       if((succ || !nearby.empty()) && max_oda_refits_ > 0) {
         // Anchor for the "worth refining" test: use the improvement
@@ -2986,6 +2987,10 @@ namespace OpenOrbitalOptimizer {
             // Keep the previous accept. The same model would give the
             // same step again.
             if(!corrected) break;
+            // Nor is it worth more Fock builds for a small part of what
+            // the step has already gained: far from convergence, the
+            // orbitals have to be relaxed first.
+            if(-model_delta < Tbase(1)/Tbase(100) * (E_orig - E_at_x)) break;
             continue;
           }
           succ = true;
