@@ -498,20 +498,23 @@ namespace OpenOrbitalOptimizer {
     /// next state at all -- ODA accept with integer occupations still
     /// skips CG and hands directly to DIIS). The orbital-rotation steps relax the
     /// orbital rotations at the ODA-chosen occupations before DIIS
-    /// gets its turn. Default value 0 means "use the active-rotation
-    /// count from the most recent ODA call" -- the number of orbital-
+    /// gets its turn, and a watch on the orbitals ends them early when
+    /// the occupations need another look. Default value 0 means "relax
+    /// the orbitals fully", unless the active-rotation count from the
+    /// most recent ODA call is positive, which then sets the number of
+    /// steps. That count is the number of orbital-
     /// rotation pairs that lie inside a degenerate group and have
     /// different occupations, summed across particles and blocks
     /// (see last_active_rotation_count_). Complex orbitals have two
     /// rotations per pair, and in shells of more than five orbitals each
-    /// group counts only once. That count is at most one
+    /// group counts only once. It is at most one
     /// per Krylov dimension of the badly-preconditioned subspace, so
     /// the orbital-rotation burst naturally scales with the hard-to-precondition
-    /// part of the active space; 1 orbital-rotation step is taken as a floor.
+    /// part of the active space.
     /// Set to an explicit positive value to override.
     Setting<int> orbital_rotation_steps_after_oda_{
         settings_, "orbital_rotation_steps_after_oda",
-        "orbital-rotation steps after each ODA (0 = use last_active_rotation_count)",
+        "orbital-rotation steps after each ODA (0 = use last_active_rotation_count, or relax fully if that is zero)",
         0};
 
     /// Minimal normalized projection of preconditioned search direction onto gradient
@@ -6335,6 +6338,8 @@ namespace OpenOrbitalOptimizer {
             total += rotations_per_pair * pairs;
           start = end;
         }
+        // Also when the damping step has just filled the shell evenly
+        if(wide) total = std::max<size_t>(total, 1);
       }
       return total;
     }
@@ -8070,6 +8075,9 @@ namespace OpenOrbitalOptimizer {
       /// at burst start. Two orbitals share an id iff their occupations
       /// differ by less than occupation_change_threshold_.
       std::vector<IndexVector> subblock_id;
+      /// Whether the burst relaxes the orbitals for as long as that pays,
+      /// instead of taking a set number of steps.
+      bool until_relaxed = false;
     };
 
     /// Everything one call of ``run()`` carries between its iterations,
@@ -8534,17 +8542,16 @@ namespace OpenOrbitalOptimizer {
       announce_step_(rs, "ODA");
       const Tbase energy_before = get_energy();
       bool oda_ok = optimal_damping_step();
-      // Size the orbital-rotation burst: explicit orbital_rotation_steps_after_oda_ if the
-      // user has set it, otherwise the count of orbital-rotation
-      // DOFs at the new iterate that live inside a degenerate
-      // group (sum_p sum_b sum_g N_g (K_g - N_g) at a polytope
-      // vertex; up to K_g (K_g - 1)/2 at an interior point). One
-      // orbital-rotation step is taken as a floor so a trivial polytope still
-      // gets at least the Roothaan relaxation pass after each
-      // ODA call.
+      // Relax the orbitals before the next look at the occupations. This
+      // ends early if the orbitals change too much for the occupations to
+      // stay right, or if the occupations have more to gain. Where nearly degenerate orbitals of
+      // one block have different occupations, the damping step has to take
+      // turns with the rotations between them, so take one step for each.
       size_t orbital_rotation_burst = orbital_rotation_steps_after_oda_ > 0
                           ? orbital_rotation_steps_after_oda_
-                          : std::max<size_t>(last_active_rotation_count_, 1);
+                          : last_active_rotation_count_ > 0
+                              ? last_active_rotation_count_
+                              : maximum_iterations_;
       const bool integer_occupations = has_integer_occupations();
       note_damped_occupations_(rs);
       if(oda_ok) {
@@ -8578,9 +8585,13 @@ namespace OpenOrbitalOptimizer {
         log_(5, "Even filling gains nothing more; converging the orbitals.\n");
         rs.rotation_steps_remaining = maximum_iterations_;
         rs.burst = BurstWatch();
-      } else if(rs.step == StepKind::OrbitalRotation && rs.rotation_steps_remaining > 1)
+      } else if(rs.step == StepKind::OrbitalRotation && rs.rotation_steps_remaining > 1) {
         start_burst_watch_(rs.burst);
-      else
+        // ARH moves the occupations along with the orbitals
+        rs.burst.until_relaxed = !rs.allowed.arh
+          && orbital_rotation_steps_after_oda_ == 0
+          && last_active_rotation_count_ == 0;
+      } else
         rs.burst = BurstWatch();
     }
 
@@ -8592,6 +8603,7 @@ namespace OpenOrbitalOptimizer {
            orbital_rotation_name_(rs.allowed),
            (int) rs.rotation_steps_remaining);
       announce_step_(rs, orbital_rotation_token_(rs.allowed));
+      const Tbase energy_before = get_energy();
       bool rotation_ok = orbital_rotation_step_(rs.allowed);
       if(rotation_ok) {
         rs.failed_iterations = 0;
@@ -8615,6 +8627,17 @@ namespace OpenOrbitalOptimizer {
         (rs.rotation_steps_remaining > 0 && rotation_ok)
           ? burst_watch_tripped_(rs.burst)
           : false;
+      // The energy to be gained from the occupations is quadratic in the
+      // error of the Fermi level. Once the rotations gain less than a
+      // small part of that, the occupations are what holds the run up.
+      if(rs.rotation_steps_remaining > 0 && rotation_ok && !burst_tripped
+         && rs.burst.until_relaxed) {
+        const Tbase residual = fermi_level_error();
+        burst_tripped = energy_before - get_energy()
+          < Tbase(1) / Tbase(100) * residual * residual;
+        if(burst_tripped)
+          log_(5, "Burst exit: the occupations have more to gain.\n");
+      }
       if(rs.rotation_steps_remaining > 0 && rotation_ok && !burst_tripped) {
         rs.step = StepKind::OrbitalRotation;
       } else {

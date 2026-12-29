@@ -414,10 +414,18 @@ void check_shell_orbitals_are_relaxed() {
         const ooo_models::DegenerateShell model(
             width, particles, ooo_models::Shell::fractional, /*seed=*/1);
         auto s = model.solver();
-        s.logger([&](int, const std::string & msg) {
+        // The orbitals are relaxed fully while no such pair exists
+        const int limit = s.get_int("maximum_iterations");
+        bool relaxing = false;
+        s.logger([&, limit](int, const std::string & msg) {
+          if (msg.find("Optimal damping step") != std::string::npos)
+            relaxing = false;
           int remaining;
           if (std::sscanf(msg.c_str(), "L-BFGS step (%d remaining", &remaining)
-                == 1 && width == 5)
+                != 1 || width != 5)
+            return;
+          if (remaining == limit) relaxing = true;
+          if (!relaxing)
             most_rotations = std::max(most_rotations, (size_t) remaining);
         });
         s.set(std::string("verbosity"), 5);
@@ -574,6 +582,65 @@ void check_final_search_accepts_its_steps() {
   REQUIRE(failed < 100);
 }
 
+/// With one open orbital per block no rotation competes with the damping
+/// step, so the orbitals are relaxed before the occupations change again.
+void check_orbitals_are_relaxed_between_damping() {
+  for (const char * methods : {"ODA + ARH", "ODA + LBFGS", "ODA + CG"}) {
+    int converged = 0, runs = 0, series = 0, longest = 0, builds = 0;
+    for (int seed = 1; seed <= 6; ++seed) {
+      const ooo_models::FractionalMinimum model(
+          {0.7, 0.6, 0.4, 0.3}, /*coupling=*/0.1, /*curvature=*/0.4,
+          /*quartic=*/1.0, seed);
+      auto s = model.solver();
+      s.logger([&](int, const std::string & msg) {
+        if (msg.find("Optimal damping step") != std::string::npos) series = 0;
+        if (msg.find("remaining in burst") != std::string::npos)
+          longest = std::max(longest, ++series);
+      });
+      s.set(std::string("verbosity"), 5);
+      s.set(std::string("methods"), std::string(methods));
+      s.initialize_with_fock(model.guess);
+      s.run();
+      ++runs;
+      if (s.converged() && std::abs(s.get_energy()) < 1e-8) ++converged;
+      builds += s.get_int("number_of_fock_evaluations");
+    }
+    std::printf("  one open orbital per block, %s: %d of %d runs converged, "
+                "up to %d rotations in a row, %d builds\n", methods, converged,
+                runs, longest, builds);
+    REQUIRE(converged == runs);
+    REQUIRE(longest > 1);
+  }
+}
+
+/// Relaxing the orbitals stops when the occupations have more to gain, so
+/// that the run does not use up its iterations on tiny rotations.
+void check_relaxation_leaves_iterations() {
+  int converged = 0, runs = 0, worst = 0;
+  for (const char * methods : {"ODA + CG", "DIIS + ODA + LBFGS"})
+    for (double quartic : {3.0, 10.0})
+      for (int seed = 1; seed <= 6; ++seed) {
+        const ooo_models::FractionalMinimum model(
+            {0.4, 0.6}, /*coupling=*/0.1, /*curvature=*/0.4, quartic, seed);
+        auto s = model.solver();
+        int iteration = 0;
+        s.logger([&](int, const std::string & msg) {
+          int n;
+          if (std::sscanf(msg.c_str(), " Iteration %d:", &n) == 1) iteration = n;
+        });
+        s.set(std::string("verbosity"), 5);
+        s.set(std::string("methods"), std::string(methods));
+        s.initialize_with_fock(model.guess);
+        s.run();
+        ++runs;
+        if (s.converged() && std::abs(s.get_energy()) < 1e-8) ++converged;
+        worst = std::max(worst, iteration);
+      }
+  std::printf("  relaxation: %d of %d runs converged, in up to %d iterations\n",
+              converged, runs, worst);
+  REQUIRE(converged == runs);
+}
+
 /// A damping step that has lowered the energy a lot must not spend Fock
 /// builds on a last small gain after a refinement has failed: the orbitals
 /// have to be relaxed first.
@@ -645,6 +712,8 @@ int main() {
   check_complex_shell_orbitals_are_relaxed();
   check_damping_learns_from_failed_trials();
   check_final_search_accepts_its_steps();
+  check_orbitals_are_relaxed_between_damping();
+  check_relaxation_leaves_iterations();
   check_small_gains_are_left();
   if (ooo_test::failures) {
     std::printf("%d check(s) failed\n", ooo_test::failures);

@@ -26,6 +26,15 @@
       from the rows of the occupied orbitals.
     - The check for a degenerate Fermi level after an optimal-damping step
       computes orbital energies only.
+* The orbitals are relaxed between optimal-damping steps, until the
+  orbitals have changed enough for the occupations to need another look,
+  or the occupations have more to gain than the orbitals.
+  Until now there was a single rotation where each block has at most one
+  open orbital, as in spherical atoms, so that conjugate gradients and
+  L-BFGS never got to use earlier steps. Atoms from Ti to Ni need a third
+  fewer Fock builds with ``ODA + ARH`` and ``ODA + LBFGS``. Each rotation
+  counts as an iteration, so difficult cases can need a higher
+  ``maximum_iterations``.
 * The solver no longer reports convergence while the partially filled
   orbitals still differ in energy and the optimal-damping step can lower
   the energy. The orbital gradient could converge before the occupations
