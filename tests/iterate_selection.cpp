@@ -365,16 +365,18 @@ void check_fermi_level_error_of_entries() {
 // Orbital rotations on an energy with noise a hundred times larger than
 // the differences to resolve near convergence. The Fock matrix is exact,
 // so only the gradient can lead the line search to the minimum.
+// The occupations are settled throughout, so noise must not end the
+// relaxation of the orbitals after a damping step either.
 void check_noisy_energies_converge() {
   const int n = 8;
-  int runs = 0, converged = 0;
+  int runs = 0, converged = 0, exits = 0;
   for (int seed = 1; seed <= 10; ++seed) {
     Matrix<double> h(n, n);
     for (int i = 0; i < n; ++i)
       for (int j = 0; j <= i; ++j)
         h(i, j) = h(j, i) = std::sin(seed + 7.0 * i + 13.0 * j)
           + (i == j ? i : 0.0);
-    for (const char * methods : {"CG", "LBFGS"}) {
+    for (const char * methods : {"CG", "LBFGS", "ODA + CG", "ODA + LBFGS"}) {
       int calls = 0;
       Solver s(IndexVector::Ones(1), Vector<double>::Ones(1),
                3.0 * Vector<double>::Ones(1),
@@ -390,7 +392,12 @@ void check_noisy_energies_converge() {
                  return FockBuilderReturn<double, double>(energy + noise, {F});
                },
                {"block"});
-      s.set(std::string("verbosity"), 0);
+      s.logger([&](int, const std::string & msg) {
+        if (msg.find("occupations have more to gain") != std::string::npos
+            && s.fermi_level_error() < 1e-6)
+          ++exits;
+      });
+      s.set(std::string("verbosity"), 5);
       s.set(std::string("convergence_threshold"), 1e-6);
       s.set(std::string("methods"), std::string(methods));
       s.initialize_with_fock({h});
@@ -399,8 +406,10 @@ void check_noisy_energies_converge() {
       if (s.converged()) ++converged;
     }
   }
-  std::printf("  noisy energies: %d of %d runs converged\n", converged, runs);
+  std::printf("  noisy energies: %d of %d runs converged, %d series ended by "
+              "noise\n", converged, runs, exits);
   REQUIRE(converged == runs);
+  REQUIRE(exits == 0);
 }
 
 // With a loose threshold, a rise in energy can be smaller than a tenth of

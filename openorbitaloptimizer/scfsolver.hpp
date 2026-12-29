@@ -8633,8 +8633,10 @@ namespace OpenOrbitalOptimizer {
       if(rs.rotation_steps_remaining > 0 && rotation_ok && !burst_tripped
          && rs.burst.until_relaxed) {
         const Tbase residual = fermi_level_error();
-        burst_tripped = energy_before - get_energy()
-          < Tbase(1) / Tbase(100) * residual * residual;
+        // Close to convergence the energy can go up by roundoff
+        burst_tripped = residual > effective_convergence_threshold_()
+          && energy_before - get_energy()
+               < Tbase(1) / Tbase(100) * residual * residual;
         if(burst_tripped)
           log_(5, "Burst exit: the occupations have more to gain.\n");
       }
