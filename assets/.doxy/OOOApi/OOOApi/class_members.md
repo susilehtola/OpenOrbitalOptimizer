@@ -536,6 +536,7 @@
 * **update\_occupations** ([**OpenOrbitalOptimizer::Armadillo::SCFSolver**](classOpenOrbitalOptimizer_1_1Armadillo_1_1SCFSolver.md), [**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
 * **upper** ([**OpenOrbitalOptimizer::HelperRoutines::BoundedOccupationStep::Pin**](structOpenOrbitalOptimizer_1_1HelperRoutines_1_1BoundedOccupationStep_1_1Pin.md))
 * **update\_occupation\_curvature\_** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
+* **until\_relaxed** ([**OpenOrbitalOptimizer::SCFSolver::BurstWatch**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch.md))
 
 
 ## v

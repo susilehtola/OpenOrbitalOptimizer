@@ -40,6 +40,7 @@
 |  [**OrbitalEnergies**](namespaceOpenOrbitalOptimizer.md#typedef-orbitalenergies)&lt; Tbase &gt; | [**eps**](#variable-eps)  <br> |
 |  OrbitalOccupations&lt; Tbase &gt; | [**occ**](#variable-occ)  <br> |
 |  std::vector&lt; [**IndexVector**](namespaceOpenOrbitalOptimizer.md#typedef-indexvector) &gt; | [**subblock\_id**](#variable-subblock_id)  <br> |
+|  bool | [**until\_relaxed**](#variable-until_relaxed)   = `false`<br> |
 
 
 
@@ -161,6 +162,23 @@ std::vector<IndexVector> OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::BurstWa
 
 
 Per block: index map orbital -&gt; equal-occupation sub-block id at burst start. Two orbitals share an id iff their occupations differ by less than occupation\_change\_threshold\_. 
+
+
+        
+
+<hr>
+
+
+
+### variable until\_relaxed 
+
+```C++
+bool OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::BurstWatch::until_relaxed;
+```
+
+
+
+Whether the burst relaxes the orbitals for as long as that pays, instead of taking a set number of steps. 
 
 
         

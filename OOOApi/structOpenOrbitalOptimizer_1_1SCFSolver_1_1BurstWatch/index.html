@@ -1051,6 +1051,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#variable-until_relaxed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        variable until_relaxed
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1105,6 +1116,10 @@
 <td style="text-align: right;">std::vector&lt; <a href="../namespaceOpenOrbitalOptimizer/#typedef-indexvector"><strong>IndexVector</strong></a> &gt;</td>
 <td style="text-align: left;"><a href="#variable-subblock_id"><strong>subblock_id</strong></a>  <br></td>
 </tr>
+<tr>
+<td style="text-align: right;">bool</td>
+<td style="text-align: left;"><a href="#variable-until_relaxed"><strong>until_relaxed</strong></a>   = <code>false</code><br></td>
+</tr>
 </tbody>
 </table>
 <h2 id="detailed-description">Detailed Description</h2>
@@ -1135,6 +1150,12 @@
 <pre><code class="language-C++">std::vector&lt;IndexVector&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::BurstWatch::subblock_id;
 </code></pre>
 <p>Per block: index map orbital -&gt; equal-occupation sub-block id at burst start. Two orbitals share an id iff their occupations differ by less than occupation_change_threshold_. </p>
+<hr>
+
+<h3 id="variable-until_relaxed">variable until_relaxed</h3>
+<pre><code class="language-C++">bool OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::BurstWatch::until_relaxed;
+</code></pre>
+<p>Whether the burst relaxes the orbitals for as long as that pays, instead of taking a set number of steps. </p>
 <hr>
 
 <hr />

@@ -35,6 +35,7 @@
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch_1aefa8469026422aa73916fb5542a1c1f9" kind="variable"><name>occ</name></member>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch_1a3a4935e230bc78da425eabd53427ba15" kind="variable"><name>diff_occ_pairs</name></member>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch_1acb7a2275b000fa9b8a88a0f91af34a10" kind="variable"><name>subblock_id</name></member>
+    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch_1a184f50aa382ef37b4e01bb3f49575aea" kind="variable"><name>until_relaxed</name></member>
   </compound>
   <compound refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Cluster" kind="struct"><name>OpenOrbitalOptimizer::HelperRoutines::AufbauFilling::Cluster</name>
     <member refid="structOpenOrbitalOptimizer_1_1HelperRoutines_1_1AufbauFilling_1_1Cluster_1aa9428a8f24cd5e266aead73d1b07108e" kind="variable"><name>orbitals</name></member>
