@@ -224,6 +224,37 @@ void check_diis_stands_down() {
   REQUIRE(settled == runs);
 }
 
+/// When every method has failed, the run may move to an earlier density
+/// with a smaller gradient, but not to one that is higher in energy. The
+/// history of a wide shell holds fillings that are.
+void check_stalled_run_stays_low() {
+  double worst = 0;
+  int stalled = 0;
+  for (int seed : {1, 2, 3}) {
+    const ooo_models::DegenerateShell model(
+        /*width=*/6, /*particles=*/3, ooo_models::Shell::fractional, seed);
+    double energy[2];
+    for (int i : {0, 1}) {
+      auto s = model.solver();
+      s.logger([&](int, const std::string & msg) {
+        if (msg.find("All allowed SCF methods failed") != std::string::npos)
+          ++stalled;
+      });
+      s.set(std::string("verbosity"), 1);
+      s.set(std::string("methods"),
+            std::string(i ? "DIIS + ODA" : "ODA + LBFGS"));
+      s.initialize_with_fock(model.guess(/*start=*/1));
+      s.run();
+      energy[i] = s.get_energy();
+    }
+    worst = std::max(worst, energy[1] - energy[0]);
+  }
+  std::printf("  stalled runs: %d, up to %.1e above the runs with rotation "
+              "steps\n", stalled, worst);
+  REQUIRE(stalled > 0);
+  REQUIRE(worst < 1e-3);
+}
+
 /// A shell too wide for its fillings to be searched starts out evenly
 /// filled, and the occupation refinement alone has to divide it. With
 /// site energies e_i and repulsions U_i the exact occupations are
@@ -549,6 +580,7 @@ int main() {
   check_refinement_is_finished();
   check_slow_refinement_is_finished();
   check_diis_stands_down();
+  check_stalled_run_stays_low();
   check_wide_shell_is_divided_fully();
   check_small_gain_keeps_convergence();
   check_shared_and_whole_fillings();
