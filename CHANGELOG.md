@@ -1052,6 +1052,10 @@
   longer permanently silences and thaws the parent solver.
 
 #### Bug Fixes
+* Tight convergence thresholds can be reached also when the total energy is
+  large. The solver asked for a lower energy where the difference was only
+  roundoff, and got stuck with orbital gradients up to about 1e-7
+  ([\#77](https://github.com/susilehtola/OpenOrbitalOptimizer/issues/77)).
 * Open shells whose orbitals share particles unequally converge more
   reliably. After a damping step the solver takes one orbital rotation for
   each pair of nearly degenerate orbitals with different occupations. It
