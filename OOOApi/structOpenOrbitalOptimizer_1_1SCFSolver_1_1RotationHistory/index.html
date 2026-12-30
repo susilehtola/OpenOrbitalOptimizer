@@ -997,17 +997,6 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#variable-direction" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        variable direction
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#variable-displacement" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1074,17 +1063,6 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#variable-slope" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        variable slope
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#variable-y" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1131,10 +1109,6 @@
 <tbody>
 <tr>
 <td style="text-align: right;"><a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt;</td>
-<td style="text-align: left;"><a href="#variable-direction"><strong>direction</strong></a>  <br></td>
-</tr>
-<tr>
-<td style="text-align: right;"><a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt;</td>
 <td style="text-align: left;"><a href="#variable-displacement"><strong>displacement</strong></a>  <br></td>
 </tr>
 <tr>
@@ -1158,10 +1132,6 @@
 <td style="text-align: left;"><a href="#variable-s"><strong>s</strong></a>  <br></td>
 </tr>
 <tr>
-<td style="text-align: right;">Tbase</td>
-<td style="text-align: left;"><a href="#variable-slope"><strong>slope</strong></a>   = <code>0</code><br></td>
-</tr>
-<tr>
 <td style="text-align: right;">std::deque&lt; <a href="../namespaceOpenOrbitalOptimizer/#typedef-vector"><strong>Vector</strong></a>&lt; Tbase &gt; &gt;</td>
 <td style="text-align: left;"><a href="#variable-y"><strong>y</strong></a>  <br></td>
 </tr>
@@ -1169,14 +1139,9 @@
 </table>
 <h2 id="detailed-description">Detailed Description</h2>
 <p>What the CG and L-BFGS steps remember of earlier rotations.</p>
-<p><code>gradient</code> is the gradient the last accepted step started from, and <code>displacement</code> the rotation it made. CG continues from the <code>direction</code> of that step, with <code>slope</code> the product of the gradient and its preconditioned self. L-BFGS turns the first two into a curvature pair once the gradient at the end of the step is known, and keeps the last maximum_history_length_ of the pairs in <code>s</code>, <code>y</code> and <code>rho</code>.</p>
+<p><code>gradient</code> is the gradient the last accepted step started from, and <code>displacement</code> the rotation it made. They become a curvature pair once the gradient at the end of the step is known. <code>s</code>, <code>y</code> and <code>rho</code> hold the pairs: the last one for CG, and the last maximum_history_length_ for L-BFGS.</p>
 <p>All of these are expressed in the orbitals <code>frame</code>, those the step ended at. The next step works in other orbitals, since canonicalisation mixes the ones with equal occupations and can flip their signs, so <code>transport_rotation_history_</code> carries the vectors over first. </p>
 <h2 id="public-attributes-documentation">Public Attributes Documentation</h2>
-<h3 id="variable-direction">variable direction</h3>
-<pre><code class="language-C++">Vector&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationHistory::direction;
-</code></pre>
-<hr>
-
 <h3 id="variable-displacement">variable displacement</h3>
 <pre><code class="language-C++">Vector&lt;Tbase&gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationHistory::displacement;
 </code></pre>
@@ -1204,11 +1169,6 @@
 
 <h3 id="variable-s">variable s</h3>
 <pre><code class="language-C++">std::deque&lt;Vector&lt;Tbase&gt; &gt; OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationHistory::s;
-</code></pre>
-<hr>
-
-<h3 id="variable-slope">variable slope</h3>
-<pre><code class="language-C++">Tbase OpenOrbitalOptimizer::SCFSolver&lt; Torb, Tbase &gt;::RotationHistory::slope;
 </code></pre>
 <hr>
 

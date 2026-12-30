@@ -18,7 +18,6 @@
 * **apply\_arh\_correction\_** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
 * **apply\_joint\_occupation\_correction\_** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
 * **apply\_lbfgs\_correction\_** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
-* **apply\_pr\_plus\_cg\_mix\_** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
 * **arh\_curvature\_pairs\_** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
 * **arh\_direction\_** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
 * **arh\_joint\_direction\_** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
@@ -78,6 +77,7 @@
 * **callback\_function\_** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
 * **canonicalise\_error\_norm\_** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
 * **canonicalise\_methods\_** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
+* **cg\_step** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
 * **citation** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
 * **cleanup** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
 * **clear\_diis\_caches\_** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
@@ -132,7 +132,6 @@
 * **diff\_occ\_pairs** ([**OpenOrbitalOptimizer::SCFSolver::BurstWatch**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch.md))
 * **density\_diff** ([**OpenOrbitalOptimizer::SCFSolver::HistorySnapshot**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot.md))
 * **diis\_matrix** ([**OpenOrbitalOptimizer::SCFSolver::HistorySnapshot**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot.md))
-* **direction** ([**OpenOrbitalOptimizer::SCFSolver::RotationHistory**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory.md))
 * **displacement** ([**OpenOrbitalOptimizer::SCFSolver::RotationHistory**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory.md))
 * **dofs** ([**OpenOrbitalOptimizer::SCFSolver::RotationHistory**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory.md), [**OpenOrbitalOptimizer::SCFSolver::RotationStepContext**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext.md))
 * **degeneracy\_checked** ([**OpenOrbitalOptimizer::SCFSolver::RunState**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState.md))
@@ -436,6 +435,7 @@
 
 ## q
 
+* **quasi\_newton\_rotation\_step\_** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
 * **Q** ([**OpenOrbitalOptimizer::SCFSolver::ARHModel**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1ARHModel.md))
 
 
@@ -480,7 +480,6 @@
 * **SkeletonOccupations** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
 * **StepKind** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
 * **save\_history\_** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
-* **scaled\_steepest\_descent\_step** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
 * **set** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
 * **set\_batched\_fock\_builder** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
 * **set\_int** ([**OpenOrbitalOptimizer::SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md))
@@ -503,7 +502,6 @@
 * **step\_previous** ([**OpenOrbitalOptimizer::SCFSolver::OccupationCurvature**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1OccupationCurvature.md))
 * **saved** ([**OpenOrbitalOptimizer::SCFSolver::RelocationGuard**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard.md))
 * **s** ([**OpenOrbitalOptimizer::SCFSolver::RotationHistory**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory.md))
-* **slope** ([**OpenOrbitalOptimizer::SCFSolver::RotationHistory**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory.md))
 * **stopped\_on\_stall** ([**OpenOrbitalOptimizer::SCFSolver::RunState**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState.md))
 * **Setting** ([**OpenOrbitalOptimizer::SCFSolver::Setting**](classOpenOrbitalOptimizer_1_1SCFSolver_1_1Setting.md))
 * **Source** ([**OpenOrbitalOptimizer::SCFSolver::Setting**](classOpenOrbitalOptimizer_1_1SCFSolver_1_1Setting.md))

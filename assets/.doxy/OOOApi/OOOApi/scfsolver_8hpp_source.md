@@ -518,8 +518,6 @@ namespace OpenOrbitalOptimizer {
       std::deque<Tbase> rho;
       Vector<Tbase> gradient;
       Vector<Tbase> displacement;
-      Vector<Tbase> direction;
-      Tbase slope = 0;
       Orbitals<Torb> frame;
       std::vector<OrbitalRotation> dofs;
     };
@@ -3073,8 +3071,7 @@ namespace OpenOrbitalOptimizer {
 
     // --- Orbital-rotation step infrastructure ----------------------
     //
-    // scaled_steepest_descent_step() (PR+ CG) and lbfgs_step()
-    // (limited-memory BFGS, follow-up) both follow the same outline:
+    // cg_step() and lbfgs_step() both follow the same outline:
     //
     //   1. Pseudo-diagonalise F within equal-occupation sub-blocks to
     //      get a canonical orbital basis and orbital energies eps.
@@ -3082,13 +3079,12 @@ namespace OpenOrbitalOptimizer {
     //      different occupations.
     //   3. Compute the gradient g_alpha and diagonal Hessian h_alpha.
     //   4. Build a descent direction d, possibly with curvature
-    //      correction (PR+ CG or L-BFGS).
+    //      correction.
     //   5. Run a sigma-line-search along C(t) = C_pseudo * exp(t K).
     //
     // Steps 1-3 and the K, t_max, evaluate-at, slope-at-trial pieces
-    // of step 5 are shared. The two algorithms differ only in how
-    // step 4 builds the trial-1 direction (PR+ CG mix vs L-BFGS two-
-    // loop recursion) and in what state they carry between calls.
+    // of step 5 are shared with ARH. CG and L-BFGS differ only in how
+    // many earlier steps correct the direction in step 4: one or several.
     struct RotationStepContext {
       Orbitals<Torb> C_pseudo;
       OrbitalOccupations<Tbase> n_ref;
@@ -3692,7 +3688,6 @@ namespace OpenOrbitalOptimizer {
       for(auto & y : history.y) transport_rotation_(y, W, ctx);
       transport_rotation_(history.gradient, W, ctx);
       transport_rotation_(history.displacement, W, ctx);
-      transport_rotation_(history.direction, W, ctx);
       history.frame = ctx.C_pseudo;
     }
 
@@ -3700,54 +3695,9 @@ namespace OpenOrbitalOptimizer {
                           const Vector<Tbase> & d, Tbase t) {
       RotationHistory & history = rotation_history_;
       history.gradient = ctx.g;
-      history.direction = d;
       history.displacement = t * d;
-      history.slope =
-        -preconditioned_sd_direction_(ctx, initial_level_shift_).dot(ctx.g);
       history.frame = get_orbitals();
       history.dofs = ctx.dofs;
-    }
-
-    void apply_pr_plus_cg_mix_(Vector<Tbase> & d,
-                               const RotationStepContext & ctx) const {
-      const RotationHistory & history = rotation_history_;
-      if(history.direction.size() != ctx.g.size()
-         || !(history.slope > std::numeric_limits<Tbase>::min()))
-        return;
-      Tbase beta_PR = -d.dot(ctx.g - history.gradient) / history.slope;
-      Tbase beta = std::max(beta_PR, Tbase(0));
-      Vector<Tbase> d_cg = d + beta * history.direction;
-      if(d_cg.dot(ctx.g) < 0) {
-        log_(5, "Scaled SD: CG update with beta = %e (PR = %e).\n", (double) (beta), (double) (beta_PR));
-        d = d_cg;
-      } else if(verbosity_ >= 5) {
-        log_(5, "Scaled SD: CG direction not descent, resetting to preconditioned SD.\n");
-      }
-    }
-
-    bool scaled_steepest_descent_step() {
-      RotationStepContext ctx;
-      if(!build_rotation_step_context_(ctx)) return false;
-      transport_rotation_history_(ctx);
-
-      Vector<Tbase> d_accepted;
-      Tbase t_accepted = 0;
-      bool success = sigma_line_search_(
-          ctx,
-          [&](Tbase sigma, Vector<Tbase> &) {
-            Vector<Tbase> d = preconditioned_sd_direction_(ctx, sigma);
-            apply_pr_plus_cg_mix_(d, ctx);
-            return d;
-          },
-          d_accepted,
-          t_accepted,
-          "Scaled SD");
-
-      if(success)
-        record_rotation_(ctx, d_accepted, t_accepted);
-      else
-        clear_orbital_rotation_history_();
-      return success;
     }
 
     void clear_orbital_rotation_history_() {
@@ -3779,23 +3729,33 @@ namespace OpenOrbitalOptimizer {
     static constexpr Tbase lbfgs_minimum_relative_descent_ = Tbase(0.5);
 
     void apply_lbfgs_correction_(Vector<Tbase> & d,
-                                 const RotationStepContext & ctx) const {
+                                 const RotationStepContext & ctx,
+                                 const char * tag) const {
       if(rotation_history_.s.empty()) return;
       Vector<Tbase> d_lbfgs = lbfgs_direction_(ctx, initial_level_shift_);
       Tbase rate_lbfgs = -d_lbfgs.dot(ctx.g) / d_lbfgs.norm();
       Tbase rate_sd = -d.dot(ctx.g) / d.norm();
       if(rate_lbfgs >= lbfgs_minimum_relative_descent_ * rate_sd) {
-        log_(5, "L-BFGS: applying two-loop direction (history size %zu).\n",
+        log_(5, "%s: applying two-loop direction (history size %zu).\n", tag,
                rotation_history_.s.size());
         d = d_lbfgs;
       } else if(verbosity_ >= 5) {
-        log_(5, "L-BFGS: two-loop direction descends at %e per unit length "
-                "against preconditioned SD's %e, keeping SD.\n",
+        log_(5, "%s: two-loop direction descends at %e per unit length "
+                "against preconditioned SD's %e, keeping SD.\n", tag,
              (double) (rate_lbfgs), (double) (rate_sd));
       }
     }
 
+    bool cg_step() {
+      return quasi_newton_rotation_step_(/*memory=*/1, "CG");
+    }
+
     bool lbfgs_step() {
+      return quasi_newton_rotation_step_((size_t) maximum_history_length_,
+                                         "L-BFGS");
+    }
+
+    bool quasi_newton_rotation_step_(size_t memory, const char * tag) {
       RotationStepContext ctx;
       if(!build_rotation_step_context_(ctx)) return false;
       transport_rotation_history_(ctx);
@@ -3809,13 +3769,19 @@ namespace OpenOrbitalOptimizer {
           history.s.push_back(history.displacement);
           history.y.push_back(y);
           history.rho.push_back(Tbase(1) / ys);
-          while(history.s.size() > (size_t) maximum_history_length_) {
+          while(history.s.size() > memory) {
             history.s.pop_front();
             history.y.pop_front();
             history.rho.pop_front();
           }
-        } else if(verbosity_ >= 5) {
-          log_(5, "L-BFGS: curvature condition violated (y.s = %e), pair dropped.\n", (double) (ys));
+        } else {
+          log_(5, "%s: curvature condition violated (y.s = %e), pair dropped.\n", tag, (double) (ys));
+          if(memory == 1) {
+            // Conjugate gradients continue from the last step or not at all
+            history.s.clear();
+            history.y.clear();
+            history.rho.clear();
+          }
         }
         history.displacement.resize(0);
       }
@@ -3826,12 +3792,12 @@ namespace OpenOrbitalOptimizer {
           ctx,
           [&](Tbase sigma, Vector<Tbase> &) {
             Vector<Tbase> d = preconditioned_sd_direction_(ctx, sigma);
-            apply_lbfgs_correction_(d, ctx);
+            apply_lbfgs_correction_(d, ctx, tag);
             return d;
           },
           d_accepted,
           t_accepted,
-          "L-BFGS");
+          tag);
 
       if(success)
         record_rotation_(ctx, d_accepted, t_accepted);
@@ -4633,7 +4599,7 @@ namespace OpenOrbitalOptimizer {
 
     bool orbital_rotation_step_(const AllowedMethods & allowed) {
       if(allowed.arh) return arh_step();
-      return allowed.lbfgs ? lbfgs_step() : scaled_steepest_descent_step();
+      return allowed.lbfgs ? lbfgs_step() : cg_step();
     }
 
     static const char * orbital_rotation_name_(const AllowedMethods & allowed) {
@@ -6859,8 +6825,10 @@ namespace OpenOrbitalOptimizer {
       if(rs.rotation_steps_remaining > 0 && rotation_ok && !burst_tripped
          && rs.burst.until_relaxed) {
         const Tbase residual = fermi_level_error();
-        burst_tripped = energy_before - get_energy()
-          < Tbase(1) / Tbase(100) * residual * residual;
+        // Close to convergence the energy can go up by roundoff
+        burst_tripped = residual > effective_convergence_threshold_()
+          && energy_before - get_energy()
+               < Tbase(1) / Tbase(100) * residual * residual;
         if(burst_tripped)
           log_(5, "Burst exit: the occupations have more to gain.\n");
       }

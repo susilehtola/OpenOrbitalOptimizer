@@ -59,7 +59,6 @@
 * **diff\_occ\_pairs** ([**OpenOrbitalOptimizer::SCFSolver::BurstWatch**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1BurstWatch.md))
 * **density\_diff** ([**OpenOrbitalOptimizer::SCFSolver::HistorySnapshot**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot.md))
 * **diis\_matrix** ([**OpenOrbitalOptimizer::SCFSolver::HistorySnapshot**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1HistorySnapshot.md))
-* **direction** ([**OpenOrbitalOptimizer::SCFSolver::RotationHistory**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory.md))
 * **displacement** ([**OpenOrbitalOptimizer::SCFSolver::RotationHistory**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory.md))
 * **dofs** ([**OpenOrbitalOptimizer::SCFSolver::RotationHistory**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory.md), [**OpenOrbitalOptimizer::SCFSolver::RotationStepContext**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationStepContext.md))
 * **degeneracy\_checked** ([**OpenOrbitalOptimizer::SCFSolver::RunState**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState.md))
@@ -250,7 +249,6 @@
 * **step\_previous** ([**OpenOrbitalOptimizer::SCFSolver::OccupationCurvature**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1OccupationCurvature.md))
 * **saved** ([**OpenOrbitalOptimizer::SCFSolver::RelocationGuard**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RelocationGuard.md))
 * **s** ([**OpenOrbitalOptimizer::SCFSolver::RotationHistory**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory.md))
-* **slope** ([**OpenOrbitalOptimizer::SCFSolver::RotationHistory**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory.md))
 * **stopped\_on\_stall** ([**OpenOrbitalOptimizer::SCFSolver::RunState**](structOpenOrbitalOptimizer_1_1SCFSolver_1_1RunState.md))
 * **source\_** ([**OpenOrbitalOptimizer::SCFSolver::Setting**](classOpenOrbitalOptimizer_1_1SCFSolver_1_1Setting.md))
 

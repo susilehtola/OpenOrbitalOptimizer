@@ -153,8 +153,6 @@
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1adb7a3908774460e97495c612ad7f298a" kind="variable"><name>rho</name></member>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1a6bca6447eac1cbdf2975ee526682d382" kind="variable"><name>gradient</name></member>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1a41968cdbfc6fc549b6c54818ed892d8f" kind="variable"><name>displacement</name></member>
-    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1a655866aa87c3106bc9f4fa5ce36edf93" kind="variable"><name>direction</name></member>
-    <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1aa81b49ce97c0a8da5f53fd4811c97ad5" kind="variable"><name>slope</name></member>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1a6aa66d7ebde22e221361642a1943c7ae" kind="variable"><name>frame</name></member>
     <member refid="structOpenOrbitalOptimizer_1_1SCFSolver_1_1RotationHistory_1ac1d831e0e1eaec2f4d46026c1ac3ae95" kind="variable"><name>dofs</name></member>
   </compound>
@@ -435,12 +433,12 @@
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ac0bc0c768149cc0e8acd41bad4b48096" kind="function"><name>transport_rotation_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a284fe8cfcc973cb919a54288cf9562c4" kind="function"><name>transport_rotation_history_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ac387b420dde5b9dfee687f14a41635f3" kind="function"><name>record_rotation_</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a44bb2721e3680938bd36cded238bc061" kind="function"><name>apply_pr_plus_cg_mix_</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a8fe8fbc285ab6767a66571fbc15eccb3" kind="function"><name>scaled_steepest_descent_step</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1ada6859b197881795241348a60168fb05" kind="function"><name>clear_orbital_rotation_history_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a8ee17f172bb7ff7d8fea0d81e631b745" kind="function"><name>lbfgs_direction_</name></member>
-    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a2840c06ace7f5342639c143a825bbc95" kind="function"><name>apply_lbfgs_correction_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a737f99897ef379bfdddbb2964f6f105a" kind="function"><name>apply_lbfgs_correction_</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a5aa6a443daaf4b06418078b689626895" kind="function"><name>cg_step</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1adf4c885e375ef526190841047211a61b" kind="function"><name>lbfgs_step</name></member>
+    <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a0fd7b495d20a45d1ea6d2fd1ac7d66e0" kind="function"><name>quasi_newton_rotation_step_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1aa22a32032cd641b7edffc18410bec157" kind="function"><name>arh_curvature_pairs_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a17f496b112e7e5d056602fc6bb27a363" kind="function"><name>rescale_occupation_coordinates_</name></member>
     <member refid="classOpenOrbitalOptimizer_1_1SCFSolver_1a985dc0f4b4272a8a3b200c57aaa72e07" kind="function"><name>arh_model_</name></member>

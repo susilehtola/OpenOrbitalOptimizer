@@ -35,14 +35,12 @@
 
 | Type | Name |
 | ---: | :--- |
-|  [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; | [**direction**](#variable-direction)  <br> |
 |  [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; | [**displacement**](#variable-displacement)  <br> |
 |  std::vector&lt; [**OrbitalRotation**](namespaceOpenOrbitalOptimizer.md#typedef-orbitalrotation) &gt; | [**dofs**](#variable-dofs)  <br> |
 |  [**Orbitals**](namespaceOpenOrbitalOptimizer.md#typedef-orbitals)&lt; Torb &gt; | [**frame**](#variable-frame)  <br> |
 |  [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; | [**gradient**](#variable-gradient)  <br> |
 |  std::deque&lt; Tbase &gt; | [**rho**](#variable-rho)  <br> |
 |  std::deque&lt; [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; &gt; | [**s**](#variable-s)  <br> |
-|  Tbase | [**slope**](#variable-slope)   = `0`<br> |
 |  std::deque&lt; [**Vector**](namespaceOpenOrbitalOptimizer.md#typedef-vector)&lt; Tbase &gt; &gt; | [**y**](#variable-y)  <br> |
 
 
@@ -94,7 +92,7 @@
 What the CG and L-BFGS steps remember of earlier rotations.
 
 
-`gradient` is the gradient the last accepted step started from, and `displacement` the rotation it made. CG continues from the `direction` of that step, with `slope` the product of the gradient and its preconditioned self. L-BFGS turns the first two into a curvature pair once the gradient at the end of the step is known, and keeps the last maximum\_history\_length\_ of the pairs in `s`, `y` and `rho`.
+`gradient` is the gradient the last accepted step started from, and `displacement` the rotation it made. They become a curvature pair once the gradient at the end of the step is known. `s`, `y` and `rho` hold the pairs: the last one for CG, and the last maximum\_history\_length\_ for L-BFGS.
 
 
 All of these are expressed in the orbitals `frame`, those the step ended at. The next step works in other orbitals, since canonicalisation mixes the ones with equal occupations and can flip their signs, so `transport_rotation_history_` carries the vectors over first. 
@@ -103,19 +101,6 @@ All of these are expressed in the orbitals `frame`, those the step ended at. The
     
 ## Public Attributes Documentation
 
-
-
-
-### variable direction 
-
-```C++
-Vector<Tbase> OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::RotationHistory::direction;
-```
-
-
-
-
-<hr>
 
 
 
@@ -188,19 +173,6 @@ std::deque<Tbase> OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::RotationHistor
 
 ```C++
 std::deque<Vector<Tbase> > OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::RotationHistory::s;
-```
-
-
-
-
-<hr>
-
-
-
-### variable slope 
-
-```C++
-Tbase OpenOrbitalOptimizer::SCFSolver< Torb, Tbase >::RotationHistory::slope;
 ```
 
 
