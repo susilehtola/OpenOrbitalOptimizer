@@ -613,6 +613,82 @@ void check_orbitals_are_relaxed_between_damping() {
   }
 }
 
+/// Wherever the iteration limit cuts a run off, a run that reports
+/// convergence has to be at the minimum: the occupations are settled also
+/// when the orbital gradient converges on the last iteration.
+void check_convergence_on_the_last_iteration() {
+  int converged = 0, high = 0, runs = 0;
+  double worst = 0;
+  for (const char * methods : {"ODA + CG", "ODA + LBFGS", "DIIS + ODA + LBFGS"})
+    for (int seed : {1, 2, 3}) {
+      const ooo_models::DegenerateShell model(
+          /*width=*/5, /*particles=*/2, ooo_models::Shell::fractional, seed);
+      const auto run = [&](int limit) {
+        auto s = model.solver();
+        s.set(std::string("verbosity"), 0);
+        s.set(std::string("methods"), std::string(methods));
+        s.set(std::string("maximum_iterations"), limit);
+        s.initialize_with_fock(model.guess(/*start=*/1));
+        s.run();
+        return std::make_pair(s.converged(), s.get_energy());
+      };
+      const auto reference = run(1000);
+      REQUIRE(reference.first);
+      for (int limit = 1; limit <= 128; ++limit) {
+        const auto result = run(limit);
+        ++runs;
+        if (!result.first) continue;
+        ++converged;
+        const double error = result.second - reference.second;
+        worst = std::max(worst, error);
+        if (error > 1e-8) ++high;
+      }
+    }
+  std::printf("  iteration limits: %d of %d runs converged, %d of them above "
+              "the minimum, by up to %.1e\n", converged, runs, high, worst);
+  REQUIRE(converged > 0);
+  REQUIRE(high == 0);
+}
+
+/// Orbitals alone in their blocks have no gradient, so every iteration
+/// settles the occupations. The one that uses up the limit is not repeated
+/// after it, and the energy reported last is the one handed back.
+void check_occupations_are_settled_once() {
+  // x particles in the second block have the energy
+  // 0.03 x - 0.25 (x - 0.3)^2 + 5 (x - 0.3)^4
+  const FockBuilder<double, double> fock =
+    [](const DensityMatrix<double, double> & dm) {
+      const double x = dm.second[1](0), y = x - 0.3;
+      return FockBuilderReturn<double, double>(
+          0.03 * x - 0.25 * y * y + 5.0 * y * y * y * y,
+          {Matrix<double>::Zero(1, 1),
+           Matrix<double>::Constant(1, 1, 0.03 - 0.5 * y + 20.0 * y * y * y)});
+    };
+  for (int limit : {1, 2}) {
+    SCFSolver<double, double> s(IndexVector::Constant(1, 2),
+                                Vector<double>::Ones(2), Vector<double>::Ones(1),
+                                fock, {"a", "b"});
+    int iterations = 0, unsettled = 0;
+    double reported = 0.0;
+    s.logger([&](int, const std::string & msg) {
+      int n;
+      if (std::sscanf(msg.c_str(), " Iteration %d:", &n) == 1) ++iterations;
+      if (std::sscanf(msg.c_str(), "Out of iterations at energy %lf",
+                      &reported) == 1) ++unsettled;
+    });
+    s.set(std::string("verbosity"), 1);
+    s.set(std::string("maximum_iterations"), limit);
+    s.initialize_with_fock({Matrix<double>::Zero(1, 1),
+                            Matrix<double>::Ones(1, 1)});
+    s.run();
+    std::printf("  settling the occupations: %d iterations with a limit of "
+                "%d\n", iterations, limit);
+    REQUIRE(iterations == limit);
+    REQUIRE(unsettled == 1);
+    REQUIRE(std::abs(reported - s.get_energy()) < 1e-9);
+  }
+}
+
 /// Relaxing the orbitals stops when the occupations have more to gain, so
 /// that the run does not use up its iterations on tiny rotations.
 void check_relaxation_leaves_iterations() {
@@ -714,6 +790,8 @@ int main() {
   check_final_search_accepts_its_steps();
   check_orbitals_are_relaxed_between_damping();
   check_relaxation_leaves_iterations();
+  check_convergence_on_the_last_iteration();
+  check_occupations_are_settled_once();
   check_small_gains_are_left();
   if (ooo_test::failures) {
     std::printf("%d check(s) failed\n", ooo_test::failures);

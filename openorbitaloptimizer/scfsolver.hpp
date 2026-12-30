@@ -4740,8 +4740,9 @@ namespace OpenOrbitalOptimizer {
 
     /// Conjugate-gradient step on the orbital rotations, in the
     /// memoryless quasi-Newton form of Shanno, Math. Oper. Res. 3, 244
-    /// (1978). It equals the Polak-Ribiere form for exact line searches,
-    /// but uses the curvature along the last step also when that did not
+    /// (1978). For exact line searches it equals the Hestenes-Stiefel
+    /// form, and with a fixed preconditioner also the Polak-Ribiere form.
+    /// It uses the curvature along the last step also when that did not
     /// end at the minimum, as here where the first descent is accepted.
     bool cg_step() {
       return quasi_newton_rotation_step_(/*memory=*/1, "CG");
@@ -9776,6 +9777,9 @@ namespace OpenOrbitalOptimizer {
     /// failed in succession.
     void run() {
       RunState rs = start_run_();
+      // Whether the last iteration settled the occupations and found that
+      // the run should go on
+      bool resumed = false;
       for(rs.iteration = 1;
           rs.iteration <= maximum_iterations_ + rs.rescue_iterations;
           rs.iteration++) {
@@ -9787,10 +9791,12 @@ namespace OpenOrbitalOptimizer {
         if(converged() && untested_guess)
           rs.step = StepKind::ODA;
         else if(converged()) {
-          if(finish_converged_(rs) == LoopAction::Stop)
+          resumed = finish_converged_(rs) == LoopAction::Resume;
+          if(!resumed)
             break;
           continue;
         }
+        resumed = false;
 
         leave_stalled_diis_(rs);
         old_energy_ = get_energy();
@@ -9806,6 +9812,21 @@ namespace OpenOrbitalOptimizer {
         if(action == LoopAction::Resume)
           continue;
         cleanup();
+      }
+
+      // The last iteration can be the one that converges the orbital
+      // gradient. The occupations still have to be settled: until then
+      // converged() can hold well above the minimum.
+      const bool out_of_iterations =
+        rs.iteration > maximum_iterations_ + rs.rescue_iterations;
+      if(out_of_iterations && maximum_iterations_ > 0) {
+        if(!resumed && converged()) {
+          begin_iteration_(rs);
+          resumed = finish_converged_(rs) == LoopAction::Resume;
+        }
+        if(resumed)
+          log_(1, "Out of iterations at energy % .10f before the occupations"
+                  " were settled.\n", (double) get_energy());
       }
 
       // A run that stalled a few percent above the threshold is not
