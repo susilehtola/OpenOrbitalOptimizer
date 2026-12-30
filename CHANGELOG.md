@@ -52,6 +52,8 @@
   `solver.set(key, value)` or the attribute-style
   `solver.settings.<key> = value`. `SCFSolver` and `OptionInfo` are
   now importable from the `openorbital` package top level.
+* Removed the deprecated `run_optimal_damping()` alias on the
+  Armadillo compatibility shim.
 
 #### New Features
 * ``optimal_damping_maximum_fillings`` sets how many ways of filling the
@@ -1048,8 +1050,6 @@
 * `brute_force_search_for_lowest_configuration` now saves and
   restores `verbosity` and `frozen_occupations`, so calling it no
   longer permanently silences and thaws the parent solver.
-* Removed the deprecated `run_optimal_damping()` alias on the
-  Armadillo compatibility shim.
 
 #### Bug Fixes
 * Open shells whose orbitals share particles unequally converge more
