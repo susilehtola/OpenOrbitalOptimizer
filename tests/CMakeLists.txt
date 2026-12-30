@@ -427,9 +427,9 @@ endif()
   else()
     message(STATUS "Skipping OpenMP parallel determinism test: OpenMP CXX not found")
   endif()
-  # Instantiations of SCFSolver<Tbase, IsComplex> for
-  # <float, false>, <float, true>, and <double, true>.
-  # The <double, false> path is exercised by the atomtest target above.
+  # Instantiations of SCFSolver<Torb, Tbase> for <float, float>,
+  # <std::complex<float>, float>, and <std::complex<double>, double>.
+  # The <double, double> path is exercised by the atomtest target above.
   add_executable(
     openorbopt-instantiation-float-real
     EXCLUDE_FROM_ALL

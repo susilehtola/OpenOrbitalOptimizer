@@ -585,9 +585,9 @@ namespace OpenOrbitalOptimizer {
         "orbital-energy residual accepted as occupation stationarity",
         Tbase(1e-7)};
 
-    /// Occupation displacement used to probe the curvature by second
-    /// differences. Large enough that the differences clear round-off
-    /// in the energy, small enough to stay in the quadratic region.
+    /// Occupation displacement used to probe the curvature by
+    /// differences of the orbital energies. Large enough that the
+    /// differences clear round-off, small enough to stay in the quadratic region.
     Setting<Tbase> kkt_occupation_probe_{
         settings_, "kkt_occupation_probe",
         "occupation step used to probe the curvature by finite differences",
@@ -595,9 +595,9 @@ namespace OpenOrbitalOptimizer {
 
     /// Largest occupation change the first refinement step may make.
     ///
-    /// The curvature it divides by is a second difference of energies
-    /// that differ in the ninth decimal, so it is noisy, and a raw
-    /// Newton step on a curvature that comes out too small is enormous
+    /// The curvature it divides by is probed at fixed orbitals and then
+    /// corrected step by step, so it can be far off, and a raw Newton
+    /// step on a curvature that comes out too small is enormous
     /// -- measured, one such step moved 0.1 electrons, raised the
     /// energy by 4e-3 Eh and the residual by a factor of 140. The
     /// trust radius bounds the damage without needing the curvature to
@@ -762,9 +762,7 @@ namespace OpenOrbitalOptimizer {
         "Fock-evaluation counter (reset on initialize_with_*)", 0, false};
 
     /// Number of skeleton dimensions of the most recent ODA call (the
-    /// N_par variable inside optimal_damping_step). Read by the run()
-    /// state machine to size the orbital-rotation burst when orbital_rotation_steps_after_oda_ is
-    /// left at its default.
+    /// N_par variable inside optimal_damping_step). Only a diagnostic.
     Setting<int> last_polytope_dimension_{
         settings_, "last_polytope_dimension",
         "ODA polytope dimension of the most recent optimal_damping_step",
@@ -3048,9 +3046,7 @@ namespace OpenOrbitalOptimizer {
       size_t npars = 0;
       for(auto & trial: trial_occupations_per_particle)
         npars += trial.size();
-      // Record the polytope dimension so the outer SCF state machine
-      // can size its post-ODA orbital-rotation burst when the user has not overridden
-      // orbital_rotation_steps_after_oda_.
+      // Only a diagnostic
       last_polytope_dimension_ = npars;
       log_(5, "%i parameters in optimal damping\n", (int) npars);
       log_flush_();
@@ -5749,9 +5745,11 @@ namespace OpenOrbitalOptimizer {
     /// Unlike L-BFGS it carries no state between calls. The curvature
     /// is rebuilt from orbital_history_ every step, so an entry that
     /// another method contributed counts as much as one this step
-    /// made, a rejected trial still leaves its (D, F) pair behind as
-    /// free curvature, and there is nothing to invalidate when the
-    /// iterate is relocated by an ODA or extrapolation step.
+    /// made, and there is nothing to invalidate when the iterate is
+    /// relocated by an ODA or extrapolation step. Trials that an ODA
+    /// step rejected are in the history as well, but the line search of
+    /// the rotations does not store those that raise the energy by more
+    /// than the noise.
     bool arh_step() {
       RotationStepContext ctx;
       if(!build_rotation_step_context_(ctx)) return false;
@@ -9768,9 +9766,9 @@ namespace OpenOrbitalOptimizer {
     /// While ODA finds fractional occupations and no gap, DIIS is off.
     /// From ODA we hand
     /// to DIIS on integer occupations or to CG on fractional / failed
-    /// occupations; from CG we burst ``orbital_rotation_steps_after_oda_`` (or the
-    /// polytope dimension when that is left at zero) steps and then
-    /// hand back to DIIS. The state-machine collapses gracefully when
+    /// occupations. CG takes up to ``orbital_rotation_steps_after_oda_``
+    /// steps, which also says how many if that is left at zero, and then
+    /// hands back to DIIS. The state-machine collapses gracefully when
     /// only a subset of the methods is allowed: ``"DIIS"`` alone
     /// keeps retrying DIIS until ``maximum_iterations_`` runs out;
     /// other subsets terminate early when every allowed method has

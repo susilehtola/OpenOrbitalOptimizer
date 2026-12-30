@@ -2,20 +2,21 @@
 
 A `pybind11`-based binding that exposes `SCFSolver<double, double>` from
 the header-only C++ library to Python. The bindings convert
-`arma::Mat<double>` and `arma::Col<double>` to F-contiguous NumPy
-arrays by copy; F order matches Armadillo's column-major layout, so no
-implicit transpose is performed.
+the column-major Eigen types `Matrix<double>` and `Vector<double>` to
+F-contiguous NumPy arrays by copy, so no implicit transpose is
+performed.
 
 ## Build
 
-Requires `pybind11` (3.x), Armadillo, and a C++17 compiler.
+Requires `pybind11` (3.x), Eigen 3, Python with NumPy, and a C++17
+compiler. The PySCF drivers also need PySCF.
 
 ```bash
 cmake -S . -B objdir-py \
       -DCMAKE_BUILD_TYPE=Release \
       -DOpenOrbitalOptimizer_BUILD_PYTHON=ON \
       -DOpenOrbitalOptimizer_BUILD_TESTING=OFF
-cmake --build objdir-py -j
+cmake --build objdir-py
 ```
 
 The build tree's `objdir-py/python/openorbital/` is directly
@@ -45,7 +46,7 @@ solver = openorbital.SCFSolver(
     fock_builder=fock_builder,
     block_descriptions=["s"],
 )
-solver.convergence_threshold(1e-7)
+solver.set("convergence_threshold", 1e-7)
 solver.initialize_with_fock([initial_fock_F_contiguous])
 solver.run()
 print(solver.get_energy(0))
@@ -62,17 +63,18 @@ print(solver.get_energy(0))
 * Particle types are independent (electrons, alpha/beta, NEO
   protons). Each particle has one or more symmetry blocks; the
   per-block `maximum_occupation` carries the spatial degeneracy of
-  that block (e.g. an atomic p-shell is one Armadillo block with
+  that block (e.g. an atomic p-shell is one symmetry block with
   `max_occ = 6` for restricted or `3` for unrestricted; the three
   magnetic components share the same radial Fock matrix).
 
-## Planned drivers (not in this scaffold)
+## PySCF drivers
 
-* `openorbital.pyscf.molecular`: an RHF/UHF/ROHF driver that wraps a
-  PySCF mean-field instance as a Fock builder.
-* `openorbital.pyscf.atomic`: an atomic SCF driver that builds one
-  block per `(n, l, spin)` shell.
-* `openorbital.pyscf.diatomic`: a diatomic SCF driver that builds
-  one block per `(Lambda, spin)` (and parity for D_inf_h), with
-  `max_occ` capturing the 2-fold m-degeneracy of pi, delta, ...
-  representations.
+* `openorbital.pyscf.molecular` (`OpenOrbitalSCF`): wraps a PySCF RHF,
+  RKS, UHF or UKS mean-field instance as a Fock builder.
+* `openorbital.pyscf.atomic` (`OpenOrbitalAtomicSCF`): atoms with
+  spherical symmetry, with one block per `(l, spin)` shell.
+* `openorbital.pyscf.diatomic` (`OpenOrbitalDiatomicSCF`): diatomic
+  molecules with cylindrical symmetry, with one block per
+  `(|m|, parity, spin)`, without the parity for heteronuclear
+  molecules. `max_occ` captures the 2-fold degeneracy of the pi,
+  delta, ... representations.

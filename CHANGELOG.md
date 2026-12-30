@@ -4,8 +4,56 @@
 ## vX.Y.0 / YYYY-MM-DD (Unreleased)
 
 #### Breaking Changes
+
+#### New Features
+
+#### Enhancements
+
+#### Bug Fixes
+
+#### Misc.
+-->
+
+
+## v0.5.0 / (Unreleased)
+
+#### Breaking Changes
 * Building the library or its tests needs CMake 3.21. An installed copy
   can still be used from older versions.
+* ``SCFSolver`` can no longer be default-constructed. That gave a solver
+  without a Fock builder.
+* The default method mix is now ``"DIIS + ODA + LBFGS"`` rather than
+  ``"DIIS + ODA + CG"``: the orbital-rotation step is taken by L-BFGS
+  instead of preconditioned PR+ CG. Callers that relied on the old
+  default can ask for it explicitly with
+  ``set("methods", "DIIS + ODA + CG")``. The Armadillo shim's
+  ``run()`` default argument and the Python binding's documented
+  default follow suit.
+* Requesting two methods that occupy the same slot now throws
+  instead of silently resolving to one of them. This affects
+  ``"CG + LBFGS"``, which previously ran L-BFGS and quietly ignored
+  the ``CG`` request -- the two are alternative implementations of
+  the single orbital-rotation step, not steps that can both run.
+  The new ``"DIIS + LCIIS"`` combination is rejected for the same
+  reason. Method strings naming only one of each pair are
+  unaffected.
+* The per-option typed getters and setters on `SCFSolver` have been
+  removed. Use the string-keyed façade instead:
+  `solver.set(key, value)`, `solver.get_real / get_int /
+  get_string(key)`, `SCFSolver::options()`. The Armadillo compatibility
+  shim keeps its typed forwarders and now routes them through the
+  façade.
+* `SCFSolver::run()` no longer takes a method-mix argument; it
+  consumes the `methods` setting, which is normalised to canonical
+  uppercase on `set()`. Migrate `solver.run("ODA + CG")` to
+  `solver.set("methods", "ODA + CG"); solver.run()`.
+* Python bindings dropped the per-option typed methods (`verbosity`,
+  `convergence_threshold`, `maximum_iterations`, ...). Use
+  `solver.set(key, value)` or the attribute-style
+  `solver.settings.<key> = value`. `SCFSolver` and `OptionInfo` are
+  now importable from the `openorbital` package top level.
+* Removed the deprecated `run_optimal_damping()` alias on the
+  Armadillo compatibility shim.
 
 #### New Features
 * ``optimal_damping_maximum_fillings`` sets how many ways of filling the
@@ -15,6 +63,310 @@
   occupations once the orbitals have converged. Many degenerate orbitals usually come
   from a crude guess, and listing the fillings of a few tens of them
   could take forever.
+* Convergence is now judged in occupation space as well as in the
+  orbital gradient. Two diagnostics measure it, both re-evaluated on
+  every read like ``converged``:
+    - ``particle_number_error`` -- the largest ``|sum(n) - N|`` over
+      the particle types. This is an invariant rather than a
+      convergence measure: every step mixes densities that already
+      carry the right particle number, so losing any means something
+      discarded it, and iterating will not bring it back. It is
+      therefore reported but deliberately does not gate convergence,
+      since a solver that cannot finish is worse than one that tells
+      you its answer is off.
+    - ``aufbau_error`` -- the largest occupation sitting above the
+      Fermi level or missing from below it, measured against the
+      Aufbau filling of the current orbital energies. Orbitals inside
+      the Fermi-level degenerate cluster are exempt, that being where
+      fractional occupation is legitimate. This one *is* a convergence
+      measure and bounds convergence through the new
+      ``aufbau_convergence_threshold`` setting (default 1e-6, negative
+      to switch the check off).
+    - The order matters and is why the bound is a separate predicate,
+      ``occupations_converged()``, rather than part of ``converged()``:
+      occupation space is put right by the Aufbau cleanup step, which
+      needs the gradient to have converged first. A single predicate
+      demanding both would block on an error that nothing had yet been
+      allowed to fix -- measured on iron, the Aufbau error sits at
+      5e-6 and never falls until the cleanup runs. ``run()`` therefore
+      orders them gradient, then cleanup, then occupations, and says
+      so at the volume of the iteration line if the occupations are
+      what is holding the SCF open.
+    - Costs nothing on a healthy SCF. On oxygen the Aufbau error is
+      already exactly 0 several iterations before the DIIS error
+      reaches its threshold, and iron converges in the same 431
+      iterations to the same energy with the check on or off.
+* New ``"LCIIS"`` method token implementing the least-squares
+  commutator in the iterative subspace of Li & Yaron, J. Chem.
+  Theory Comput. **12**, 5322 (2016),
+  doi:[10.1021/acs.jctc.6b00666](https://doi.org/10.1021/acs.jctc.6b00666).
+  Where Pulay's CDIIS minimises ``|| sum_i c_i [F_i, D_i] ||_F^2``,
+  LCIIS minimises the commutator between the *predicted* Fock matrix
+  and the *predicted* density,
+  ``|| [sum_i c_i F_i, sum_j c_j D_j] ||_F^2``, which is genuinely
+  quartic in ``c`` and therefore needs the full ``M x M`` grid of
+  mixed commutators ``[F_i, D_j]`` rather than just the diagonal.
+  The quartic is minimised under ``sum_i c_i = 1`` by Newton's
+  method on the Lagrangian, seeded from the CDIIS coefficients.
+    - LCIIS is a variant of the extrapolation step, not a step of
+      its own: the token implies ``"DIIS"``, so it slots into the
+      existing state machine and the A/EDIIS bracketing continues to
+      apply. Use it as ``"LCIIS"``, ``"LCIIS + ODA + CG"``, and so on.
+      Because the two share the one extrapolation step, asking for
+      both (``"DIIS + LCIIS"``) throws rather than silently
+      discarding the DIIS request.
+    - Any failure of the quartic solve -- singular KKT matrix,
+      non-finite iterate, no convergence within the iteration cap, a
+      negative target function -- falls back to the CDIIS
+      coefficients rather than throwing. LCIIS is a convergence
+      accelerator; a bad quartic solve is a reason to take the
+      ordinary DIIS step, not to abort the SCF.
+    - Three new settings: ``lciis_maximum_history`` (default 6),
+      ``lciis_maximum_iterations`` (50) and
+      ``lciis_convergence_threshold`` (1e-10). The history cap is
+      separate from ``maximum_history_length`` because LCIIS holds
+      the whole ``M x M`` commutator grid at once, so its memory
+      grows as ``M^2 * n_basis^2`` and its commutator build as
+      ``M^2`` rather than DIIS's ``M``.
+    - On the oxygen atom with PBE/cc-pVDZ, LCIIS reaches the same
+      energies as DIIS in fewer iterations (7 vs 9 at M=1, 8 vs 9 at
+      M=3).
+* ``atomtest`` gained a ``--methods`` flag that overrides the
+  driver's default method mix, so any token combination can be
+  exercised from the command line.
+* ``atomtest`` can now fail. It gained ``--reference-energy`` with
+  ``--energy-tolerance``, ``--max-fermi-level-error``, and a check
+  that the SCF converged at all; any of them failing exits non-zero.
+  Until now the regression tests asserted only that the driver did
+  not crash, so a run could converge to the wrong answer, or not
+  converge, and still be recorded as a pass. The two oxygen tests
+  now carry reference energies.
+* Two transition-metal regression tests, iron at M = 5 and at M = 0,
+  the latter spin-restricted so that the valence is shared
+  fractionally between the 4s and 3d shells. They run without DIIS,
+  the extrapolation otherwise converging these cases on its own and
+  leaving the orbital-rotation step barely exercised, and take three
+  to five minutes each.
+    - They are only assertable now. Before the occupations were held
+      to their stationarity conditions the same command reproducibly
+      gave two answers 2e-6 Eh apart, both reporting convergence, so
+      there was no stable energy to compare against.
+    - Each bounds the occupation stationarity residual as well as the
+      energy, which is the check that matters here: the two answers
+      the M = 5 case used to give differ by 2e-6 Eh, so an energy
+      tolerance loose enough to be robust would have accepted either.
+      The residuals differed by a factor of two and say plainly which
+      one is converged.
+    - The bounds are what the cases reach rather than round numbers.
+      Both are held to 1e-5.
+* New ``"ARH"`` method token implementing the augmented Roothaan-Hall
+  step of Høst, Olsen, Jansík, Thøgersen, Jørgensen and Helgaker,
+  J. Chem. Phys. **128**, 124106 (2008),
+  doi:[10.1063/1.2884588](https://doi.org/10.1063/1.2884588),
+  generalised to several particle types following Feldmann, Baiardi
+  and Reiher, J. Chem. Theory Comput. **19**, 856 (2023),
+  doi:[10.1021/acs.jctc.2c01035](https://doi.org/10.1021/acs.jctc.2c01035).
+  ARH is a third way of taking the orbital-rotation step, alongside
+  ``"CG"`` and ``"LBFGS"``, and like them exactly one may be
+  requested.
+    - The Hessian model is exact on the directions the density
+      history spans and equal to the Roothaan-Hall diagonal on the
+      orthogonal complement. That split is the point: the RH diagonal
+      is accurate *except* between near-degenerate orbitals, and the
+      density-difference history spans primarily those directions, so
+      the subspace made exact is the subspace where the diagonal is
+      worst.
+    - The curvature comes from the quasi-Newton condition
+      ``H (D_i - D_0) = 2 (F_i - F_0)``, read off matrices the
+      history already holds: no additional Fock builds, and
+      trials that an optimal-damping step rejected count as well.
+      Exact for Hartree-Fock, where ``F`` is linear in
+      ``D``; approximate for Kohn-Sham, with the line search
+      absorbing the difference.
+    - The two pieces of the Hessian add rather than replace. The
+      energy Hessian in the rotation parameters is
+      ``tr(dD/dx_a . dF/dD . dD/dx_b) + tr(F . d2D/dx_a dx_b)``, and
+      the quasi-Newton condition measures only the first: a Fock
+      difference reports how the density-space gradient responded and
+      says nothing about the curvature of the parametrisation itself.
+      The second piece is the Roothaan-Hall diagonal, exactly -- along
+      one rotation a one-electron energy is
+      ``const + (n_j - n_i)(eps_i - eps_j) sin^2 x``.
+    - Solved by the Woodbury identity: one diagonal division, two
+      ``n_par x 2k`` products and a ``2k x 2k`` solve, with no Krylov
+      loop and nothing of the size of a Fock build. With an empty
+      subspace it reduces exactly to the existing preconditioned
+      steepest-descent direction, so it is a refinement of that step
+      rather than a replacement for it.
+    - The subspace is joint over particle types and symmetry blocks
+      rather than one per particle. The Fock matrix of one particle
+      type responds linearly to the density of every other, so the
+      curvature coupling them exists only in the joint space -- one
+      subspace, one level shift, one line search.
+    - Carries no state between calls, the curvature being rebuilt from
+      the orbital history each step. A history entry another method
+      contributed counts as much as one the rotation step made, and
+      nothing needs invalidating when an ODA or extrapolation step
+      relocates the iterate.
+    - Entries taken at different occupations count too, which on the
+      ODA path is most of them. The curvature pairs carry occupation
+      coordinates alongside the rotation ones: writing
+      ``D = C n C^dag``, an occupation change is diagonal in the
+      reference MO basis and a rotation is off-diagonal, so the two
+      read off disjoint parts of the very same matrices -- the
+      displacement is the diagonal of the density difference and the
+      paired gradient change the diagonal of the Fock difference, the
+      derivative of the energy with respect to an occupation being
+      that orbital's energy (Janak), which is what the ODA occupation
+      gradient already uses. Nothing new is computed.
+    - Those coordinates are what make a pair *consistent* when the
+      occupations moved. A Fock difference responds to the whole move,
+      so pairing it with a displacement that described only the
+      rotation would charge occupation-driven curvature to rotation
+      directions. The check on the relative normalisation is that the
+      extended inner product reproduces the density-space one,
+      ``s . y = tr(dD dF)``, with off-diagonal pairs counted twice and
+      the diagonal once -- which is where the factor of 2 on the
+      rotation coordinates comes from. The test verifies this to
+      round-off.
+    - What this recovers is large. On iron at M = 5 with
+      ``"ODA + ARH"``, the calls that found no usable curvature at all
+      fall from 29 to 7, and the typical subspace goes from two
+      directions to the full nine the history holds.
+    - The step moves the occupations together with the rotations,
+      unless ``arh_joint_occupations`` is 0 or the occupations are
+      fixed. ``arh_occupation_trust_radius`` (default 1e-2) limits how
+      far. Larger changes remain ODA's to make.
+    - The occupation and rotation coordinates are measured in one
+      Euclidean metric when the directions are orthonormalised, so
+      their relative scale decides which combinations of history
+      entries form the basis the model is fitted in. This is not a
+      free choice: sweeping a fixed weight over four decades moves
+      oxygen's Fock count by up to a factor of two, and the best fixed
+      value is system-dependent -- 0.1 is the best constant on oxygen
+      and among the worst on iron (317 Fock builds against 241 at 1).
+    - So the scale is fitted per call from the curvature the pairs
+      themselves report. For a block of coordinates,
+      ``c = sum_i s_i . y_i / sum_i |s_i|^2`` is its average curvature
+      in energy per squared displacement, and scaling the occupation
+      coordinates by ``sqrt(c_occupation / c_rotation)`` leaves both
+      blocks at the same average curvature, so the singular values
+      being compared measure the same thing. It is a change of
+      coordinates rather than a reweighting -- displacement multiplied,
+      paired gradient change divided -- so ``s . y = tr(dD dF)`` and
+      the rotation-rotation block the step is taken in are both
+      untouched. It falls back to leaving the coordinates alone when
+      either block reports non-positive curvature.
+    - Measured against the best fixed weight, on ``"ODA + ARH"``:
+      iron 202 Fock builds against 241, chromium at M = 7 45 against
+      48, krypton 30 against 33, oxygen 24 against 21 at M = 1 and 26
+      against 23 at M = 3. It wins on the three hard cases, by 39
+      builds on iron, and costs three on each oxygen. The setting
+      ``arh_occupation_scale`` pins the weight to a positive value
+      instead, which is what the sweep used.
+    - The displacement and the gradient change are weighted by the
+      occupation differences of the *entry*, not of the reference.
+      Writing ``U = C_0^dag C_i = exp(kappa)``, the density difference
+      in the reference MO basis is ``(U n_i U^dag)_ij ~ kappa_ij
+      (n_i,j - n_i,i)`` off the diagonal, and in the reference chart
+      the derivative at the displaced point is
+      ``tr(F_i . C_0 [T_a, n_i] C_0^dag)``: both carry the entry's
+      occupations. Using the reference's instead scales every rotation
+      coordinate by the ratio of the two, an error that does not
+      vanish as the step shrinks -- measured at 90%, flat in the step
+      length, against an error linear in it for the entry's. The two
+      agree whenever the occupations do, which is why this only
+      matters once entries taken at different occupations are
+      admitted.
+    - Note that ``s . y = tr(dD dF)`` consequently holds only at fixed
+      occupations. It is a pairing in density space; the quasi-Newton
+      condition needs the one in the chart the model works in, and the
+      two coincide exactly while the map between them is the identity.
+      The test checks the identity at fixed occupations and the
+      displacement against a known ``kappa`` when they move.
+    - Two new settings: ``arh_subspace_threshold`` (default 1e-6), the
+      relative singular-value cutoff below which a history direction
+      is dropped, and ``arh_occupation_scale`` (default 0, meaning
+      fitted as above).
+    - ``atomtest`` gained a ``--set key=value[,key=value]`` flag that
+      applies arbitrary solver settings, dispatching on the type the
+      solver's own catalog reports. Unknown keys throw, so a typo in a
+      benchmark sweep fails loudly rather than silently measuring the
+      default.
+    - Measured on the DIIS-free path, where the rotation step does the
+      optimising rather than assisting an extrapolation. Oxygen with
+      PBE/cc-pVDZ converges in 21 Fock builds against 27 for both CG
+      and L-BFGS at M = 1, and 23 against 50 and 61 at M = 3. Iron at
+      M = 5, the case the occupation coordinates were built for, takes
+      241 against 564 for both -- a factor of 2.3, and 315 with the
+      rotation-only pairs, so a quarter of that gain is the occupation
+      coordinates alone. Within the DIIS mixes the counts are equal or
+      a few lower, the extrapolation having already done most of the
+      work.
+    - Krypton is the interesting case: ``"ODA + LBFGS"`` reaches the
+      converged energy there but never satisfies the gradient
+      criterion, its line search stalling with the DIIS error at
+      3.0e-6 because every trial raises the energy by around 1e-10 --
+      the energy signal has gone below the arithmetic noise while the
+      gradient is still above threshold. ``"ODA + ARH"`` converges in
+      31 Fock builds, taking the error from 4.0e-6 to 2.9e-7 on a step
+      worth 1e-10 in energy. Curvature is what is left to steer by
+      once the energy differences are noise.
+* Route all library log output through a caller-installable
+  callback. `SCFSolver::logger(std::function<void(int level, const
+  std::string & msg)>)` registers a sink; the library builds each
+  formatted message via `vsnprintf` and either hands it to the sink
+  (when set) or writes it to stdout (the pre-callback default). The
+  `level` argument is the minimum ``verbosity`` at which the
+  message would print, so callers can route different severities to
+  different destinations. Python bindings expose it as
+  `solver.logger(callback)` / `solver.logger(None)` /
+  `solver.has_logger()`.
+* Every `printf` call in `openorbitaloptimizer/scfsolver.hpp`
+  (60 sites, excluding commented-out debug prints) migrated to
+  `log_(level, fmt, ...)`. Every `std::cout << ...` matrix / vector
+  dump (12 live sites) migrated to `log_stream_(level) << ...`,
+  an ostream-style companion proxy that RAII-flushes into the same
+  sink. The internal levels reflect the pre-existing
+  `if(verbosity_ >= N)` gates; unconditional diagnostic warnings
+  and the print_history dump use level 0.
+* SCF convergence threshold is now clamped to an arithmetic-precision
+  floor: the effective threshold is
+  `max(convergence_threshold, K * noise_floor)`, where `noise_floor`
+  is a per-run estimate of the roundoff floor of the DIIS residual
+  `C^dagger [F, P] C` frozen from the initial Fock. `K` defaults to
+  10 and is tunable via `noise_safety_factor`. `__float128` runs are
+  unaffected because their epsilon is tiny; the clamp mainly rescues
+  low-precision runs from spinning below what the arithmetic can
+  resolve. Callback-driven convergence
+  (`callback_convergence_function`) is untouched.
+* Introduce a string-keyed settings façade on `SCFSolver`:
+  `set(key, value)`, `get_real/get_int/get_string(key)`, and a
+  static `options()` catalog listing every knob and read-only
+  diagnostic with its type and one-line description. Downstream
+  callers now only need to know this triple to reach any setting,
+  making JSON/dict-shaped configuration pipe-throughs trivial.
+* Add `openorbital.Settings`: an attribute-style proxy that dispatches
+  through the C++ catalog, so
+  `solver.settings.convergence_threshold = 1e-9` is equivalent to
+  `solver.set("convergence_threshold", 1e-9)` with the same catalog
+  validation, `dir()` completion, and read-only diagnostic guards.
+* Add `SCFSolver::print_settings()` which dumps every catalog entry
+  with its current value. Read-only diagnostics that aren't yet
+  computable (e.g. `converged` before the first `initialize_with_*`)
+  print as `n/a` instead of throwing. Python bindings expose it as
+  `solver.print_settings()` and the same output backs
+  `str(solver.settings)`.
+* Add `SCFSolver::citation()` and `SCFSolver::print_citation()` so
+  downstream drivers can echo the canonical reference (Lehtola &
+  Burns, J. Phys. Chem. A **129**, 5651 (2025);
+  doi:10.1021/acs.jpca.5c02110) without hardcoding it, and add a
+  `CITATION.cff` at the repository root so GitHub's "Cite this
+  repository" button and citation-tracking tools resolve it
+  automatically.
+* The three PySCF drivers grew an `options=None` dict argument on
+  `kernel()`; entries are forwarded via `solver.set(key, value)`
+  before the run.
 
 #### Enhancements
 * Less linear algebra per iteration, which matters in large basis sets
@@ -179,8 +531,6 @@
       kinds of CPU core.
     - This is test-driver work; the library does not have the
       integrals.
-
-#### Enhancements (continued)
 * The Aufbau cleanup no longer runs when there is nothing for it to
   do, and finding that out is now cheap.
     - Asking about the shape of the occupation polytope cost a full
@@ -196,10 +546,10 @@
       cleanup returns early instead of relaxing anyway. Measured on
       integer-occupied atoms (Ne, Ar, Kr, O at M = 3), this takes the
       cleanup from dozens of evaluations to zero.
-    - The cleanup runs on a converged exit and on a stalled one, and
-      not on the ``maximum_iterations`` exit. The useful distinction
-      is proximity to a fixed point, not convergence: a run cut off at
-      the iteration cap is nowhere near one, and the relaxation the
+    - The cleanup runs on a converged exit, also on the last allowed
+      iteration, and on a stalled one, but not when
+      ``maximum_iterations`` cuts off a run that has not converged.
+      Such a run is nowhere near a fixed point, and the relaxation the
       cleanup performs is only meaningful near one. ``--maxiter 1`` on
       iron costs one Fock build.
 * The Aufbau cleanup is adopted on the energy alone. A rise smaller
@@ -501,15 +851,6 @@
       on the wrong side of the chemical potential has a descent
       direction into the fractional region and joins the set; one on
       its own side is at a legitimate bound and is left alone.
-    - The curvature is a second difference of perturbatively relaxed
-      energies, which agree to nine decimals, so it is too noisy to
-      set a step length; a trust region bounds the step instead. It
-      doubles on success and quarters on failure. Tying it to the
-      length actually accepted, so that it contracts as the problem
-      does, measured worse on both counts -- the residual ended 6 to
-      50 times higher with *more* rejections -- because the rejections
-      are not about the length. A shorter step in a direction taken
-      from noisy curvature is still a poor step.
     - Costs nothing where there is nothing to settle: oxygen at M = 1
       and M = 3 and krypton are identical in energy and Fock count
       with the refinement on and off.
@@ -536,426 +877,6 @@
       counter restarted every time the refinement moved to a trial
       point, and the cost of the in-loop experiment above read as 18
       Fock builds against the true 272.
-
-#### Bug Fixes
-* Open shells whose orbitals share particles unequally converge more
-  reliably. After a damping step the solver takes one orbital rotation for
-  each pair of nearly degenerate orbitals with different occupations. It
-  counted one for the whole shell. On such model energies, 107 of 108 runs
-  now converge with ``ODA + LBFGS`` instead of 35, in half the Fock
-  builds. Complex orbitals get two rotations for each pair, one for either
-  part of the mixing. Shells of more than five orbitals still get a single
-  rotation, since they need the iterations for the damping steps.
-* The optimal-damping step learns from trials that fail. It modelled the
-  energy on whole-number fillings, which can be far off, and shortened
-  the same step until it gave up. The run could then stall with some
-  1e-5 particles left in high orbitals. The slopes found by the trials
-  now correct the model. On model energies that are far from quadratic,
-  all runs converge, with ``DIIS + ODA + LBFGS`` in an eighth of the Fock
-  builds. Nothing changes for energies that are exactly quadratic.
-  Once a step has gained most of what it can, it stops trying after a
-  failure. In large systems far from convergence the next orbital
-  rotation gains far more.
-* A run in which every method has failed no longer ends at a much higher
-  energy. It moved to the density with the smallest gradient it had seen,
-  which could lie 0.2 Eh higher. It now considers only densities whose
-  energy equals the lowest one to within a tenth of the convergence
-  threshold.
-* The search for the final occupations of an open shell no longer rejects
-  all of its own steps. It compared them with the density it leaves out,
-  which is lower until the orbitals are relaxed. On model energies with an
-  open shell this saves about 30 % of all Fock builds.
-* The L-BFGS and conjugate-gradient steps make full use of earlier
-  steps. Between two steps the solver mixes orbitals of equal occupation
-  and can flip their signs, but the stored vectors stayed in the old
-  orbitals, so much of what they told was wrong. On model energies with a
-  strong coupling between the rotations, L-BFGS now takes 4 to 25 times
-  fewer Fock builds and converges in many runs that used to stall.
-    - Conjugate gradients take the curvature along the last step into
-      account, which the Polak-Ribiere formula does only if that step
-      ended at the lowest point. Atoms from Ti to Ni need a third fewer
-      Fock builds with ``ODA + CG``.
-    - A solver that is started again no longer uses what it remembers of
-      the earlier run.
-    - L-BFGS drops earlier steps whose gradient change is almost
-      perpendicular to them. They only added noise to the model.
-* The refinement of partial occupations no longer moves to a maximum or a
-  saddle point of the energy, where orbitals have equal energies but sink
-  as they fill up. It leaves such shells to the optimal-damping step.
-  A correction to the curvature that would make a minimum look like such a
-  point is left out.
-* The model minimisation of the optimal-damping step
-  (``solve_polytope_qp``) reaches the minimum also when the model has no
-  curvature in some or all directions. It stopped early, in the worst
-  case without moving at all, so the step could fail although a vertex it
-  had just evaluated lay lower in energy.
-    - The result no longer depends on the unit of energy. With a large
-      enough curvature the weights could sum to more than one, which
-      gives the reference density a negative weight.
-    - Models that curve downward in some directions are followed to a
-      minimum. The search could run out of iterations on the way if the
-      curvature was large compared to the slope, or stop at a saddle
-      point.
-    - Curvatures that cancel to roundoff count as zero. They could stop
-      the search short of the minimum, more often on processors that fuse
-      multiplications and additions, such as ARM.
-* The occupation refinement moves all particle types in one step. It used
-  to move them one at a time, although moving one spin shifts the orbital
-  energies of the other, so with fractional occupations in both it made
-  little progress and could run out of sweeps. On 334 model systems with
-  two coupled particle types, 87 % now reach the target residual instead
-  of 55 %, in about half the Fock builds. Nothing changes when only one
-  particle type has occupations to refine.
-* The convergence threshold is no longer raised much further than
-  roundoff requires. The noise estimate assumed the largest possible
-  error in every element of the commutator, which made it 6 to 300 times
-  too high for the ``rms`` and ``fro`` error norms in bases with steep
-  functions, and even more for ``1``.
-* ``add_entry`` checks a Fock build before storing it. A build with a
-  NaN or infinite energy or Fock matrix was refused with an exception but
-  stayed in the history, where a caller that caught the exception would
-  go on with it.
-* Changing ``error_norm`` during a run no longer leaves cached density
-  differences measured in the old norm.
-* The A/EDIIS weights are the lowest minimum on the simplex. The search
-  threw away its result and returned the newest density alone if that one
-  had zero weight, could stop at a maximum, and took thousands of
-  iterations on indefinite problems.
-* The curvature update of the occupation refinement can no longer divide
-  by roundoff in single precision.
-* The optimal-damping step considers every filling of a cluster of
-  orbitals with unequal capacities when the particle number is exactly at
-  the tolerance between a partly and a completely filled orbital.
-* The line searches find the extremum of a nearly quadratic cubic fit
-  accurately. One of the two solutions was lost to cancellation, and
-  fits to small energies were mistaken for constants.
-* The line search rejects an orbital rotation in which any block is not
-  finite, instead of sizing the step from the remaining blocks.
-* ``cleanup()`` no longer reads past the end of an empty vector when the
-  orbital history holds a single entry, which segfaulted every SCF that
-  reached it. It assumed at least two entries: it sized its
-  ``density_differences`` vector as ``orbital_history_.size()-1`` -- an
-  unsigned expression that wraps on an empty history -- and then
-  indexed both that vector and the sorted-index vector at 0. The
-  ``idx(0)`` read is the one that crashes, and it is unconditional, so
-  the failure does not depend on the verbosity.
-    - Reachable only without DIIS in the method set, i.e. exactly
-      ``"ODA + CG"`` and ``"ODA + LBFGS"``, which is why the defaults
-      never showed it. The stall exit is not the trigger; it ``break``s
-      before ``cleanup()`` runs. A history falls to one entry in
-      ``cleanup()``'s own erase loop, and the crash comes on the next
-      iteration if the step taken there declines to evaluate any
-      density -- ``add_entry`` appends before judging the energy, so any
-      step that evaluates leaves at least two.
-    - Pruning a history of fewer than two entries is a no-op by
-      definition, so the guard changes no converging calculation.
-      Reported against HelFEM's ``gensap``, where a hydrogen atom with
-      ``--lmax=0 --nelem=3 --method=HF --scfmethods="ODA + CG"`` died at
-      iteration 2 and now converges to -0.4999999941.
-* The orbital rotations treat energies that are equal within the noise
-  more carefully.
-    - With a loose convergence threshold, a step could end at a maximum
-      of the energy.
-    - Augmented Roothaan-Hall steps that improve only the occupations are
-      accepted.
-    - A step that converges the orbital gradient is accepted also if it
-      makes the occupations slightly worse. Runs could stall there.
-* A run that stalls and is then converged by the Aufbau cleanup says so.
-* ``run()`` no longer announces a convergence the Aufbau cleanup has
-  spent. The cleanup is adopted on the energy and says nothing about
-  the commutator, so it can settle the occupations at the cost of the
-  gradient criterion that was met before it ran; the closing message
-  was printed regardless, and a spin-polarised iron atom would report
-  ``Converged to energy -1263.4350147951!`` and then be told by the
-  driver that the SCF had not converged. The message now reports which
-  of the two happened, and names the gradient it settled at against
-  the threshold it missed.
-    - Restoring the veto on the swap is the worse trade and was
-      measured as such -- it is what makes the spin-restricted atom
-      report occupations 0.13 outside the Fermi-level window as
-      converged. What the cleanup buys is worth keeping; the claim
-      about the gradient is what gives.
-
-#### Misc.
--->
-
-
-## v0.5.0 / (Unreleased)
-
-#### New Features
-* Convergence is now judged in occupation space as well as in the
-  orbital gradient. Two diagnostics measure it, both re-evaluated on
-  every read like ``converged``:
-    - ``particle_number_error`` -- the largest ``|sum(n) - N|`` over
-      the particle types. This is an invariant rather than a
-      convergence measure: every step mixes densities that already
-      carry the right particle number, so losing any means something
-      discarded it, and iterating will not bring it back. It is
-      therefore reported but deliberately does not gate convergence,
-      since a solver that cannot finish is worse than one that tells
-      you its answer is off.
-    - ``aufbau_error`` -- the largest occupation sitting above the
-      Fermi level or missing from below it, measured against the
-      Aufbau filling of the current orbital energies. Orbitals inside
-      the Fermi-level degenerate cluster are exempt, that being where
-      fractional occupation is legitimate. This one *is* a convergence
-      measure and bounds convergence through the new
-      ``aufbau_convergence_threshold`` setting (default 1e-6, negative
-      to switch the check off).
-    - The order matters and is why the bound is a separate predicate,
-      ``occupations_converged()``, rather than part of ``converged()``:
-      occupation space is put right by the Aufbau cleanup step, which
-      needs the gradient to have converged first. A single predicate
-      demanding both would block on an error that nothing had yet been
-      allowed to fix -- measured on iron, the Aufbau error sits at
-      5e-6 and never falls until the cleanup runs. ``run()`` therefore
-      orders them gradient, then cleanup, then occupations, and says
-      so at the volume of the iteration line if the occupations are
-      what is holding the SCF open.
-    - Costs nothing on a healthy SCF. On oxygen the Aufbau error is
-      already exactly 0 several iterations before the DIIS error
-      reaches its threshold, and iron converges in the same 431
-      iterations to the same energy with the check on or off.
-* New ``"LCIIS"`` method token implementing the least-squares
-  commutator in the iterative subspace of Li & Yaron, J. Chem.
-  Theory Comput. **12**, 5322 (2016),
-  doi:[10.1021/acs.jctc.6b00666](https://doi.org/10.1021/acs.jctc.6b00666).
-  Where Pulay's CDIIS minimises ``|| sum_i c_i [F_i, D_i] ||_F^2``,
-  LCIIS minimises the commutator between the *predicted* Fock matrix
-  and the *predicted* density,
-  ``|| [sum_i c_i F_i, sum_j c_j D_j] ||_F^2``, which is genuinely
-  quartic in ``c`` and therefore needs the full ``M x M`` grid of
-  mixed commutators ``[F_i, D_j]`` rather than just the diagonal.
-  The quartic is minimised under ``sum_i c_i = 1`` by Newton's
-  method on the Lagrangian, seeded from the CDIIS coefficients.
-    - LCIIS is a variant of the extrapolation step, not a step of
-      its own: the token implies ``"DIIS"``, so it slots into the
-      existing state machine and the A/EDIIS bracketing continues to
-      apply. Use it as ``"LCIIS"``, ``"LCIIS + ODA + CG"``, and so on.
-      Because the two share the one extrapolation step, asking for
-      both (``"DIIS + LCIIS"``) throws rather than silently
-      discarding the DIIS request.
-    - Any failure of the quartic solve -- singular KKT matrix,
-      non-finite iterate, no convergence within the iteration cap, a
-      negative target function -- falls back to the CDIIS
-      coefficients rather than throwing. LCIIS is a convergence
-      accelerator; a bad quartic solve is a reason to take the
-      ordinary DIIS step, not to abort the SCF.
-    - Three new settings: ``lciis_maximum_history`` (default 6),
-      ``lciis_maximum_iterations`` (50) and
-      ``lciis_convergence_threshold`` (1e-10). The history cap is
-      separate from ``maximum_history_length`` because LCIIS holds
-      the whole ``M x M`` commutator grid at once, so its memory
-      grows as ``M^2 * n_basis^2`` and its commutator build as
-      ``M^2`` rather than DIIS's ``M``.
-    - On the oxygen atom with PBE/cc-pVDZ, LCIIS reaches the same
-      energies as DIIS in fewer iterations (7 vs 9 at M=1, 8 vs 9 at
-      M=3).
-* ``atomtest`` gained a ``--methods`` flag that overrides the
-  driver's default method mix, so any token combination can be
-  exercised from the command line.
-* ``atomtest`` can now fail. It gained ``--reference-energy`` with
-  ``--energy-tolerance``, ``--max-fermi-level-error``, and a check
-  that the SCF converged at all; any of them failing exits non-zero.
-  Until now the regression tests asserted only that the driver did
-  not crash, so a run could converge to the wrong answer, or not
-  converge, and still be recorded as a pass. The two oxygen tests
-  now carry reference energies.
-* Two transition-metal regression tests, iron at M = 5 and at M = 0,
-  the latter spin-restricted so that the valence is shared
-  fractionally between the 4s and 3d shells. They run without DIIS,
-  the extrapolation otherwise converging these cases on its own and
-  leaving the orbital-rotation step barely exercised, and take three
-  to five minutes each.
-    - They are only assertable now. Before the occupations were held
-      to their stationarity conditions the same command reproducibly
-      gave two answers 2e-6 Eh apart, both reporting convergence, so
-      there was no stable energy to compare against.
-    - Each bounds the occupation stationarity residual as well as the
-      energy, which is the check that matters here: the two answers
-      the M = 5 case used to give differ by 2e-6 Eh, so an energy
-      tolerance loose enough to be robust would have accepted either.
-      The residuals differed by a factor of two and say plainly which
-      one is converged.
-    - The bounds are what the cases reach rather than round numbers.
-      M = 5 settles at a residual of 2e-7 to 8e-7 and is held to
-      1e-5; M = 0 stalls at 3e-6, an occupation there sitting against
-      a bound where the equality condition no longer applies, and is
-      held to 1e-4.
-* New ``"ARH"`` method token implementing the augmented Roothaan-Hall
-  step of Høst, Olsen, Jansík, Thøgersen, Jørgensen and Helgaker,
-  J. Chem. Phys. **128**, 124106 (2008),
-  doi:[10.1063/1.2884588](https://doi.org/10.1063/1.2884588),
-  generalised to several particle types following Feldmann, Baiardi
-  and Reiher, J. Chem. Theory Comput. **19**, 856 (2023),
-  doi:[10.1021/acs.jctc.2c01035](https://doi.org/10.1021/acs.jctc.2c01035).
-  ARH is a third way of taking the orbital-rotation step, alongside
-  ``"CG"`` and ``"LBFGS"``, and like them exactly one may be
-  requested.
-    - The Hessian model is exact on the directions the density
-      history spans and equal to the Roothaan-Hall diagonal on the
-      orthogonal complement. That split is the point: the RH diagonal
-      is accurate *except* between near-degenerate orbitals, and the
-      density-difference history spans primarily those directions, so
-      the subspace made exact is the subspace where the diagonal is
-      worst.
-    - The curvature comes from the quasi-Newton condition
-      ``H (D_i - D_0) = 2 (F_i - F_0)``, read off matrices the
-      history already holds: no additional Fock builds, and a
-      rejected trial step still leaves its pair behind as free
-      curvature. Exact for Hartree-Fock, where ``F`` is linear in
-      ``D``; approximate for Kohn-Sham, with the line search
-      absorbing the difference.
-    - The two pieces of the Hessian add rather than replace. The
-      energy Hessian in the rotation parameters is
-      ``tr(dD/dx_a . dF/dD . dD/dx_b) + tr(F . d2D/dx_a dx_b)``, and
-      the quasi-Newton condition measures only the first: a Fock
-      difference reports how the density-space gradient responded and
-      says nothing about the curvature of the parametrisation itself.
-      The second piece is the Roothaan-Hall diagonal, exactly -- along
-      one rotation a one-electron energy is
-      ``const + (n_j - n_i)(eps_i - eps_j) sin^2 x``.
-    - Solved by the Woodbury identity: one diagonal division, two
-      ``n_par x 2k`` products and a ``2k x 2k`` solve, with no Krylov
-      loop and nothing of the size of a Fock build. With an empty
-      subspace it reduces exactly to the existing preconditioned
-      steepest-descent direction, so it is a refinement of that step
-      rather than a replacement for it.
-    - The subspace is joint over particle types and symmetry blocks
-      rather than one per particle. The Fock matrix of one particle
-      type responds linearly to the density of every other, so the
-      curvature coupling them exists only in the joint space -- one
-      subspace, one level shift, one line search.
-    - Carries no state between calls, the curvature being rebuilt from
-      the orbital history each step. A history entry another method
-      contributed counts as much as one the rotation step made, and
-      nothing needs invalidating when an ODA or extrapolation step
-      relocates the iterate.
-    - Entries taken at different occupations count too, which on the
-      ODA path is most of them. The curvature pairs carry occupation
-      coordinates alongside the rotation ones: writing
-      ``D = C n C^dag``, an occupation change is diagonal in the
-      reference MO basis and a rotation is off-diagonal, so the two
-      read off disjoint parts of the very same matrices -- the
-      displacement is the diagonal of the density difference and the
-      paired gradient change the diagonal of the Fock difference, the
-      derivative of the energy with respect to an occupation being
-      that orbital's energy (Janak), which is what the ODA occupation
-      gradient already uses. Nothing new is computed.
-    - Those coordinates are what make a pair *consistent* when the
-      occupations moved. A Fock difference responds to the whole move,
-      so pairing it with a displacement that described only the
-      rotation would charge occupation-driven curvature to rotation
-      directions. The check on the relative normalisation is that the
-      extended inner product reproduces the density-space one,
-      ``s . y = tr(dD dF)``, with off-diagonal pairs counted twice and
-      the diagonal once -- which is where the factor of 2 on the
-      rotation coordinates comes from. The test verifies this to
-      round-off.
-    - The step itself is still taken in the rotation coordinates
-      alone: the model is orthonormalised and the secant imposed in
-      the extended space, then restricted to the rotation rows of
-      ``Q`` and ``W``, leaving ``B`` -- built from the full inner
-      products, and so carrying what the occupation coordinates
-      contributed -- alone. Occupations remain ODA's to move.
-    - What this recovers is large. On iron at M = 5 with
-      ``"ODA + ARH"``, the calls that found no usable curvature at all
-      fall from 29 to 7, and the typical subspace goes from two
-      directions to the full nine the history holds.
-    - The occupation and rotation coordinates are measured in one
-      Euclidean metric when the directions are orthonormalised, so
-      their relative scale decides which combinations of history
-      entries form the basis the model is fitted in. This is not a
-      free choice: sweeping a fixed weight over four decades moves
-      oxygen's Fock count by up to a factor of two, and the best fixed
-      value is system-dependent -- 0.1 is the best constant on oxygen
-      and among the worst on iron (317 Fock builds against 241 at 1).
-    - So the scale is fitted per call from the curvature the pairs
-      themselves report. For a block of coordinates,
-      ``c = sum_i s_i . y_i / sum_i |s_i|^2`` is its average curvature
-      in energy per squared displacement, and scaling the occupation
-      coordinates by ``sqrt(c_occupation / c_rotation)`` leaves both
-      blocks at the same average curvature, so the singular values
-      being compared measure the same thing. It is a change of
-      coordinates rather than a reweighting -- displacement multiplied,
-      paired gradient change divided -- so ``s . y = tr(dD dF)`` and
-      the rotation-rotation block the step is taken in are both
-      untouched. It falls back to leaving the coordinates alone when
-      either block reports non-positive curvature.
-    - Measured against the best fixed weight, on ``"ODA + ARH"``:
-      iron 202 Fock builds against 241, chromium at M = 7 45 against
-      48, krypton 30 against 33, oxygen 24 against 21 at M = 1 and 26
-      against 23 at M = 3. It wins on the three hard cases, by 39
-      builds on iron, and costs three on each oxygen. The setting
-      ``arh_occupation_scale`` pins the weight to a positive value
-      instead, which is what the sweep used.
-    - The displacement and the gradient change are weighted by the
-      occupation differences of the *entry*, not of the reference.
-      Writing ``U = C_0^dag C_i = exp(kappa)``, the density difference
-      in the reference MO basis is ``(U n_i U^dag)_ij ~ kappa_ij
-      (n_i,j - n_i,i)`` off the diagonal, and in the reference chart
-      the derivative at the displaced point is
-      ``tr(F_i . C_0 [T_a, n_i] C_0^dag)``: both carry the entry's
-      occupations. Using the reference's instead scales every rotation
-      coordinate by the ratio of the two, an error that does not
-      vanish as the step shrinks -- measured at 90%, flat in the step
-      length, against an error linear in it for the entry's. The two
-      agree whenever the occupations do, which is why this only
-      matters once entries taken at different occupations are
-      admitted.
-    - Note that ``s . y = tr(dD dF)`` consequently holds only at fixed
-      occupations. It is a pairing in density space; the quasi-Newton
-      condition needs the one in the chart the model works in, and the
-      two coincide exactly while the map between them is the identity.
-      The test checks the identity at fixed occupations and the
-      displacement against a known ``kappa`` when they move.
-    - Two new settings: ``arh_subspace_threshold`` (default 1e-6), the
-      relative singular-value cutoff below which a history direction
-      is dropped, and ``arh_occupation_scale`` (default 0, meaning
-      fitted as above).
-    - ``atomtest`` gained a ``--set key=value[,key=value]`` flag that
-      applies arbitrary solver settings, dispatching on the type the
-      solver's own catalog reports. Unknown keys throw, so a typo in a
-      benchmark sweep fails loudly rather than silently measuring the
-      default.
-    - Measured on the DIIS-free path, where the rotation step does the
-      optimising rather than assisting an extrapolation. Oxygen with
-      PBE/cc-pVDZ converges in 21 Fock builds against 27 for both CG
-      and L-BFGS at M = 1, and 23 against 50 and 61 at M = 3. Iron at
-      M = 5, the case the occupation coordinates were built for, takes
-      241 against 564 for both -- a factor of 2.3, and 315 with the
-      rotation-only pairs, so a quarter of that gain is the occupation
-      coordinates alone. Within the DIIS mixes the counts are equal or
-      a few lower, the extrapolation having already done most of the
-      work.
-    - Krypton is the interesting case: ``"ODA + LBFGS"`` reaches the
-      converged energy there but never satisfies the gradient
-      criterion, its line search stalling with the DIIS error at
-      3.0e-6 because every trial raises the energy by around 1e-10 --
-      the energy signal has gone below the arithmetic noise while the
-      gradient is still above threshold. ``"ODA + ARH"`` converges in
-      31 Fock builds, taking the error from 4.0e-6 to 2.9e-7 on a step
-      worth 1e-10 in energy. Curvature is what is left to steer by
-      once the energy differences are noise.
-
-#### Breaking Changes
-* The default method mix is now ``"DIIS + ODA + LBFGS"`` rather than
-  ``"DIIS + ODA + CG"``: the orbital-rotation step is taken by L-BFGS
-  instead of preconditioned PR+ CG. Callers that relied on the old
-  default can ask for it explicitly with
-  ``set("methods", "DIIS + ODA + CG")``. The Armadillo shim's
-  ``run()`` default argument and the Python binding's documented
-  default follow suit.
-* Requesting two methods that occupy the same slot now throws
-  instead of silently resolving to one of them. This affects
-  ``"CG + LBFGS"``, which previously ran L-BFGS and quietly ignored
-  the ``CG`` request -- the two are alternative implementations of
-  the single orbital-rotation step, not steps that can both run.
-  The new ``"DIIS + LCIIS"`` combination is rejected for the same
-  reason. Method strings naming only one of each pair are
-  unaffected.
-
-#### Enhancements
 * Each setting is now a single self-describing object. An option used
   to be named in three places -- the ``options()`` catalog and one
   branch each in the ``set_*`` and ``get_*`` if-else chains -- so 31
@@ -989,33 +910,6 @@
       if-else chains.
     - Setting a read-only diagnostic now reports it as read-only
       rather than as an unknown key.
-* ODA now tries a "collapsed" polytope first: when the full
-  skeleton enumeration would exceed ``n_particle_types``, each
-  particle's skeleton set is replaced by its arithmetic mean --
-  one smudged skeleton per particle, one lambda per particle.
-  ``npars`` drops from the pathological "high-symmetry guess"
-  case (e.g. 28 dimensions in the trace that motivated it) down
-  to a handful, cutting vertex evaluations by an order of
-  magnitude. If the collapsed pass fails to descend, the full
-  skeleton set retries transparently -- trust-region refits and
-  everything else apply only to the fallback path. Extra benefit:
-  the smudged density has support in every degenerate orbital, so
-  the SCF can't collapse onto a symmetry-broken saddle from the
-  first-iteration guess.
-* Convergence-time full-polytope check. When ``run()`` sees
-  ``converged() == true``, ODA is allowed, and the last ODA step
-  used the collapsed skeleton set, it invokes
-  ``optimal_damping_step(force_full=true)`` before breaking the
-  SCF loop. That confirms the converged iterate is stationary in
-  the full skeleton set and not just in the collapsed one;
-  sub-noise descents (below
-  ``0.1 * max(convergence_threshold, K * noise_floor)``, the same
-  tolerance the trust-region refit loop uses) are rejected so an
-  already-converged SCF doesn't churn at the arithmetic floor.
-  After a genuine descent the state machine picks the same
-  ``{OrbitalRotation, DIIS, ODA}`` preference the normal post-ODA
-  transition uses, so the next step relaxes at the new
-  occupations before revisiting DIIS.
 * The per-iteration orbital-occupations block in the verbose SCF
   trace now prints before the ``converged()`` check, so the
   occupations at the final iterate reach the log.
@@ -1150,95 +1044,137 @@
   bit. Measured 1.7x to 5.9x faster over block sizes 20 to 800.
   Per orbital-rotation step this runs once, next to the exponential
   above.
-
-#### New Features (continued)
-* Route all library log output through a caller-installable
-  callback. `SCFSolver::logger(std::function<void(int level, const
-  std::string & msg)>)` registers a sink; the library builds each
-  formatted message via `vsnprintf` and either hands it to the sink
-  (when set) or writes it to stdout (the pre-callback default). The
-  `level` argument is the minimum ``verbosity`` at which the
-  message would print, so callers can route different severities to
-  different destinations. Python bindings expose it as
-  `solver.logger(callback)` / `solver.logger(None)` /
-  `solver.has_logger()`.
-* Every `printf` call in `openorbitaloptimizer/scfsolver.hpp`
-  (60 sites, excluding commented-out debug prints) migrated to
-  `log_(level, fmt, ...)`. Every `std::cout << ...` matrix / vector
-  dump (12 live sites) migrated to `log_stream_(level) << ...`,
-  an ostream-style companion proxy that RAII-flushes into the same
-  sink. The internal levels reflect the pre-existing
-  `if(verbosity_ >= N)` gates; unconditional diagnostic warnings
-  and the print_history dump use level 0.
-
-
-#### Breaking Changes
-* The per-option typed getters and setters on `SCFSolver` have been
-  removed. Use the string-keyed façade instead:
-  `solver.set(key, value)`, `solver.get_real / get_int /
-  get_string(key)`, `SCFSolver::options()`. The Armadillo compatibility
-  shim keeps its typed forwarders and now routes them through the
-  façade.
-* `SCFSolver::run()` no longer takes a method-mix argument; it
-  consumes the `methods` setting, which is normalised to canonical
-  uppercase on `set()`. Migrate `solver.run("ODA + CG")` to
-  `solver.set("methods", "ODA + CG"); solver.run()`.
-* Python bindings dropped the per-option typed methods (`verbosity`,
-  `convergence_threshold`, `maximum_iterations`, ...). Use
-  `solver.set(key, value)` or the attribute-style
-  `solver.settings.<key> = value`. `SCFSolver` and `OptionInfo` are
-  now importable from the `openorbital` package top level.
-
-#### New Features
-* SCF convergence threshold is now clamped to an arithmetic-precision
-  floor: the effective threshold is
-  `max(convergence_threshold, K * noise_floor)`, where `noise_floor`
-  is a per-run estimate of the roundoff floor of the DIIS residual
-  `C^dagger [F, P] C` frozen from the initial Fock. `K` defaults to
-  10 and is tunable via `noise_safety_factor`. `__float128` runs are
-  unaffected because their epsilon is tiny; the clamp mainly rescues
-  low-precision runs from spinning below what the arithmetic can
-  resolve. Callback-driven convergence
-  (`callback_convergence_function`) is untouched.
-* Introduce a string-keyed settings façade on `SCFSolver`:
-  `set(key, value)`, `get_real/get_int/get_string(key)`, and a
-  static `options()` catalog listing every knob and read-only
-  diagnostic with its type and one-line description. Downstream
-  callers now only need to know this triple to reach any setting,
-  making JSON/dict-shaped configuration pipe-throughs trivial.
-* Add `openorbital.Settings`: an attribute-style proxy that dispatches
-  through the C++ catalog, so
-  `solver.settings.convergence_threshold = 1e-9` is equivalent to
-  `solver.set("convergence_threshold", 1e-9)` with the same catalog
-  validation, `dir()` completion, and read-only diagnostic guards.
-* Add `SCFSolver::print_settings()` which dumps every catalog entry
-  with its current value. Read-only diagnostics that aren't yet
-  computable (e.g. `converged` before the first `initialize_with_*`)
-  print as `n/a` instead of throwing. Python bindings expose it as
-  `solver.print_settings()` and the same output backs
-  `str(solver.settings)`.
-* Add `SCFSolver::citation()` and `SCFSolver::print_citation()` so
-  downstream drivers can echo the canonical reference (Lehtola &
-  Burns, J. Phys. Chem. A **129**, 5651 (2025);
-  doi:10.1021/acs.jpca.5c02110) without hardcoding it, and add a
-  `CITATION.cff` at the repository root so GitHub's "Cite this
-  repository" button and citation-tracking tools resolve it
-  automatically.
-* The three PySCF drivers grew an `options=None` dict argument on
-  `kernel()`; entries are forwarded via `solver.set(key, value)`
-  before the run.
-
-#### Enhancements
 * `L-BFGS` history depth is now controlled by the shared
   `maximum_history_length` setting; the private
   `lbfgs_history_size_` knob has been folded away.
 * `brute_force_search_for_lowest_configuration` now saves and
   restores `verbosity` and `frozen_occupations`, so calling it no
   longer permanently silences and thaws the parent solver.
-* Removed the deprecated `run_optimal_damping()` alias on the
-  Armadillo compatibility shim.
 
 #### Bug Fixes
+* Open shells whose orbitals share particles unequally converge more
+  reliably. After a damping step the solver takes one orbital rotation for
+  each pair of nearly degenerate orbitals with different occupations. It
+  counted one for the whole shell. On such model energies, 107 of 108 runs
+  now converge with ``ODA + LBFGS`` instead of 35, in half the Fock
+  builds. Complex orbitals get two rotations for each pair, one for either
+  part of the mixing. Shells of more than five orbitals still get a single
+  rotation, since they need the iterations for the damping steps.
+* The optimal-damping step learns from trials that fail. It modelled the
+  energy on whole-number fillings, which can be far off, and shortened
+  the same step until it gave up. The run could then stall with some
+  1e-5 particles left in high orbitals. The slopes found by the trials
+  now correct the model. On model energies that are far from quadratic,
+  all runs converge, with ``DIIS + ODA + LBFGS`` in an eighth of the Fock
+  builds. Nothing changes for energies that are exactly quadratic.
+  Once a step has gained most of what it can, it stops trying after a
+  failure. In large systems far from convergence the next orbital
+  rotation gains far more.
+* A run in which every method has failed no longer ends at a much higher
+  energy. It moved to the density with the smallest gradient it had seen,
+  which could lie 0.2 Eh higher. It now considers only densities whose
+  energy equals the lowest one to within a tenth of the convergence
+  threshold.
+* The search for the final occupations of an open shell no longer rejects
+  all of its own steps. It compared them with the density it leaves out,
+  which is lower until the orbitals are relaxed. On model energies with an
+  open shell this saves about 30 % of all Fock builds.
+* The L-BFGS and conjugate-gradient steps make full use of earlier
+  steps. Between two steps the solver mixes orbitals of equal occupation
+  and can flip their signs, but the stored vectors stayed in the old
+  orbitals, so much of what they told was wrong. On model energies with a
+  strong coupling between the rotations, L-BFGS now takes 4 to 25 times
+  fewer Fock builds and converges in many runs that used to stall.
+    - Conjugate gradients take the curvature along the last step into
+      account, which the Polak-Ribiere formula does only if that step
+      ended at the lowest point. Atoms from Ti to Ni need a third fewer
+      Fock builds with ``ODA + CG``.
+    - A solver that is started again no longer uses what it remembers of
+      the earlier run.
+    - L-BFGS drops earlier steps whose gradient change is almost
+      perpendicular to them. They only added noise to the model.
+* The refinement of partial occupations no longer moves to a maximum or a
+  saddle point of the energy, where orbitals have equal energies but sink
+  as they fill up. It leaves such shells to the optimal-damping step.
+  A correction to the curvature that would make a minimum look like such a
+  point is left out.
+* The model minimisation of the optimal-damping step
+  (``solve_polytope_qp``) reaches the minimum also when the model has no
+  curvature in some or all directions. It stopped early, in the worst
+  case without moving at all, so the step could fail although a vertex it
+  had just evaluated lay lower in energy.
+    - The result no longer depends on the unit of energy. With a large
+      enough curvature the weights could sum to more than one, which
+      gives the reference density a negative weight.
+    - Models that curve downward in some directions are followed to a
+      minimum. The search could run out of iterations on the way if the
+      curvature was large compared to the slope, or stop at a saddle
+      point.
+    - Curvatures that cancel to roundoff count as zero. They could stop
+      the search short of the minimum, more often on processors that fuse
+      multiplications and additions, such as ARM.
+* The occupation refinement moves all particle types in one step. It used
+  to move them one at a time, although moving one spin shifts the orbital
+  energies of the other, so with fractional occupations in both it made
+  little progress and could run out of sweeps. On 334 model systems with
+  two coupled particle types, 87 % now reach the target residual instead
+  of 55 %, in about half the Fock builds. Nothing changes when only one
+  particle type has occupations to refine.
+* The convergence threshold is no longer raised much further than
+  roundoff requires. The noise estimate assumed the largest possible
+  error in every element of the commutator, which made it 6 to 300 times
+  too high for the ``rms`` and ``fro`` error norms in bases with steep
+  functions, and even more for ``1``.
+* ``add_entry`` checks a Fock build before storing it. A build with a
+  NaN or infinite energy or Fock matrix was refused with an exception but
+  stayed in the history, where a caller that caught the exception would
+  go on with it.
+* Changing ``error_norm`` during a run no longer leaves cached density
+  differences measured in the old norm.
+* The A/EDIIS weights are the lowest minimum on the simplex. The search
+  threw away its result and returned the newest density alone if that one
+  had zero weight, could stop at a maximum, and took thousands of
+  iterations on indefinite problems.
+* The curvature update of the occupation refinement can no longer divide
+  by roundoff in single precision.
+* The optimal-damping step considers every filling of a cluster of
+  orbitals with unequal capacities when the particle number is exactly at
+  the tolerance between a partly and a completely filled orbital.
+* The line searches find the extremum of a nearly quadratic cubic fit
+  accurately. One of the two solutions was lost to cancellation, and
+  fits to small energies were mistaken for constants.
+* The line search rejects an orbital rotation in which any block is not
+  finite, instead of sizing the step from the remaining blocks.
+* ``cleanup()`` no longer reads past the end of an empty vector when the
+  orbital history holds a single entry, which segfaulted every SCF that
+  reached it. It assumed at least two entries: it sized its
+  ``density_differences`` vector as ``orbital_history_.size()-1`` -- an
+  unsigned expression that wraps on an empty history -- and then
+  indexed both that vector and the sorted-index vector at 0. The
+  ``idx(0)`` read is the one that crashes, and it is unconditional, so
+  the failure does not depend on the verbosity.
+    - Reachable only without DIIS in the method set, i.e. exactly
+      ``"ODA + CG"`` and ``"ODA + LBFGS"``, which is why the defaults
+      never showed it. The stall exit is not the trigger; it ``break``s
+      before ``cleanup()`` runs. A history falls to one entry in
+      ``cleanup()``'s own erase loop, and the crash comes on the next
+      iteration if the step taken there declines to evaluate any
+      density -- ``add_entry`` appends before judging the energy, so any
+      step that evaluates leaves at least two.
+    - Pruning a history of fewer than two entries is a no-op by
+      definition, so the guard changes no converging calculation.
+      Reported against HelFEM's ``gensap``, where a hydrogen atom with
+      ``--lmax=0 --nelem=3 --method=HF --scfmethods="ODA + CG"`` died at
+      iteration 2 and now converges to -0.4999999941.
+* The orbital rotations treat energies that are equal within the noise
+  more carefully.
+    - With a loose convergence threshold, a step could end at a maximum
+      of the energy.
+    - Augmented Roothaan-Hall steps that improve only the occupations are
+      accepted.
+    - A step that converges the orbital gradient is accepted also if it
+      makes the occupations slightly worse. Runs could stall there.
+* A run that stalls and is then converged by the Aufbau cleanup says so.
 * The Aufbau cleanup is no longer rejected on atoms with a fractionally
   occupied Fermi level. It swapped the occupation vector but judged it
   on orbitals that were relaxed for the *old* occupations, so it lost
@@ -1435,11 +1371,8 @@
       triggers only on occupations negative enough to mean a
       genuinely corrupt density, and the thresholds still tighten
       automatically in ``__float128``.
-* ``initialize_with_orbitals`` now resets ``last_oda_via_collapsed_``
-  and ``last_polytope_dimension_`` along with the rest of the
-  per-run state. Left set from an earlier run on the same solver,
-  the former made the convergence-time full-polytope check fire on
-  a run that never took a collapsed ODA step.
+* ``initialize_with_orbitals`` now resets ``last_polytope_dimension``
+  along with the rest of the per-run state.
 * The degenerate-cluster walk had two implementations with opposite
   boundaries: the ODA skeleton enumeration included an orbital
   exactly one threshold away from the cluster start, the
