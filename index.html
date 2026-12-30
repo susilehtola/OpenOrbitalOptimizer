@@ -1164,7 +1164,8 @@ Grassmann and Stiefel manifolds are possibly forthcoming. However,
 direct minimization can already be more readily undertaken with the
 second-order implementations in the
 <a href="https://github.com/eriksen-lab/opentrustregion">OpenTrustRegion</a>
-library, which does require</p>
+library, which does require second derivatives of the energy, as
+products of the Hessian with trial vectors.</p>
 <p>The library is open source, licensed under the permissive Mozilla
 Public License 2.0.</p>
 <h2 id="usage">Usage</h2>
@@ -1186,15 +1187,16 @@ arbitrary number of particle types, and it can solve both real-valued
 and complex-valued self-consistent field equations. The library does
 not know anything about the problem it is solving; this is defined by
 the user. The library employs
-<a href="https://arma.sourceforge.net/">Armadillo</a> for linear algebra in C++, and
+<a href="https://eigen.tuxfamily.org/">Eigen</a> for linear algebra in C++, and
 is templated as</p>
 <pre><code>  template&lt;typename Torb, typename Tbase&gt; class SCFSolver;
 </code></pre>
 <p><code>Torb</code> is the datatype for the orbitals, while <code>Tbase</code> is the datatype
 for the orbital energies and occupations.  The template arguments
 <code>&lt;double, double&gt;</code> request the library to be instantiated with
-<code>arma::Mat&lt;double&gt;</code> for the orbitals, and <code>arma::Col&lt;double&gt;</code> for the
-orbital energies. Since the Fock matrix is Hermitian, the orbital
+<code>Matrix&lt;double&gt;</code> for the orbitals, and <code>Vector&lt;double&gt;</code> for the
+orbital energies; these are column-major dense Eigen types defined in
+<code>openorbitaloptimizer/types.hpp</code>. Since the Fock matrix is Hermitian, the orbital
 energy datatype should always be real. Valid choices for the template
 types are therefore <code>&lt;float, float&gt;</code> or <code>&lt;double, double&gt;</code> for
 single-precision or double-precision orbitals, and
@@ -1203,13 +1205,14 @@ single-precision or double-precision complex-orbitals.</p>
 <p>A minimal example of using the library is as follows:</p>
 <pre><code class="language-c++">OpenOrbitalOptimizer::SCFSolver&lt;double, double&gt; scfsolver(number_of_blocks_per_particle_type, maximum_occupations, number_of_particles, fock_builder, block_descriptions);
 
-scfsolver.convergence_threshold(maximum_diis_error);
+scfsolver.set(&quot;convergence_threshold&quot;, maximum_diis_error);
 // set convergence threshold for orbital gradient
 
 scfsolver.callback_function(callback_function);
-// set a custom callback function, used to customize the printout of the library
+// optional: receives a std::map of the iteration number, energy, orbital gradient, etc. at every step.
+// The printout is controlled with scfsolver.set(&quot;verbosity&quot;, 0) and redirected with scfsolver.logger(sink)
 
-scfsolver.initialize_with_fock_matrix(guess_fock_matrix);
+scfsolver.initialize_with_fock(guess_fock_matrix);
 // initializes the orbitals and occupations by diagonalizing the given guess for the Fock matrix
 
 // scfsolver.initialize_with_orbitals(guess_orbitals, guess_orbital_occupations);
@@ -1219,21 +1222,23 @@ scfsolver.run();
 // runs the solver
 </code></pre>
 <p>The arguments to the constructor are as follows
-* <code>number_of_blocks_per_particle_type</code> is an unsigned integer vector (<code>arma::uvec</code>) specifying the number of symmetry blocks for each particle. The number of elements specifies the number of particle types <code>Ntypes</code>, and the sum of the elements specifies the total number of symmetry blocks <code>Nblocks</code>.
+* <code>number_of_blocks_per_particle_type</code> is an integer vector (<code>IndexVector</code>) specifying the number of symmetry blocks for each particle. The number of elements specifies the number of particle types <code>Ntypes</code>, and the sum of the elements specifies the total number of symmetry blocks <code>Nblocks</code>.
 * <code>maximum_occupations</code> is a floating-point vector of the orbital energy datatype of length <code>Nblocks</code>. The elements specify the maximum occupation per orbital in each symmetry block.
 * <code>number_of_particles</code> is a floating-point vector of the orbital energy datatype of length <code>Ntypes</code>. The elements specify the number of particles of each type.
 * <code>fock_builder</code> is a function that takes in a <code>DensityMatrix</code>, which is an alias for <code>std::pair&lt;Orbitals&lt;Torb&gt;,OrbitalOccupations&lt;Tbase&gt;&gt;</code>: this is a pair of a vector of orbital coefficient matrices, and a vector of orbital occupation vectors. The function returns a <code>std::pair</code> of the total energy (<code>Tbase</code>) and a vector of Fock matrices for each block.
 * <code>block_descriptions</code> is a <code>std::vector</code> of <code>std::string</code> that contains human-readable descriptions of the blocks.</p>
 <p>To use the library, you basically only need to write the Fock build function. For a non-trivial example, see the test code for <a href="https://github.com/susilehtola/OpenOrbitalOptimizer/blob/e4d54d016ded33fc2ff97e353fc9047d32f34316/tests/atomtest.cpp#L472">spin-restricted</a> and <a href="https://github.com/susilehtola/OpenOrbitalOptimizer/blob/e4d54d016ded33fc2ff97e353fc9047d32f34316/tests/atomtest.cpp#L610">spin-unrestricted</a> atoms using spherically symmetric orbitals and orbital occupations, as in <a href="https://doi.org/10.1103/PhysRevA.101.012516">Phys. Rev. A 101, 012516 (2020)</a> and <a href="https://doi.org/10.1021/acs.jctc.3c00183">J. Chem. Theory Comput. 19, 2502 (2023)</a>.
-In these examples, the <code>s</code>, <code>p</code>, <code>d</code>, and <code>f</code> orbitals are all treated equivalently, and the SCF problem splits into coupled radial subproblems. Each <code>s</code>, <code>p</code>, <code>d</code>, and <code>f</code> orbital fits 2, 6, 10, and 14 (1, 3, 5, and 7) electrons in spin-unrestricted (spin-unrestricted) mode.</p>
+In these examples, the <code>s</code>, <code>p</code>, <code>d</code>, and <code>f</code> orbitals are all treated equivalently, and the SCF problem splits into coupled radial subproblems. Each <code>s</code>, <code>p</code>, <code>d</code>, and <code>f</code> orbital fits 2, 6, 10, and 14 (1, 3, 5, and 7) electrons in spin-restricted (spin-unrestricted) mode.</p>
 <p>For another example, see <a href="https://github.com/susilehtola/erkale/blob/141d6ffe458534d5babbcecd1c2d72c4ca9f07d4/src/contrib/neo.cpp#L470">the implementation of the nuclear-electronic orbital method in the ERKALE code</a>, which was used in the article describing OpenOrbitalOptimizer.</p>
 <h2 id="dependencies">Dependencies</h2>
 <h4 id="header-only-library">header-only library</h4>
 <ul>
-<li><a href="https://gitlab.com/conradsnicta/armadillo-code">Armadillo</a></li>
+<li><a href="https://eigen.tuxfamily.org/">Eigen</a></li>
+<li><a href="https://gitlab.com/conradsnicta/armadillo-code">Armadillo</a>, only for the optional interface with Armadillo types in <code>openorbitaloptimizer/armadillo_compat.hpp</code></li>
 </ul>
 <h4 id="testing">testing</h4>
 <ul>
+<li><a href="https://gitlab.com/conradsnicta/armadillo-code">Armadillo</a></li>
 <li><a href="https://gitlab.com/libxc/libxc">Libxc</a></li>
 <li><a href="https://github.com/wavefunction91/IntegratorXX">IntegratorXX</a></li>
 <li><a href="https://github.com/nlohmann/json">nlohmann-JSON</a></li>

@@ -140,7 +140,7 @@ Opt-in compatibility shim that exposes the pre-Eigen public API:
 [**OpenOrbitalOptimizer::Armadillo::SCFSolver&lt;Torb, Tbase&gt;**](classOpenOrbitalOptimizer_1_1Armadillo_1_1SCFSolver.md)
 
 
-with all containers Armadillo-typed (arma::Mat, arma::Col, arma::uvec, etc.). Internally wraps the new Eigen-based [**OpenOrbitalOptimizer::SCFSolver&lt;Tbase, IsComplex&gt;**](classOpenOrbitalOptimizer_1_1SCFSolver.md), with Armadillo&lt;-&gt; Eigen conversion at the [**SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md) boundary. The conversions are memcpy-cost (column-major to column-major) and the Fock-builder callback is bridged transparently.
+with all containers Armadillo-typed (arma::Mat, arma::Col, arma::uvec, etc.). Internally wraps the new Eigen-based [**OpenOrbitalOptimizer::SCFSolver&lt;Torb, Tbase&gt;**](classOpenOrbitalOptimizer_1_1SCFSolver.md), with Armadillo&lt;-&gt; Eigen conversion at the [**SCFSolver**](classOpenOrbitalOptimizer_1_1SCFSolver.md) boundary. The conversions are memcpy-cost (column-major to column-major) and the Fock-builder callback is bridged transparently.
 
 
 Including this header pulls in &lt;armadillo&gt;. The core library itself remains Armadillo-free; only consumers who include this header pay the Armadillo dependency. Only the four legacy scalar pairs are supported: (float,float), (double,double), (std::complex&lt;float&gt;,float), (std::complex&lt;double&gt;,double). 

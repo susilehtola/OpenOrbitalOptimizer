@@ -975,17 +975,6 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#new-features" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        New Features
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#breaking-changes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -997,40 +986,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#enhancements" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Enhancements
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#new-features-continued" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        New Features (continued)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#breaking-changes_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Breaking Changes
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#new-features_1" class="md-nav__link">
+  <a href="#new-features" class="md-nav__link">
     <span class="md-ellipsis">
       
         New Features
@@ -1041,7 +997,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#enhancements_1" class="md-nav__link">
+  <a href="#enhancements" class="md-nav__link">
     <span class="md-ellipsis">
       
         Enhancements
@@ -1091,7 +1047,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#breaking-changes_2" class="md-nav__link">
+  <a href="#breaking-changes_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Breaking Changes
@@ -1102,7 +1058,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#new-features_2" class="md-nav__link">
+  <a href="#new-features_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         New Features
@@ -1113,7 +1069,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#enhancements_2" class="md-nav__link">
+  <a href="#enhancements_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Enhancements
@@ -1152,7 +1108,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#breaking-changes_3" class="md-nav__link">
+  <a href="#breaking-changes_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Breaking Changes
@@ -1163,7 +1119,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#new-features_3" class="md-nav__link">
+  <a href="#new-features_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         New Features
@@ -1174,7 +1130,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#enhancements_3" class="md-nav__link">
+  <a href="#enhancements_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Enhancements
@@ -1224,7 +1180,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#breaking-changes_4" class="md-nav__link">
+  <a href="#breaking-changes_3" class="md-nav__link">
     <span class="md-ellipsis">
       
         Breaking Changes
@@ -1235,7 +1191,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#new-features_4" class="md-nav__link">
+  <a href="#new-features_3" class="md-nav__link">
     <span class="md-ellipsis">
       
         New Features
@@ -1246,7 +1202,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#enhancements_4" class="md-nav__link">
+  <a href="#enhancements_3" class="md-nav__link">
     <span class="md-ellipsis">
       
         Enhancements
@@ -1296,7 +1252,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#new-features_5" class="md-nav__link">
+  <a href="#new-features_4" class="md-nav__link">
     <span class="md-ellipsis">
       
         New Features
@@ -1333,684 +1289,65 @@
 ## vX.Y.0 / YYYY-MM-DD (Unreleased)
 
 #### Breaking Changes
-* Building the library or its tests needs CMake 3.21. An installed copy
-  can still be used from older versions.
 
 #### New Features
-* ``optimal_damping_maximum_fillings`` sets how many ways of filling the
-  degenerate orbitals at the Fermi level the optimal-damping step
-  searches over, 10 by default for each particle type. Beyond that the
-  orbitals are occupied evenly, and the Aufbau cleanup settles the
-  occupations once the orbitals have converged. Many degenerate orbitals usually come
-  from a crude guess, and listing the fillings of a few tens of them
-  could take forever.
 
 #### Enhancements
-* Less linear algebra per iteration, which matters in large basis sets
-  where the Fock build does not dominate. The iterations are the same.
-    - Augmented Roothaan-Hall steps form only the elements they need of
-      the density and Fock matrices in the orbital basis.
-    - A/EDIIS steps diagonalise each extrapolated Fock matrix once.
-    - The largest gradient element reported to the callback is computed
-      from the rows of the occupied orbitals.
-    - The check for a degenerate Fermi level after an optimal-damping step
-      computes orbital energies only.
-* The orbitals are relaxed between optimal-damping steps, until the
-  orbitals have changed enough for the occupations to need another look,
-  or the occupations have more to gain than the orbitals.
-  Until now there was a single rotation where each block has at most one
-  open orbital, as in spherical atoms, so that conjugate gradients and
-  L-BFGS never got to use earlier steps. Atoms from Ti to Ni need a third
-  fewer Fock builds with ``ODA + ARH`` and ``ODA + LBFGS``. Each rotation
-  counts as an iteration, so difficult cases can need a higher
-  ``maximum_iterations``.
-* The solver no longer reports convergence while the partially filled
-  orbitals still differ in energy and the optimal-damping step can lower
-  the energy. The orbital gradient could converge before the occupations
-  did, most often with several rotation steps after each damping step.
-  A run whose gradient converges on the last allowed iteration now also
-  settles the occupations before it reports convergence.
-* The occupation refinement lengthens its steps while they are accepted,
-  so it can divide a wide degenerate shell completely.
-  `kkt_occupation_trust_radius` is now the initial limit on the step.
-  It also no longer stops while it is still converging:
-  `kkt_occupation_refinement_steps` is the number of sweeps in a row
-  that may pass without halving the residual.
-* With both DIIS and ODA enabled, DIIS is switched off while ODA finds
-  fractional occupations and no gap at the Fermi level. DIIS also hands
-  over to ODA for one step when it first meets a degenerate Fermi level,
-  and when it returns to a density it had already left.
-* Occupations are no longer decided by the order of degenerate orbitals.
-    - ``initialize_with_fock`` spreads the particles evenly over orbitals
-      that are degenerate at the Fermi level of the guess.
-    - DIIS steps, and the start of runs without ODA, compare the ways to
-      fill orbitals that are degenerate at the Fermi level and take the
-      lowest in energy, at one Fock build each. Above
-      ``optimal_damping_maximum_fillings`` the even filling is compared
-      to the one in order of energy. Runs with orbital rotations only
-      always start from the latter.
-    - A run that ends with such a shell filled evenly checks once whether
-      filling it in order and relaxing the orbitals lowers the energy.
-* Runs no longer stall just above the convergence threshold because
-  roundoff decides which energy is lowest. Once the orbital gradient is
-  within ten times the threshold, a new iterate whose energy is within a
-  tenth of the threshold of the lowest one is also accepted if its
-  orbital or occupation gradient is clearly smaller and the other is not
-  clearly larger.
-* The line search of the orbital rotations no longer gives up just above
-  the convergence threshold. Where the energies along the step are equal
-  to within a tenth of the threshold it follows the gradient, and it can
-  take steps as short as needed.
-* The Aufbau cleanup no longer leaves a converged run slightly above the
-  convergence threshold when the occupations were right already.
-* The optimal-damping step divides a degenerate Fermi level correctly
-  where it could stop short before, and takes fewer Fock builds.
-  It searches the fillings directly, instead of first trying the
-  particles spread evenly over the degenerate orbitals.
-* The Aufbau cleanup no longer relaxes the orbitals at a corner of the
-  occupation polytope when ``relaxed_occupation_refinements`` is zero,
-  its default. The corner is only needed by the refinement walk. The
-  cleanup now also relaxes the orbitals once more if it has lost the
-  convergence of the gradient without changing the occupations,
-  and stops doing so when that changes nothing.
-* The library can be used as a CMake subproject without affecting the
-  parent project.
-    - A parent with no build type no longer fails to configure, and
-      custom build types are accepted. The Release default applies only
-      when this is the top-level project.
-    - Eigen is searched for only if the parent does not already provide
-      ``Eigen3::Eigen``.
-    - ``OpenOrbitalOptimizer_INSTALL=OFF`` leaves out the install rules.
-    - All targets now carry a project prefix. Link to
-      ``OpenOrbitalOptimizer::OpenOrbitalOptimizer`` as before.
-* ``find_package(OpenOrbitalOptimizer)`` no longer sets a variable
-  called ``ooo`` in the caller, reports the package as not found instead
-  of stopping when Eigen is missing and the search is optional, and
-  accepts an installation made on a machine with another pointer size.
-* Editor backups such as ``scfsolver.hpp~`` are no longer installed.
-* The optimal-damping step no longer repeats a Fock build when its trial
-  point is a vertex of the polytope, which it has already evaluated.
-* Fully numerical regression tests, run through HelFEM's finite-element
-  drivers, behind ``OpenOrbitalOptimizer_BUILD_HELFEM_TESTS`` (default
-  OFF). HelFEM's drivers already use this library for their orbital
-  optimization, so there is nothing to interface -- what is new is
-  building them against the working tree and asserting on the result.
-    - A converged HelFEM atom carries no basis-set error, which
-      separates the solver from the basis cleanly. On iron at M = 0 the
-      4s/3d split comes out 1.09114/6.90886 against cc-pVDZ's
-      1.09916/6.90084, so the basis defines that split to about 8e-3
-      while the stationarity conditions settle it to 3e-8.
-    - HelFEM is built from source against this tree, not against an
-      installed copy. HelFEM pins the OpenOrbitalOptimizer it fetches to
-      an explicit commit -- deliberately, so its own history stays
-      bisectable -- and a build made the ordinary way therefore links
-      that snapshot. Ask such a build for the ARH step and it answers
-      "Unknown method 'arh'", which is what a test suite run against it
-      would silently be reporting on.
-    - Built as an ExternalProject rather than a subdirectory, so
-      HelFEM's own fifty-odd tests and its targets stay out of this
-      project's suite; only the driver binary crosses.
-    - Off by default because it is expensive: HelFEM wants BLAS/LAPACK,
-      HDF5, libxc and OpenMP beyond what the rest of the suite needs,
-      and a clean clone plus build plus run is some 23 minutes against
-      64 seconds for everything else.
-* The build tree is consumable in place. ``install(EXPORT)`` writes the
-  targets file only on install, so ``-DOpenOrbitalOptimizer_DIR=<builddir>``
-  found the generated Config and then failed on the missing Targets
-  include; an ``export(EXPORT)`` alongside it fixes that. For a
-  header-only library the build-tree interface points straight at the
-  sources, which is what a consumer asking for a build tree wants.
-* New accessor ``diis_error_norm(ihist=0)``: the norm of the error
-  vector that ``converged()`` compares against the threshold. It pairs
-  with ``diis_error_vector``, throws on an index past the end as the
-  other entry accessors do, and the seven places that had been taking
-  that norm by hand now go through it -- including the stall recovery,
-  which had also open-coded the per-entry form to rank stored
-  iterates.
-* A run no longer announces convergence it cannot back. The Aufbau
-  cleanup is adopted on the energy and does not consult the gradient,
-  so it can settle the occupations at the cost of the criterion that
-  was met before it ran -- and the convergence message was printed
-  regardless, leaving the caller holding a state the solver's own
-  ``converged()`` denied. A spin-polarised iron atom printed
-  "Converged to energy -1263.4350147951!" and the driver then reported
-  that the SCF had not converged.
-    - The message now says which it is, and names the gradient and the
-      threshold when the cleanup has spent it.
-    - Refusing the swap instead is the worse trade, and was measured to
-      be: it is what made the spin-restricted atom report occupations
-      0.13 outside the Fermi-level window as converged.
-* ``atomtest`` gained ``--max-gradient``, which asserts that bound
-  instead of requiring the solver's own convergence verdict.
-    - The iron test at M = 0 uses it. Settling the occupations perturbs
-      the orbitals, and winning that back is worth about g^2/2H --
-      around 1e-12 there, three orders under what the Fock builder
-      reproduces -- so no line search can pay for it and where the
-      gradient lands is decided by the arithmetic. It does not
-      reproduce between machines: 5.0e-7 and 1.1e-6 on the two kinds of
-      core on one workstation, 2.26e-6 on CI, which is how a threshold
-      chosen from the first two came to fail on the third while the
-      occupations settled to 5.7e-11.
-* ``atomtest`` tabulates its two-electron radial integrals on first
-  use instead of recomputing them inside every Fock build. They depend
-  only on the basis exponents and quantum numbers, so they are the
-  same on every build, and evaluating them in the innermost loop of
-  the density contraction meant 7.7 million ``tgamma`` calls per Fock
-  matrix on a lanthanum atom in AHGBS-7. A profile put 94 per cent of
-  that calculation inside ``GTOBasis::coulomb`` with four fifths of it
-  in the gamma function.
-    - Tabulated, the contraction is a matrix-vector product. The La+
-      cation goes from 1243 to 62 seconds, a factor of twenty, and the
-      table costs 21 MB for that basis.
-    - The integrals are unchanged -- the first Fock build reproduces
-      its energy to the last digit -- but the summation order is not,
-      so trajectories shift exactly as they do between different
-      kinds of CPU core.
-    - This is test-driver work; the library does not have the
-      integrals.
-
-#### Enhancements (continued)
-* The Aufbau cleanup no longer runs when there is nothing for it to
-  do, and finding that out is now cheap.
-    - Asking about the shape of the occupation polytope cost a full
-      ODA step -- reference vertex, trial loop, Fock builds -- whose
-      energy verdict was then discarded, because enumeration and
-      evaluation were the same code path.
-      ``optimal_damping_step_`` takes an enumerate-only flag and
-      returns once the skeletons are in hand, before any density is
-      evaluated, so the question costs one diagonalisation.
-    - A polytope with zero parameters means no degenerate cluster is
-      fractionally filled: the occupations are already the only Aufbau
-      filling available and the relaxation cannot move them. The
-      cleanup returns early instead of relaxing anyway. Measured on
-      integer-occupied atoms (Ne, Ar, Kr, O at M = 3), this takes the
-      cleanup from dozens of evaluations to zero.
-    - The cleanup runs on a converged exit and on a stalled one, and
-      not on the ``maximum_iterations`` exit. The useful distinction
-      is proximity to a fixed point, not convergence: a run cut off at
-      the iteration cap is nowhere near one, and the relaxation the
-      cleanup performs is only meaningful near one. ``--maxiter 1`` on
-      iron costs one Fock build.
-* The Aufbau cleanup is adopted on the energy alone. A rise smaller
-  than the convergence threshold is not evidence of a preference for
-  the mixed density, so it no longer blocks the swap, and the gradient
-  is not consulted at all.
-    - Making the swap conditional on keeping ``converged()`` meant
-      refusing an occupation state five orders better because it left
-      the gradient eight per cent over its threshold. On a
-      spin-restricted iron atom the cleanup reached a Fermi-level
-      residual of 4.3e-7 at a gradient of 1.08e-6, and what was
-      reported instead was the mixed density it started from, whose
-      residual is 0.13. That is not a safer answer, it is a wrong one
-      in the other variable, reported as converged.
-    - The cost is that a run can finish with the occupations right and
-      the gradient a little short, and say so. Settling the
-      occupations perturbs the orbitals, and winning that back is
-      worth about g^2/2H -- around 1e-12 at the gradients in question,
-      three orders under what a Fock builder in double reproduces --
-      so no line search can pay for it. Both iron tests are therefore
-      held to a gradient of 1e-5 and a Fermi-level residual of 1e-5,
-      which is what the cases can actually reach. Pinning the bound to
-      the two trajectories a single machine produces does not survive
-      a third: 2e-6, read off a pair of local runs at M = 0, was
-      exceeded at 2.26e-6 by CI.
-    - Attempting the cleanup *earlier*, while the SCF still has
-      descent to spend on the repair, was tried and does not work. On
-      four cases -- iron and a La+ cation, each spin-restricted and
-      spin-polarised -- no trigger gradient succeeds everywhere, and
-      several converge to different and higher minima: La+ restricted
-      lands 2.6e-4 Eh high at one setting and La+ polarised 3.8e-2 Eh
-      high at another. The conditions are written in orbital energies,
-      and imposing them before the orbitals are converged imposes them
-      on numbers that do not yet mean anything.
-* The relaxed polytope search no longer walks by default. New setting
-  ``relaxed_occupation_refinements`` (default 0, was effectively 4)
-  says how many times it re-anchors its quadratic model and steps on
-  it.
-    - Measured on iron at M = 0 and M = 5 and on a La+ cation with
-      PBE, the walk changes neither the energy nor the Fermi-level
-      residual in any digit, and costs one, one and sixty Fock
-      evaluations respectively. What settles the occupations is the
-      initial projected sample, which fixes which orbitals are
-      fractional, and the KKT refinement, which fixes where inside
-      them the occupations sit; the walk between them arrives where
-      both ends already are.
-    - The measurement was only possible once the relaxation estimate
-      feeding its curvature was gated: before that the walk never took
-      a step on any case, so there was nothing to compare against.
-    - Kept rather than removed. All three cases have a polytope of one
-      or two dimensions, and a system with several coupled fractional
-      shells may still need it; the setting makes that a discoverable
-      regression rather than a silent one.
-* The perturbative estimate of the orbital relaxation declines to
-  answer where it cannot. It is second order in the rotation, so it
-  is worth something only while the step it predicts stays inside the
-  radius a quadratic describes; new setting
-  ``perturbative_relaxation_max_step`` (default 0.1) is the largest
-  rotation it will extrapolate over, and past that it returns zero and
-  leaves the caller the uncorrected energy.
-    - The polytope search asked it for an estimate at skeleton
-      *vertices*, which sit up to a hartree above the relaxed point and
-      are where the orbitals are furthest from stationary in the whole
-      calculation. What came back was not a rough number but a
-      meaningless one, and it was then differenced to build the
-      curvature the search steps on.
-    - The effect is visible: the refinement walk in
-      ``relaxed_occupation_search_`` had never taken a step on any case
-      in the test suite -- its quadratic programme returned the anchor
-      it was given, so the loop broke on its first pass every time.
-      With the estimate gated it walks, once on a spin-restricted iron
-      atom and through all four of its refinements on a La+ cation.
-    - It buys no accuracy on either: the answers are unchanged to the
-      last digit, the occupation refinement having reached them
-      anyway. It costs iron one Fock evaluation and La+ sixty, the
-      latter being four relaxations the walk now pays for. Whether
-      that walk earns its keep is a separate question, and one that
-      could not be asked while it was not running.
-* A stalled SCF stands on the best iterate it computed rather than
-  the one it happened to be holding. The history is ordered by energy
-  and the iterate is its head, but convergence is judged on the
-  gradient, and the two part company exactly where the run stops: the
-  step stalls because the energy has gone flat to the arithmetic, and
-  among iterates whose energies are then indistinguishable the
-  gradients still differ.
-    - A spin-restricted La+ cation with PBE in the AHGBS-7 basis
-      stalled at a head gradient of 1.06e-6 against a threshold of
-      1e-6 -- six per cent short -- while holding an entry at 9.6e-7.
-      It reported that it had not converged, and the driver exited
-      non-zero, over a fraction of a microhartree of energy separating
-      two iterates it had already paid for.
-    - No step is taken and nothing is recomputed: the choice is among
-      entries in hand, and only once the walk has stopped anyway, so a
-      run that still had somewhere to go is unaffected.
-    - The cleanup that follows a stall is now entered whether or not
-      that choice recovered the convergence, with its guard set to
-      whatever is being claimed. Gating it on having failed meant that
-      recovering convergence silently skipped the occupation cleanup,
-      which left the same case reporting success with its occupations
-      unsettled.
-* The KKT occupation refinement solves the stationarity conditions
-  rather than creeping toward them. On the iron atoms it now reaches
-  a Fermi-level residual of 2e-11 to 2e-7 where it used to stop at
-  1e-5 to 1e-6, lands on the reference energy of the M = 5 atom to
-  1e-10 from either of this machine's two kinds of CPU core, and
-  costs 13 to 29 per cent fewer Fock evaluations.
-    - The step is expressed in the occupations with the particle
-      number carried by an explicit multiplier, not as transfers
-      against one chosen active orbital. The chemical potential then
-      comes out of the solve instead of being averaged over the
-      fractional orbitals, and taking an orbital out of the active set
-      is the deletion of a row and a column.
-    - Which is what makes the bound handling expressible: a step that
-      drives an occupation to zero or to its maximum is taken as far
-      as the bound, that orbital is pinned there, and the reduced
-      problem is solved again. The previous code scaled the whole step
-      back and stopped just short, so an orbital the model wanted
-      empty stayed in the active set indefinitely.
-    - The curvature is the derivative of the orbital energies,
-      ``d eps_k / d n_l``, which by Janak's theorem is the same matrix
-      as the second derivative of the energy but is read from a first
-      difference rather than a second -- an error of order delta/h
-      instead of delta/h^2, three orders better at the probe size used
-      here.
-    - And it is corrected between sweeps by a symmetric rank-one
-      update on the secant pair. The probes measure the curvature at
-      fixed orbitals, while every step is judged after the orbitals
-      have relaxed, and relaxation screens it: on the M = 5 atom the
-      fixed-orbital value is four times too stiff, so every Newton
-      step came out four times too short and the residual contracted
-      by a constant 0.758 a sweep -- linear convergence, which ran out
-      of sweeps at 1e-5 instead of arriving. Both halves of the pair
-      are already computed, so the correction is free, and it also
-      retires the per-sweep probes.
-    - The trust radius shrinks below the step it rejected rather than
-      by a blind factor. The Newton step is usually shorter than the
-      radius, so dividing the radius alone left the next sweep
-      proposing and rejecting the identical step: one trace repeated a
-      step five times while the radius fell from 5e-3 to 2e-5, some
-      seventy-five Fock evaluations spent re-deriving a verdict
-      already in hand.
-    - A step is allowed to climb, but only by less than the scale the
-      solver treats as a real energy difference, and the budget is
-      spent against where the refinement began rather than per step.
-      The residual is first order in the occupation step where the
-      energy is second, so near the solution the energy comparison is
-      reading its own noise while the residual still carries thousands
-      of times its own: one trace refused a step offering 2.9e-6 ->
-      3.4e-8, eighty-five fold, over an energy rise of 1e-10.
-    - The accepted iterate is handed back on its own. The history is
-      ordered by energy and the iterate is its head, so an accepted
-      uphill move was filed behind the entry it climbed away from and
-      that entry became the iterate again -- the refinement undone by
-      its own bookkeeping, and with it the whole cleanup, which the
-      caller then refused for costing the convergence criterion.
-    - Settled occupations are an orbital perturbation, so the
-      orbitals are relaxed at them before the result is handed back.
-* ``atomtest`` can carry the whole SCF -- the Fock builder and the
-  solver together -- at a precision chosen on the command line:
-  ``--precision double``, ``longdouble`` or ``quad``. The radial
-  integrals, the orthogonaliser, the core Hamiltonian, the Coulomb
-  build and the quadrature are all templated on the scalar type.
-  Libxc alone stays in double, being a smooth function of a density
-  rounded to double and so contributing a systematic 1e-15 rather
-  than noise.
-    - It exists to separate an algorithm from its arithmetic. In
-      double the Fock builder reproduces its own answer only to about
-      1e-9 -- the two kinds of CPU core in a hybrid processor differ
-      by that much -- while the occupation refinement has to tell
-      iterates apart by 1e-10. Raising the precision says what the
-      algorithm does when nothing is masked, and it said two useful
-      things: the spin-restricted iron atom was indeed blinded, its
-      residual improving by two orders once the noise was lifted,
-      while the M = 5 atom was not, giving the same 1e-5 in double, in
-      long double and in quadruple precision. That pointed at the
-      curvature rather than the arithmetic.
-    - The orthogonaliser has to be templated with the rest. Built from
-      a double overlap matrix it is orthonormal only to double, and
-      that error enters every later matrix element as though it were
-      noise.
-* The occupation curvature used by the KKT refinement is taken from
-  the energy at fixed orbitals, not from the energy plus the
-  perturbative estimate of the orbital relaxation. Adding the
-  estimate inverted it. The estimate vanishes at the centre of the
-  probe, where the orbitals are already relaxed, and is negative at
-  both displaced points, so the second difference measured almost
-  nothing but that artefact: on a spin-restricted iron atom the
-  4s-3d transfer came out at -0.54 where the fixed-orbital value is
-  +0.31, and the fully relaxed energies say the positive one is
-  right.
-    - The wrong sign cost speed, not accuracy. A negative eigenvalue
-      is floored onto the positive cone before the Newton solve,
-      which makes the step unboundedly long, and it was then clipped
-      to the trust radius. Every sweep therefore proposed the longest
-      step permitted, overshot, was rejected on a worsened residual
-      and quartered the radius, so the refinement crept in over the
-      noise. Iron at M = 0 settles in 302 Fock evaluations rather
-      than 327 on a performance core, and 239 rather than 258 on an
-      efficiency one.
-* The Aufbau cleanup prints an iteration history of its own at
-  verbosity 5, in the same shape as the one ``run()`` prints: the
-  running Fock count, the energy and its change, the
-  particle-number, Aufbau and Fermi-level errors, the occupations of
-  every block, and a line naming the fractionally occupied orbitals
-  with their occupations and orbital energies. On a spin-restricted
-  iron atom that last line is the interesting one -- it shows the 4s
-  and 3d occupations settling with their orbital energies equal to
-  six digits, which is the stationarity condition the cleanup is
-  there to reach, and it was previously invisible.
-* The Fock-evaluation counter no longer restarts inside the Aufbau
-  cleanup. The cleanup relocates the iterate -- it samples trial
-  occupations, relaxes the orbitals at them and moves back -- and
-  each relocation went through ``initialize_with_orbitals``, which
-  zeroes the counter. The cleanup therefore reported a fraction of
-  the work it had done: on a spin-restricted iron atom it printed 71
-  Fock builds where it had spent about 210. Since that phase is the
-  larger part of the run on such a case, the number is worth having
-  right.
-* The Aufbau cleanup's relaxed occupation Hessian is estimated from
-  perturbation theory rather than built by relaxing the orbitals at
-  each polytope vertex. New setting
-  ``perturbative_occupation_hessian`` (default 1; 0 restores the
-  relaxations).
-    - ``relaxed_occupation_search_`` needs the curvature of the energy
-      *after* the orbitals have re-relaxed, and obtained it by
-      performing that relaxation at every vertex -- tens of Fock
-      builds each. The second-order estimate costs one build per
-      point: a quadratic model along the rotations is minimised at
-      ``d = -(H + sigma)^-1 g``, lowering the energy by
-      ``-1/2 g^T (H + sigma)^-1 g``. With the Roothaan-Hall diagonal
-      for ``H`` that is the familiar expression -- semicanonicalise,
-      then sum the squared off-diagonal Fock elements over their
-      orbital-energy denominators; the ARH curvature model is used in
-      its place where the history has something to say.
-    - It goes through energies rather than gradients, by second
-      differences over the polytope axes.
-      ``relaxed_occupation_gradient_`` reads the orbital energies of
-      whatever iterate the solver stands on, so at an unrelaxed point
-      it returns the *bare* occupation Hessian rather than the relaxed
-      one, and the two differ by exactly the orbital response the
-      search exists to account for. The energy correction carries that
-      response; the gradient at an unrelaxed point does not.
-    - The level shift is kept in the denominator, damping the estimate
-      toward zero on the near-degenerate pairs where second-order
-      perturbation theory is least reliable. That is the conservative
-      direction: understating the gain costs a relaxation that would
-      have paid, overstating it sends the search to a point that does
-      not exist.
-    - Only the Hessian is estimated. Candidate steps are still
-      accepted on a measured relaxed energy, so the rule that a step
-      is adopted only if it demonstrably lowers the energy is
-      untouched.
-    - Measured on iron at M = 5 with ``"ODA + ARH"`` in the AHGBS-9
-      basis, spin-restricted so that the 4s and 3d shells share
-      electrons fractionally: the cleanup takes 95 Fock builds against
-      176, to the same energy to eleven digits, with the refinement
-      walk needing no relaxations at all against four. On cc-pVDZ,
-      where the cleanup is trivial, it changes nothing -- oxygen at
-      M = 1 and M = 3 and iron at M = 5 are identical with it on and
-      off.
-
-* The occupations are settled onto their stationarity conditions at
-  the end of the Aufbau cleanup, by root-finding on the residual
-  rather than by minimising the energy. New diagnostic
-  ``fermi_level_error`` and three settings,
-  ``kkt_occupation_refinement_steps`` (12),
-  ``kkt_occupation_threshold`` (1e-7) and
-  ``kkt_occupation_trust_radius`` (5e-3).
-    - Minimising the energy over the occupations subject to a fixed
-      particle number and ``0 <= n <= n_max`` gives, with a chemical
-      potential ``mu`` and Janak's ``dE/dn_k = eps_k``,
-      ``eps_k = mu`` where the occupation is fractional, ``eps_k >= mu``
-      where it is zero and ``eps_k <= mu`` where it is maximal.
-      ``aufbau_error`` tests the two inequalities and exempts the
-      Fermi-level cluster, fractional occupation being legitimate
-      exactly there -- so the equality, which is what decides *where*
-      inside that cluster the fractions sit, went unmeasured.
-      ``fermi_level_error`` is the largest violation of any of the
-      three, in energy units.
-    - Why an energy criterion could not find this: near a stationary
-      point the energy is quadratic in the occupation displacement
-      while these residuals are linear. The optimal-damping step
-      stopped on a spin-restricted iron atom with a predicted gain of
-      9.9e-8, just under the 1e-7 below which it declines to churn at
-      the arithmetic floor, and the residual left behind was 1.2e-4.
-    - Measured on iron at M = 5 in cc-pVDZ, the same command
-      reproducibly gave two answers: 224 Fock builds ending at
-      -1263.4350125736 and 300 ending at -1263.4350145596, 2e-6 Eh
-      apart, both reporting convergence, differing only in the beta
-      4s/3d split (0.6501 against 0.6547 electrons). Their Fermi-level
-      residuals were 2.7e-4 and 1.2e-4 -- the higher-energy answer the
-      further from stationarity. With the refinement both paths reach
-      -1263.435014795, agreeing to eleven digits.
-    - The step is chosen by the residual and only checked against the
-      energy: a step that raises it is rejected and the previous state
-      restored, so the rule that nothing is adopted unless it lowers
-      the energy is untouched.
-    - Orbitals pinned full or empty enter through an active set. One
-      on the wrong side of the chemical potential has a descent
-      direction into the fractional region and joins the set; one on
-      its own side is at a legitimate bound and is left alone.
-    - The curvature is a second difference of perturbatively relaxed
-      energies, which agree to nine decimals, so it is too noisy to
-      set a step length; a trust region bounds the step instead. It
-      doubles on success and quarters on failure. Tying it to the
-      length actually accepted, so that it contracts as the problem
-      does, measured worse on both counts -- the residual ended 6 to
-      50 times higher with *more* rejections -- because the rejections
-      are not about the length. A shorter step in a direction taken
-      from noisy curvature is still a poor step.
-    - Costs nothing where there is nothing to settle: oxygen at M = 1
-      and M = 3 and krypton are identical in energy and Fock count
-      with the refinement on and off.
-    - The refinement saves and restores the orbital history, the DIIS
-      caches and the rotation-step state around itself, handing back
-      only the improved iterate as one new entry. It moves the iterate
-      with ``initialize_with_orbitals``, which restarts all of that,
-      and a routine that does so from inside an SCF leaves the state
-      machine running on histories that no longer describe where the
-      iterate has been -- measured, that segfaulted on the next
-      rotation step.
-    - Running it after every optimal-damping step rather than once at
-      the end, gated on the residual being in a range where the
-      orbital energies mean something, is safe with that in place and
-      costs about three and a half times more: on iron at M = 5 it
-      reached the same energy with 272 energy evaluations against 75.
-      The refinement is cheap once, where the orbitals have converged
-      and a single relaxation settles the fractions; run while they
-      are still moving it re-relaxes repeatedly and the next rotation
-      step discards the result.
-    - ``initialize_with_orbitals`` no longer zeroes
-      ``number_of_fock_evaluations`` when a caller is relocating the
-      iterate rather than starting a calculation. It did, so the
-      counter restarted every time the refinement moved to a trial
-      point, and the cost of the in-loop experiment above read as 18
-      Fock builds against the true 272.
 
 #### Bug Fixes
-* Open shells whose orbitals share particles unequally converge more
-  reliably. After a damping step the solver takes one orbital rotation for
-  each pair of nearly degenerate orbitals with different occupations. It
-  counted one for the whole shell. On such model energies, 107 of 108 runs
-  now converge with ``ODA + LBFGS`` instead of 35, in half the Fock
-  builds. Complex orbitals get two rotations for each pair, one for either
-  part of the mixing. Shells of more than five orbitals still get a single
-  rotation, since they need the iterations for the damping steps.
-* The optimal-damping step learns from trials that fail. It modelled the
-  energy on whole-number fillings, which can be far off, and shortened
-  the same step until it gave up. The run could then stall with some
-  1e-5 particles left in high orbitals. The slopes found by the trials
-  now correct the model. On model energies that are far from quadratic,
-  all runs converge, with ``DIIS + ODA + LBFGS`` in an eighth of the Fock
-  builds. Nothing changes for energies that are exactly quadratic.
-  Once a step has gained most of what it can, it stops trying after a
-  failure. In large systems far from convergence the next orbital
-  rotation gains far more.
-* A run in which every method has failed no longer ends at a much higher
-  energy. It moved to the density with the smallest gradient it had seen,
-  which could lie 0.2 Eh higher. It now considers only densities whose
-  energy equals the lowest one to within a tenth of the convergence
-  threshold.
-* The search for the final occupations of an open shell no longer rejects
-  all of its own steps. It compared them with the density it leaves out,
-  which is lower until the orbitals are relaxed. On model energies with an
-  open shell this saves about 30 % of all Fock builds.
-* The L-BFGS and conjugate-gradient steps make full use of earlier
-  steps. Between two steps the solver mixes orbitals of equal occupation
-  and can flip their signs, but the stored vectors stayed in the old
-  orbitals, so much of what they told was wrong. On model energies with a
-  strong coupling between the rotations, L-BFGS now takes 4 to 25 times
-  fewer Fock builds and converges in many runs that used to stall.
-    - Conjugate gradients take the curvature along the last step into
-      account, which the Polak-Ribiere formula does only if that step
-      ended at the lowest point. Atoms from Ti to Ni need a third fewer
-      Fock builds with ``ODA + CG``.
-    - A solver that is started again no longer uses what it remembers of
-      the earlier run.
-    - L-BFGS drops earlier steps whose gradient change is almost
-      perpendicular to them. They only added noise to the model.
-* The refinement of partial occupations no longer moves to a maximum or a
-  saddle point of the energy, where orbitals have equal energies but sink
-  as they fill up. It leaves such shells to the optimal-damping step.
-  A correction to the curvature that would make a minimum look like such a
-  point is left out.
-* The model minimisation of the optimal-damping step
-  (``solve_polytope_qp``) reaches the minimum also when the model has no
-  curvature in some or all directions. It stopped early, in the worst
-  case without moving at all, so the step could fail although a vertex it
-  had just evaluated lay lower in energy.
-    - The result no longer depends on the unit of energy. With a large
-      enough curvature the weights could sum to more than one, which
-      gives the reference density a negative weight.
-    - Models that curve downward in some directions are followed to a
-      minimum. The search could run out of iterations on the way if the
-      curvature was large compared to the slope, or stop at a saddle
-      point.
-    - Curvatures that cancel to roundoff count as zero. They could stop
-      the search short of the minimum, more often on processors that fuse
-      multiplications and additions, such as ARM.
-* The occupation refinement moves all particle types in one step. It used
-  to move them one at a time, although moving one spin shifts the orbital
-  energies of the other, so with fractional occupations in both it made
-  little progress and could run out of sweeps. On 334 model systems with
-  two coupled particle types, 87 % now reach the target residual instead
-  of 55 %, in about half the Fock builds. Nothing changes when only one
-  particle type has occupations to refine.
-* The convergence threshold is no longer raised much further than
-  roundoff requires. The noise estimate assumed the largest possible
-  error in every element of the commutator, which made it 6 to 300 times
-  too high for the ``rms`` and ``fro`` error norms in bases with steep
-  functions, and even more for ``1``.
-* ``add_entry`` checks a Fock build before storing it. A build with a
-  NaN or infinite energy or Fock matrix was refused with an exception but
-  stayed in the history, where a caller that caught the exception would
-  go on with it.
-* Changing ``error_norm`` during a run no longer leaves cached density
-  differences measured in the old norm.
-* The A/EDIIS weights are the lowest minimum on the simplex. The search
-  threw away its result and returned the newest density alone if that one
-  had zero weight, could stop at a maximum, and took thousands of
-  iterations on indefinite problems.
-* The curvature update of the occupation refinement can no longer divide
-  by roundoff in single precision.
-* The optimal-damping step considers every filling of a cluster of
-  orbitals with unequal capacities when the particle number is exactly at
-  the tolerance between a partly and a completely filled orbital.
-* The line searches find the extremum of a nearly quadratic cubic fit
-  accurately. One of the two solutions was lost to cancellation, and
-  fits to small energies were mistaken for constants.
-* The line search rejects an orbital rotation in which any block is not
-  finite, instead of sizing the step from the remaining blocks.
-* ``cleanup()`` no longer reads past the end of an empty vector when the
-  orbital history holds a single entry, which segfaulted every SCF that
-  reached it. It assumed at least two entries: it sized its
-  ``density_differences`` vector as ``orbital_history_.size()-1`` -- an
-  unsigned expression that wraps on an empty history -- and then
-  indexed both that vector and the sorted-index vector at 0. The
-  ``idx(0)`` read is the one that crashes, and it is unconditional, so
-  the failure does not depend on the verbosity.
-    - Reachable only without DIIS in the method set, i.e. exactly
-      ``"ODA + CG"`` and ``"ODA + LBFGS"``, which is why the defaults
-      never showed it. The stall exit is not the trigger; it ``break``s
-      before ``cleanup()`` runs. A history falls to one entry in
-      ``cleanup()``'s own erase loop, and the crash comes on the next
-      iteration if the step taken there declines to evaluate any
-      density -- ``add_entry`` appends before judging the energy, so any
-      step that evaluates leaves at least two.
-    - Pruning a history of fewer than two entries is a no-op by
-      definition, so the guard changes no converging calculation.
-      Reported against HelFEM's ``gensap``, where a hydrogen atom with
-      ``--lmax=0 --nelem=3 --method=HF --scfmethods="ODA + CG"`` died at
-      iteration 2 and now converges to -0.4999999941.
-* The orbital rotations treat energies that are equal within the noise
-  more carefully.
-    - With a loose convergence threshold, a step could end at a maximum
-      of the energy.
-    - Augmented Roothaan-Hall steps that improve only the occupations are
-      accepted.
-    - A step that converges the orbital gradient is accepted also if it
-      makes the occupations slightly worse. Runs could stall there.
-* A run that stalls and is then converged by the Aufbau cleanup says so.
-* ``run()`` no longer announces a convergence the Aufbau cleanup has
-  spent. The cleanup is adopted on the energy and says nothing about
-  the commutator, so it can settle the occupations at the cost of the
-  gradient criterion that was met before it ran; the closing message
-  was printed regardless, and a spin-polarised iron atom would report
-  ``Converged to energy -1263.4350147951!`` and then be told by the
-  driver that the SCF had not converged. The message now reports which
-  of the two happened, and names the gradient it settled at against
-  the threshold it missed.
-    - Restoring the veto on the swap is the worse trade and was
-      measured as such -- it is what makes the spin-restricted atom
-      report occupations 0.13 outside the Fermi-level window as
-      converged. What the cleanup buys is worth keeping; the claim
-      about the gradient is what gives.
 
 #### Misc.
 -->
 
 <h2 id="v050-unreleased">v0.5.0 / (Unreleased)</h2>
+<h4 id="breaking-changes">Breaking Changes</h4>
+<ul>
+<li>Building the library or its tests needs CMake 3.21. An installed copy
+  can still be used from older versions.</li>
+<li><code>SCFSolver</code> can no longer be default-constructed. That gave a solver
+  without a Fock builder.</li>
+<li>The default method mix is now <code>"DIIS + ODA + LBFGS"</code> rather than
+  <code>"DIIS + ODA + CG"</code>: the orbital-rotation step is taken by L-BFGS
+  instead of preconditioned PR+ CG. Callers that relied on the old
+  default can ask for it explicitly with
+  <code>set("methods", "DIIS + ODA + CG")</code>. The Armadillo shim's
+  <code>run()</code> default argument and the Python binding's documented
+  default follow suit.</li>
+<li>Requesting two methods that occupy the same slot now throws
+  instead of silently resolving to one of them. This affects
+  <code>"CG + LBFGS"</code>, which previously ran L-BFGS and quietly ignored
+  the <code>CG</code> request -- the two are alternative implementations of
+  the single orbital-rotation step, not steps that can both run.
+  The new <code>"DIIS + LCIIS"</code> combination is rejected for the same
+  reason. Method strings naming only one of each pair are
+  unaffected.</li>
+<li>The per-option typed getters and setters on <code>SCFSolver</code> have been
+  removed. Use the string-keyed façade instead:
+  <code>solver.set(key, value)</code>, <code>solver.get_real / get_int /
+  get_string(key)</code>, <code>SCFSolver::options()</code>. The Armadillo compatibility
+  shim keeps its typed forwarders and now routes them through the
+  façade.</li>
+<li><code>SCFSolver::run()</code> no longer takes a method-mix argument; it
+  consumes the <code>methods</code> setting, which is normalised to canonical
+  uppercase on <code>set()</code>. Migrate <code>solver.run("ODA + CG")</code> to
+  <code>solver.set("methods", "ODA + CG"); solver.run()</code>.</li>
+<li>Python bindings dropped the per-option typed methods (<code>verbosity</code>,
+  <code>convergence_threshold</code>, <code>maximum_iterations</code>, ...). Use
+  <code>solver.set(key, value)</code> or the attribute-style
+  <code>solver.settings.&lt;key&gt; = value</code>. <code>SCFSolver</code> and <code>OptionInfo</code> are
+  now importable from the <code>openorbital</code> package top level.</li>
+<li>Removed the deprecated <code>run_optimal_damping()</code> alias on the
+  Armadillo compatibility shim.</li>
+</ul>
 <h4 id="new-features">New Features</h4>
 <ul>
+<li><code>optimal_damping_maximum_fillings</code> sets how many ways of filling the
+  degenerate orbitals at the Fermi level the optimal-damping step
+  searches over, 10 by default for each particle type. Beyond that the
+  orbitals are occupied evenly, and the Aufbau cleanup settles the
+  occupations once the orbitals have converged. Many degenerate orbitals usually come
+  from a crude guess, and listing the fillings of a few tens of them
+  could take forever.</li>
 <li>Convergence is now judged in occupation space as well as in the
   orbital gradient. Two diagnostics measure it, both re-evaluated on
   every read like <code>converged</code>:<ul>
@@ -2110,10 +1447,7 @@
   The residuals differed by a factor of two and say plainly which
   one is converged.</li>
 <li>The bounds are what the cases reach rather than round numbers.
-  M = 5 settles at a residual of 2e-7 to 8e-7 and is held to
-  1e-5; M = 0 stalls at 3e-6, an occupation there sitting against
-  a bound where the equality condition no longer applies, and is
-  held to 1e-4.</li>
+  Both are held to 1e-5.</li>
 </ul>
 </li>
 <li>New <code>"ARH"</code> method token implementing the augmented Roothaan-Hall
@@ -2135,9 +1469,9 @@
   worst.</li>
 <li>The curvature comes from the quasi-Newton condition
   <code>H (D_i - D_0) = 2 (F_i - F_0)</code>, read off matrices the
-  history already holds: no additional Fock builds, and a
-  rejected trial step still leaves its pair behind as free
-  curvature. Exact for Hartree-Fock, where <code>F</code> is linear in
+  history already holds: no additional Fock builds, and
+  trials that an optimal-damping step rejected count as well.
+  Exact for Hartree-Fock, where <code>F</code> is linear in
   <code>D</code>; approximate for Kohn-Sham, with the line search
   absorbing the difference.</li>
 <li>The two pieces of the Hessian add rather than replace. The
@@ -2186,16 +1520,14 @@
   the diagonal once -- which is where the factor of 2 on the
   rotation coordinates comes from. The test verifies this to
   round-off.</li>
-<li>The step itself is still taken in the rotation coordinates
-  alone: the model is orthonormalised and the secant imposed in
-  the extended space, then restricted to the rotation rows of
-  <code>Q</code> and <code>W</code>, leaving <code>B</code> -- built from the full inner
-  products, and so carrying what the occupation coordinates
-  contributed -- alone. Occupations remain ODA's to move.</li>
 <li>What this recovers is large. On iron at M = 5 with
   <code>"ODA + ARH"</code>, the calls that found no usable curvature at all
   fall from 29 to 7, and the typical subspace goes from two
   directions to the full nine the history holds.</li>
+<li>The step moves the occupations together with the rotations,
+  unless <code>arh_joint_occupations</code> is 0 or the occupations are
+  fixed. <code>arh_occupation_trust_radius</code> (default 1e-2) limits how
+  far. Larger changes remain ODA's to make.</li>
 <li>The occupation and rotation coordinates are measured in one
   Euclidean metric when the directions are orthonormalised, so
   their relative scale decides which combinations of history
@@ -2273,27 +1605,609 @@
   once the energy differences are noise.</li>
 </ul>
 </li>
-</ul>
-<h4 id="breaking-changes">Breaking Changes</h4>
-<ul>
-<li>The default method mix is now <code>"DIIS + ODA + LBFGS"</code> rather than
-  <code>"DIIS + ODA + CG"</code>: the orbital-rotation step is taken by L-BFGS
-  instead of preconditioned PR+ CG. Callers that relied on the old
-  default can ask for it explicitly with
-  <code>set("methods", "DIIS + ODA + CG")</code>. The Armadillo shim's
-  <code>run()</code> default argument and the Python binding's documented
-  default follow suit.</li>
-<li>Requesting two methods that occupy the same slot now throws
-  instead of silently resolving to one of them. This affects
-  <code>"CG + LBFGS"</code>, which previously ran L-BFGS and quietly ignored
-  the <code>CG</code> request -- the two are alternative implementations of
-  the single orbital-rotation step, not steps that can both run.
-  The new <code>"DIIS + LCIIS"</code> combination is rejected for the same
-  reason. Method strings naming only one of each pair are
-  unaffected.</li>
+<li>Route all library log output through a caller-installable
+  callback. <code>SCFSolver::logger(std::function&lt;void(int level, const
+  std::string &amp; msg)&gt;)</code> registers a sink; the library builds each
+  formatted message via <code>vsnprintf</code> and either hands it to the sink
+  (when set) or writes it to stdout (the pre-callback default). The
+  <code>level</code> argument is the minimum <code>verbosity</code> at which the
+  message would print, so callers can route different severities to
+  different destinations. Python bindings expose it as
+  <code>solver.logger(callback)</code> / <code>solver.logger(None)</code> /
+  <code>solver.has_logger()</code>.</li>
+<li>Every <code>printf</code> call in <code>openorbitaloptimizer/scfsolver.hpp</code>
+  (60 sites, excluding commented-out debug prints) migrated to
+  <code>log_(level, fmt, ...)</code>. Every <code>std::cout &lt;&lt; ...</code> matrix / vector
+  dump (12 live sites) migrated to <code>log_stream_(level) &lt;&lt; ...</code>,
+  an ostream-style companion proxy that RAII-flushes into the same
+  sink. The internal levels reflect the pre-existing
+  <code>if(verbosity_ &gt;= N)</code> gates; unconditional diagnostic warnings
+  and the print_history dump use level 0.</li>
+<li>SCF convergence threshold is now clamped to an arithmetic-precision
+  floor: the effective threshold is
+  <code>max(convergence_threshold, K * noise_floor)</code>, where <code>noise_floor</code>
+  is a per-run estimate of the roundoff floor of the DIIS residual
+  <code>C^dagger [F, P] C</code> frozen from the initial Fock. <code>K</code> defaults to
+  10 and is tunable via <code>noise_safety_factor</code>. <code>__float128</code> runs are
+  unaffected because their epsilon is tiny; the clamp mainly rescues
+  low-precision runs from spinning below what the arithmetic can
+  resolve. Callback-driven convergence
+  (<code>callback_convergence_function</code>) is untouched.</li>
+<li>Introduce a string-keyed settings façade on <code>SCFSolver</code>:
+  <code>set(key, value)</code>, <code>get_real/get_int/get_string(key)</code>, and a
+  static <code>options()</code> catalog listing every knob and read-only
+  diagnostic with its type and one-line description. Downstream
+  callers now only need to know this triple to reach any setting,
+  making JSON/dict-shaped configuration pipe-throughs trivial.</li>
+<li>Add <code>openorbital.Settings</code>: an attribute-style proxy that dispatches
+  through the C++ catalog, so
+  <code>solver.settings.convergence_threshold = 1e-9</code> is equivalent to
+  <code>solver.set("convergence_threshold", 1e-9)</code> with the same catalog
+  validation, <code>dir()</code> completion, and read-only diagnostic guards.</li>
+<li>Add <code>SCFSolver::print_settings()</code> which dumps every catalog entry
+  with its current value. Read-only diagnostics that aren't yet
+  computable (e.g. <code>converged</code> before the first <code>initialize_with_*</code>)
+  print as <code>n/a</code> instead of throwing. Python bindings expose it as
+  <code>solver.print_settings()</code> and the same output backs
+  <code>str(solver.settings)</code>.</li>
+<li>Add <code>SCFSolver::citation()</code> and <code>SCFSolver::print_citation()</code> so
+  downstream drivers can echo the canonical reference (Lehtola &amp;
+  Burns, J. Phys. Chem. A <strong>129</strong>, 5651 (2025);
+  doi:10.1021/acs.jpca.5c02110) without hardcoding it, and add a
+  <code>CITATION.cff</code> at the repository root so GitHub's "Cite this
+  repository" button and citation-tracking tools resolve it
+  automatically.</li>
+<li>The three PySCF drivers grew an <code>options=None</code> dict argument on
+  <code>kernel()</code>; entries are forwarded via <code>solver.set(key, value)</code>
+  before the run.</li>
 </ul>
 <h4 id="enhancements">Enhancements</h4>
 <ul>
+<li>Less linear algebra per iteration, which matters in large basis sets
+  where the Fock build does not dominate. The iterations are the same.<ul>
+<li>Augmented Roothaan-Hall steps form only the elements they need of
+  the density and Fock matrices in the orbital basis.</li>
+<li>A/EDIIS steps diagonalise each extrapolated Fock matrix once.</li>
+<li>The largest gradient element reported to the callback is computed
+  from the rows of the occupied orbitals.</li>
+<li>The check for a degenerate Fermi level after an optimal-damping step
+  computes orbital energies only.</li>
+</ul>
+</li>
+<li>The orbitals are relaxed between optimal-damping steps, until the
+  orbitals have changed enough for the occupations to need another look,
+  or the occupations have more to gain than the orbitals.
+  Until now there was a single rotation where each block has at most one
+  open orbital, as in spherical atoms, so that conjugate gradients and
+  L-BFGS never got to use earlier steps. Atoms from Ti to Ni need a third
+  fewer Fock builds with <code>ODA + ARH</code> and <code>ODA + LBFGS</code>. Each rotation
+  counts as an iteration, so difficult cases can need a higher
+  <code>maximum_iterations</code>.</li>
+<li>The solver no longer reports convergence while the partially filled
+  orbitals still differ in energy and the optimal-damping step can lower
+  the energy. The orbital gradient could converge before the occupations
+  did, most often with several rotation steps after each damping step.
+  A run whose gradient converges on the last allowed iteration now also
+  settles the occupations before it reports convergence.</li>
+<li>The occupation refinement lengthens its steps while they are accepted,
+  so it can divide a wide degenerate shell completely.
+  <code>kkt_occupation_trust_radius</code> is now the initial limit on the step.
+  It also no longer stops while it is still converging:
+  <code>kkt_occupation_refinement_steps</code> is the number of sweeps in a row
+  that may pass without halving the residual.</li>
+<li>With both DIIS and ODA enabled, DIIS is switched off while ODA finds
+  fractional occupations and no gap at the Fermi level. DIIS also hands
+  over to ODA for one step when it first meets a degenerate Fermi level,
+  and when it returns to a density it had already left.</li>
+<li>Occupations are no longer decided by the order of degenerate orbitals.<ul>
+<li><code>initialize_with_fock</code> spreads the particles evenly over orbitals
+  that are degenerate at the Fermi level of the guess.</li>
+<li>DIIS steps, and the start of runs without ODA, compare the ways to
+  fill orbitals that are degenerate at the Fermi level and take the
+  lowest in energy, at one Fock build each. Above
+  <code>optimal_damping_maximum_fillings</code> the even filling is compared
+  to the one in order of energy. Runs with orbital rotations only
+  always start from the latter.</li>
+<li>A run that ends with such a shell filled evenly checks once whether
+  filling it in order and relaxing the orbitals lowers the energy.</li>
+</ul>
+</li>
+<li>Runs no longer stall just above the convergence threshold because
+  roundoff decides which energy is lowest. Once the orbital gradient is
+  within ten times the threshold, a new iterate whose energy is within a
+  tenth of the threshold of the lowest one is also accepted if its
+  orbital or occupation gradient is clearly smaller and the other is not
+  clearly larger.</li>
+<li>The line search of the orbital rotations no longer gives up just above
+  the convergence threshold. Where the energies along the step are equal
+  to within a tenth of the threshold it follows the gradient, and it can
+  take steps as short as needed.</li>
+<li>The Aufbau cleanup no longer leaves a converged run slightly above the
+  convergence threshold when the occupations were right already.</li>
+<li>The optimal-damping step divides a degenerate Fermi level correctly
+  where it could stop short before, and takes fewer Fock builds.
+  It searches the fillings directly, instead of first trying the
+  particles spread evenly over the degenerate orbitals.</li>
+<li>The Aufbau cleanup no longer relaxes the orbitals at a corner of the
+  occupation polytope when <code>relaxed_occupation_refinements</code> is zero,
+  its default. The corner is only needed by the refinement walk. The
+  cleanup now also relaxes the orbitals once more if it has lost the
+  convergence of the gradient without changing the occupations,
+  and stops doing so when that changes nothing.</li>
+<li>The library can be used as a CMake subproject without affecting the
+  parent project.<ul>
+<li>A parent with no build type no longer fails to configure, and
+  custom build types are accepted. The Release default applies only
+  when this is the top-level project.</li>
+<li>Eigen is searched for only if the parent does not already provide
+  <code>Eigen3::Eigen</code>.</li>
+<li><code>OpenOrbitalOptimizer_INSTALL=OFF</code> leaves out the install rules.</li>
+<li>All targets now carry a project prefix. Link to
+  <code>OpenOrbitalOptimizer::OpenOrbitalOptimizer</code> as before.</li>
+</ul>
+</li>
+<li><code>find_package(OpenOrbitalOptimizer)</code> no longer sets a variable
+  called <code>ooo</code> in the caller, reports the package as not found instead
+  of stopping when Eigen is missing and the search is optional, and
+  accepts an installation made on a machine with another pointer size.</li>
+<li>Editor backups such as <code>scfsolver.hpp~</code> are no longer installed.</li>
+<li>The optimal-damping step no longer repeats a Fock build when its trial
+  point is a vertex of the polytope, which it has already evaluated.</li>
+<li>Fully numerical regression tests, run through HelFEM's finite-element
+  drivers, behind <code>OpenOrbitalOptimizer_BUILD_HELFEM_TESTS</code> (default
+  OFF). HelFEM's drivers already use this library for their orbital
+  optimization, so there is nothing to interface -- what is new is
+  building them against the working tree and asserting on the result.<ul>
+<li>A converged HelFEM atom carries no basis-set error, which
+  separates the solver from the basis cleanly. On iron at M = 0 the
+  4s/3d split comes out 1.09114/6.90886 against cc-pVDZ's
+  1.09916/6.90084, so the basis defines that split to about 8e-3
+  while the stationarity conditions settle it to 3e-8.</li>
+<li>HelFEM is built from source against this tree, not against an
+  installed copy. HelFEM pins the OpenOrbitalOptimizer it fetches to
+  an explicit commit -- deliberately, so its own history stays
+  bisectable -- and a build made the ordinary way therefore links
+  that snapshot. Ask such a build for the ARH step and it answers
+  "Unknown method 'arh'", which is what a test suite run against it
+  would silently be reporting on.</li>
+<li>Built as an ExternalProject rather than a subdirectory, so
+  HelFEM's own fifty-odd tests and its targets stay out of this
+  project's suite; only the driver binary crosses.</li>
+<li>Off by default because it is expensive: HelFEM wants BLAS/LAPACK,
+  HDF5, libxc and OpenMP beyond what the rest of the suite needs,
+  and a clean clone plus build plus run is some 23 minutes against
+  64 seconds for everything else.</li>
+</ul>
+</li>
+<li>The build tree is consumable in place. <code>install(EXPORT)</code> writes the
+  targets file only on install, so <code>-DOpenOrbitalOptimizer_DIR=&lt;builddir&gt;</code>
+  found the generated Config and then failed on the missing Targets
+  include; an <code>export(EXPORT)</code> alongside it fixes that. For a
+  header-only library the build-tree interface points straight at the
+  sources, which is what a consumer asking for a build tree wants.</li>
+<li>New accessor <code>diis_error_norm(ihist=0)</code>: the norm of the error
+  vector that <code>converged()</code> compares against the threshold. It pairs
+  with <code>diis_error_vector</code>, throws on an index past the end as the
+  other entry accessors do, and the seven places that had been taking
+  that norm by hand now go through it -- including the stall recovery,
+  which had also open-coded the per-entry form to rank stored
+  iterates.</li>
+<li>A run no longer announces convergence it cannot back. The Aufbau
+  cleanup is adopted on the energy and does not consult the gradient,
+  so it can settle the occupations at the cost of the criterion that
+  was met before it ran -- and the convergence message was printed
+  regardless, leaving the caller holding a state the solver's own
+  <code>converged()</code> denied. A spin-polarised iron atom printed
+  "Converged to energy -1263.4350147951!" and the driver then reported
+  that the SCF had not converged.<ul>
+<li>The message now says which it is, and names the gradient and the
+  threshold when the cleanup has spent it.</li>
+<li>Refusing the swap instead is the worse trade, and was measured to
+  be: it is what made the spin-restricted atom report occupations
+  0.13 outside the Fermi-level window as converged.</li>
+</ul>
+</li>
+<li><code>atomtest</code> gained <code>--max-gradient</code>, which asserts that bound
+  instead of requiring the solver's own convergence verdict.<ul>
+<li>The iron test at M = 0 uses it. Settling the occupations perturbs
+  the orbitals, and winning that back is worth about g^2/2H --
+  around 1e-12 there, three orders under what the Fock builder
+  reproduces -- so no line search can pay for it and where the
+  gradient lands is decided by the arithmetic. It does not
+  reproduce between machines: 5.0e-7 and 1.1e-6 on the two kinds of
+  core on one workstation, 2.26e-6 on CI, which is how a threshold
+  chosen from the first two came to fail on the third while the
+  occupations settled to 5.7e-11.</li>
+</ul>
+</li>
+<li><code>atomtest</code> tabulates its two-electron radial integrals on first
+  use instead of recomputing them inside every Fock build. They depend
+  only on the basis exponents and quantum numbers, so they are the
+  same on every build, and evaluating them in the innermost loop of
+  the density contraction meant 7.7 million <code>tgamma</code> calls per Fock
+  matrix on a lanthanum atom in AHGBS-7. A profile put 94 per cent of
+  that calculation inside <code>GTOBasis::coulomb</code> with four fifths of it
+  in the gamma function.<ul>
+<li>Tabulated, the contraction is a matrix-vector product. The La+
+  cation goes from 1243 to 62 seconds, a factor of twenty, and the
+  table costs 21 MB for that basis.</li>
+<li>The integrals are unchanged -- the first Fock build reproduces
+  its energy to the last digit -- but the summation order is not,
+  so trajectories shift exactly as they do between different
+  kinds of CPU core.</li>
+<li>This is test-driver work; the library does not have the
+  integrals.</li>
+</ul>
+</li>
+<li>The Aufbau cleanup no longer runs when there is nothing for it to
+  do, and finding that out is now cheap.<ul>
+<li>Asking about the shape of the occupation polytope cost a full
+  ODA step -- reference vertex, trial loop, Fock builds -- whose
+  energy verdict was then discarded, because enumeration and
+  evaluation were the same code path.
+  <code>optimal_damping_step_</code> takes an enumerate-only flag and
+  returns once the skeletons are in hand, before any density is
+  evaluated, so the question costs one diagonalisation.</li>
+<li>A polytope with zero parameters means no degenerate cluster is
+  fractionally filled: the occupations are already the only Aufbau
+  filling available and the relaxation cannot move them. The
+  cleanup returns early instead of relaxing anyway. Measured on
+  integer-occupied atoms (Ne, Ar, Kr, O at M = 3), this takes the
+  cleanup from dozens of evaluations to zero.</li>
+<li>The cleanup runs on a converged exit, also on the last allowed
+  iteration, and on a stalled one, but not when
+  <code>maximum_iterations</code> cuts off a run that has not converged.
+  Such a run is nowhere near a fixed point, and the relaxation the
+  cleanup performs is only meaningful near one. <code>--maxiter 1</code> on
+  iron costs one Fock build.</li>
+</ul>
+</li>
+<li>The Aufbau cleanup is adopted on the energy alone. A rise smaller
+  than the convergence threshold is not evidence of a preference for
+  the mixed density, so it no longer blocks the swap, and the gradient
+  is not consulted at all.<ul>
+<li>Making the swap conditional on keeping <code>converged()</code> meant
+  refusing an occupation state five orders better because it left
+  the gradient eight per cent over its threshold. On a
+  spin-restricted iron atom the cleanup reached a Fermi-level
+  residual of 4.3e-7 at a gradient of 1.08e-6, and what was
+  reported instead was the mixed density it started from, whose
+  residual is 0.13. That is not a safer answer, it is a wrong one
+  in the other variable, reported as converged.</li>
+<li>The cost is that a run can finish with the occupations right and
+  the gradient a little short, and say so. Settling the
+  occupations perturbs the orbitals, and winning that back is
+  worth about g^2/2H -- around 1e-12 at the gradients in question,
+  three orders under what a Fock builder in double reproduces --
+  so no line search can pay for it. Both iron tests are therefore
+  held to a gradient of 1e-5 and a Fermi-level residual of 1e-5,
+  which is what the cases can actually reach. Pinning the bound to
+  the two trajectories a single machine produces does not survive
+  a third: 2e-6, read off a pair of local runs at M = 0, was
+  exceeded at 2.26e-6 by CI.</li>
+<li>Attempting the cleanup <em>earlier</em>, while the SCF still has
+  descent to spend on the repair, was tried and does not work. On
+  four cases -- iron and a La+ cation, each spin-restricted and
+  spin-polarised -- no trigger gradient succeeds everywhere, and
+  several converge to different and higher minima: La+ restricted
+  lands 2.6e-4 Eh high at one setting and La+ polarised 3.8e-2 Eh
+  high at another. The conditions are written in orbital energies,
+  and imposing them before the orbitals are converged imposes them
+  on numbers that do not yet mean anything.</li>
+</ul>
+</li>
+<li>The relaxed polytope search no longer walks by default. New setting
+  <code>relaxed_occupation_refinements</code> (default 0, was effectively 4)
+  says how many times it re-anchors its quadratic model and steps on
+  it.<ul>
+<li>Measured on iron at M = 0 and M = 5 and on a La+ cation with
+  PBE, the walk changes neither the energy nor the Fermi-level
+  residual in any digit, and costs one, one and sixty Fock
+  evaluations respectively. What settles the occupations is the
+  initial projected sample, which fixes which orbitals are
+  fractional, and the KKT refinement, which fixes where inside
+  them the occupations sit; the walk between them arrives where
+  both ends already are.</li>
+<li>The measurement was only possible once the relaxation estimate
+  feeding its curvature was gated: before that the walk never took
+  a step on any case, so there was nothing to compare against.</li>
+<li>Kept rather than removed. All three cases have a polytope of one
+  or two dimensions, and a system with several coupled fractional
+  shells may still need it; the setting makes that a discoverable
+  regression rather than a silent one.</li>
+</ul>
+</li>
+<li>The perturbative estimate of the orbital relaxation declines to
+  answer where it cannot. It is second order in the rotation, so it
+  is worth something only while the step it predicts stays inside the
+  radius a quadratic describes; new setting
+  <code>perturbative_relaxation_max_step</code> (default 0.1) is the largest
+  rotation it will extrapolate over, and past that it returns zero and
+  leaves the caller the uncorrected energy.<ul>
+<li>The polytope search asked it for an estimate at skeleton
+  <em>vertices</em>, which sit up to a hartree above the relaxed point and
+  are where the orbitals are furthest from stationary in the whole
+  calculation. What came back was not a rough number but a
+  meaningless one, and it was then differenced to build the
+  curvature the search steps on.</li>
+<li>The effect is visible: the refinement walk in
+  <code>relaxed_occupation_search_</code> had never taken a step on any case
+  in the test suite -- its quadratic programme returned the anchor
+  it was given, so the loop broke on its first pass every time.
+  With the estimate gated it walks, once on a spin-restricted iron
+  atom and through all four of its refinements on a La+ cation.</li>
+<li>It buys no accuracy on either: the answers are unchanged to the
+  last digit, the occupation refinement having reached them
+  anyway. It costs iron one Fock evaluation and La+ sixty, the
+  latter being four relaxations the walk now pays for. Whether
+  that walk earns its keep is a separate question, and one that
+  could not be asked while it was not running.</li>
+</ul>
+</li>
+<li>A stalled SCF stands on the best iterate it computed rather than
+  the one it happened to be holding. The history is ordered by energy
+  and the iterate is its head, but convergence is judged on the
+  gradient, and the two part company exactly where the run stops: the
+  step stalls because the energy has gone flat to the arithmetic, and
+  among iterates whose energies are then indistinguishable the
+  gradients still differ.<ul>
+<li>A spin-restricted La+ cation with PBE in the AHGBS-7 basis
+  stalled at a head gradient of 1.06e-6 against a threshold of
+  1e-6 -- six per cent short -- while holding an entry at 9.6e-7.
+  It reported that it had not converged, and the driver exited
+  non-zero, over a fraction of a microhartree of energy separating
+  two iterates it had already paid for.</li>
+<li>No step is taken and nothing is recomputed: the choice is among
+  entries in hand, and only once the walk has stopped anyway, so a
+  run that still had somewhere to go is unaffected.</li>
+<li>The cleanup that follows a stall is now entered whether or not
+  that choice recovered the convergence, with its guard set to
+  whatever is being claimed. Gating it on having failed meant that
+  recovering convergence silently skipped the occupation cleanup,
+  which left the same case reporting success with its occupations
+  unsettled.</li>
+</ul>
+</li>
+<li>The KKT occupation refinement solves the stationarity conditions
+  rather than creeping toward them. On the iron atoms it now reaches
+  a Fermi-level residual of 2e-11 to 2e-7 where it used to stop at
+  1e-5 to 1e-6, lands on the reference energy of the M = 5 atom to
+  1e-10 from either of this machine's two kinds of CPU core, and
+  costs 13 to 29 per cent fewer Fock evaluations.<ul>
+<li>The step is expressed in the occupations with the particle
+  number carried by an explicit multiplier, not as transfers
+  against one chosen active orbital. The chemical potential then
+  comes out of the solve instead of being averaged over the
+  fractional orbitals, and taking an orbital out of the active set
+  is the deletion of a row and a column.</li>
+<li>Which is what makes the bound handling expressible: a step that
+  drives an occupation to zero or to its maximum is taken as far
+  as the bound, that orbital is pinned there, and the reduced
+  problem is solved again. The previous code scaled the whole step
+  back and stopped just short, so an orbital the model wanted
+  empty stayed in the active set indefinitely.</li>
+<li>The curvature is the derivative of the orbital energies,
+  <code>d eps_k / d n_l</code>, which by Janak's theorem is the same matrix
+  as the second derivative of the energy but is read from a first
+  difference rather than a second -- an error of order delta/h
+  instead of delta/h^2, three orders better at the probe size used
+  here.</li>
+<li>And it is corrected between sweeps by a symmetric rank-one
+  update on the secant pair. The probes measure the curvature at
+  fixed orbitals, while every step is judged after the orbitals
+  have relaxed, and relaxation screens it: on the M = 5 atom the
+  fixed-orbital value is four times too stiff, so every Newton
+  step came out four times too short and the residual contracted
+  by a constant 0.758 a sweep -- linear convergence, which ran out
+  of sweeps at 1e-5 instead of arriving. Both halves of the pair
+  are already computed, so the correction is free, and it also
+  retires the per-sweep probes.</li>
+<li>The trust radius shrinks below the step it rejected rather than
+  by a blind factor. The Newton step is usually shorter than the
+  radius, so dividing the radius alone left the next sweep
+  proposing and rejecting the identical step: one trace repeated a
+  step five times while the radius fell from 5e-3 to 2e-5, some
+  seventy-five Fock evaluations spent re-deriving a verdict
+  already in hand.</li>
+<li>A step is allowed to climb, but only by less than the scale the
+  solver treats as a real energy difference, and the budget is
+  spent against where the refinement began rather than per step.
+  The residual is first order in the occupation step where the
+  energy is second, so near the solution the energy comparison is
+  reading its own noise while the residual still carries thousands
+  of times its own: one trace refused a step offering 2.9e-6 -&gt;
+  3.4e-8, eighty-five fold, over an energy rise of 1e-10.</li>
+<li>The accepted iterate is handed back on its own. The history is
+  ordered by energy and the iterate is its head, so an accepted
+  uphill move was filed behind the entry it climbed away from and
+  that entry became the iterate again -- the refinement undone by
+  its own bookkeeping, and with it the whole cleanup, which the
+  caller then refused for costing the convergence criterion.</li>
+<li>Settled occupations are an orbital perturbation, so the
+  orbitals are relaxed at them before the result is handed back.</li>
+</ul>
+</li>
+<li><code>atomtest</code> can carry the whole SCF -- the Fock builder and the
+  solver together -- at a precision chosen on the command line:
+  <code>--precision double</code>, <code>longdouble</code> or <code>quad</code>. The radial
+  integrals, the orthogonaliser, the core Hamiltonian, the Coulomb
+  build and the quadrature are all templated on the scalar type.
+  Libxc alone stays in double, being a smooth function of a density
+  rounded to double and so contributing a systematic 1e-15 rather
+  than noise.<ul>
+<li>It exists to separate an algorithm from its arithmetic. In
+  double the Fock builder reproduces its own answer only to about
+  1e-9 -- the two kinds of CPU core in a hybrid processor differ
+  by that much -- while the occupation refinement has to tell
+  iterates apart by 1e-10. Raising the precision says what the
+  algorithm does when nothing is masked, and it said two useful
+  things: the spin-restricted iron atom was indeed blinded, its
+  residual improving by two orders once the noise was lifted,
+  while the M = 5 atom was not, giving the same 1e-5 in double, in
+  long double and in quadruple precision. That pointed at the
+  curvature rather than the arithmetic.</li>
+<li>The orthogonaliser has to be templated with the rest. Built from
+  a double overlap matrix it is orthonormal only to double, and
+  that error enters every later matrix element as though it were
+  noise.</li>
+</ul>
+</li>
+<li>The occupation curvature used by the KKT refinement is taken from
+  the energy at fixed orbitals, not from the energy plus the
+  perturbative estimate of the orbital relaxation. Adding the
+  estimate inverted it. The estimate vanishes at the centre of the
+  probe, where the orbitals are already relaxed, and is negative at
+  both displaced points, so the second difference measured almost
+  nothing but that artefact: on a spin-restricted iron atom the
+  4s-3d transfer came out at -0.54 where the fixed-orbital value is
+  +0.31, and the fully relaxed energies say the positive one is
+  right.<ul>
+<li>The wrong sign cost speed, not accuracy. A negative eigenvalue
+  is floored onto the positive cone before the Newton solve,
+  which makes the step unboundedly long, and it was then clipped
+  to the trust radius. Every sweep therefore proposed the longest
+  step permitted, overshot, was rejected on a worsened residual
+  and quartered the radius, so the refinement crept in over the
+  noise. Iron at M = 0 settles in 302 Fock evaluations rather
+  than 327 on a performance core, and 239 rather than 258 on an
+  efficiency one.</li>
+</ul>
+</li>
+<li>The Aufbau cleanup prints an iteration history of its own at
+  verbosity 5, in the same shape as the one <code>run()</code> prints: the
+  running Fock count, the energy and its change, the
+  particle-number, Aufbau and Fermi-level errors, the occupations of
+  every block, and a line naming the fractionally occupied orbitals
+  with their occupations and orbital energies. On a spin-restricted
+  iron atom that last line is the interesting one -- it shows the 4s
+  and 3d occupations settling with their orbital energies equal to
+  six digits, which is the stationarity condition the cleanup is
+  there to reach, and it was previously invisible.</li>
+<li>The Fock-evaluation counter no longer restarts inside the Aufbau
+  cleanup. The cleanup relocates the iterate -- it samples trial
+  occupations, relaxes the orbitals at them and moves back -- and
+  each relocation went through <code>initialize_with_orbitals</code>, which
+  zeroes the counter. The cleanup therefore reported a fraction of
+  the work it had done: on a spin-restricted iron atom it printed 71
+  Fock builds where it had spent about 210. Since that phase is the
+  larger part of the run on such a case, the number is worth having
+  right.</li>
+<li>
+<p>The Aufbau cleanup's relaxed occupation Hessian is estimated from
+  perturbation theory rather than built by relaxing the orbitals at
+  each polytope vertex. New setting
+  <code>perturbative_occupation_hessian</code> (default 1; 0 restores the
+  relaxations).</p>
+<ul>
+<li><code>relaxed_occupation_search_</code> needs the curvature of the energy
+  <em>after</em> the orbitals have re-relaxed, and obtained it by
+  performing that relaxation at every vertex -- tens of Fock
+  builds each. The second-order estimate costs one build per
+  point: a quadratic model along the rotations is minimised at
+  <code>d = -(H + sigma)^-1 g</code>, lowering the energy by
+  <code>-1/2 g^T (H + sigma)^-1 g</code>. With the Roothaan-Hall diagonal
+  for <code>H</code> that is the familiar expression -- semicanonicalise,
+  then sum the squared off-diagonal Fock elements over their
+  orbital-energy denominators; the ARH curvature model is used in
+  its place where the history has something to say.</li>
+<li>It goes through energies rather than gradients, by second
+  differences over the polytope axes.
+  <code>relaxed_occupation_gradient_</code> reads the orbital energies of
+  whatever iterate the solver stands on, so at an unrelaxed point
+  it returns the <em>bare</em> occupation Hessian rather than the relaxed
+  one, and the two differ by exactly the orbital response the
+  search exists to account for. The energy correction carries that
+  response; the gradient at an unrelaxed point does not.</li>
+<li>The level shift is kept in the denominator, damping the estimate
+  toward zero on the near-degenerate pairs where second-order
+  perturbation theory is least reliable. That is the conservative
+  direction: understating the gain costs a relaxation that would
+  have paid, overstating it sends the search to a point that does
+  not exist.</li>
+<li>Only the Hessian is estimated. Candidate steps are still
+  accepted on a measured relaxed energy, so the rule that a step
+  is adopted only if it demonstrably lowers the energy is
+  untouched.</li>
+<li>Measured on iron at M = 5 with <code>"ODA + ARH"</code> in the AHGBS-9
+  basis, spin-restricted so that the 4s and 3d shells share
+  electrons fractionally: the cleanup takes 95 Fock builds against
+  176, to the same energy to eleven digits, with the refinement
+  walk needing no relaxations at all against four. On cc-pVDZ,
+  where the cleanup is trivial, it changes nothing -- oxygen at
+  M = 1 and M = 3 and iron at M = 5 are identical with it on and
+  off.</li>
+</ul>
+</li>
+<li>
+<p>The occupations are settled onto their stationarity conditions at
+  the end of the Aufbau cleanup, by root-finding on the residual
+  rather than by minimising the energy. New diagnostic
+  <code>fermi_level_error</code> and three settings,
+  <code>kkt_occupation_refinement_steps</code> (12),
+  <code>kkt_occupation_threshold</code> (1e-7) and
+  <code>kkt_occupation_trust_radius</code> (5e-3).</p>
+<ul>
+<li>Minimising the energy over the occupations subject to a fixed
+  particle number and <code>0 &lt;= n &lt;= n_max</code> gives, with a chemical
+  potential <code>mu</code> and Janak's <code>dE/dn_k = eps_k</code>,
+  <code>eps_k = mu</code> where the occupation is fractional, <code>eps_k &gt;= mu</code>
+  where it is zero and <code>eps_k &lt;= mu</code> where it is maximal.
+  <code>aufbau_error</code> tests the two inequalities and exempts the
+  Fermi-level cluster, fractional occupation being legitimate
+  exactly there -- so the equality, which is what decides <em>where</em>
+  inside that cluster the fractions sit, went unmeasured.
+  <code>fermi_level_error</code> is the largest violation of any of the
+  three, in energy units.</li>
+<li>Why an energy criterion could not find this: near a stationary
+  point the energy is quadratic in the occupation displacement
+  while these residuals are linear. The optimal-damping step
+  stopped on a spin-restricted iron atom with a predicted gain of
+  9.9e-8, just under the 1e-7 below which it declines to churn at
+  the arithmetic floor, and the residual left behind was 1.2e-4.</li>
+<li>Measured on iron at M = 5 in cc-pVDZ, the same command
+  reproducibly gave two answers: 224 Fock builds ending at
+  -1263.4350125736 and 300 ending at -1263.4350145596, 2e-6 Eh
+  apart, both reporting convergence, differing only in the beta
+  4s/3d split (0.6501 against 0.6547 electrons). Their Fermi-level
+  residuals were 2.7e-4 and 1.2e-4 -- the higher-energy answer the
+  further from stationarity. With the refinement both paths reach
+  -1263.435014795, agreeing to eleven digits.</li>
+<li>The step is chosen by the residual and only checked against the
+  energy: a step that raises it is rejected and the previous state
+  restored, so the rule that nothing is adopted unless it lowers
+  the energy is untouched.</li>
+<li>Orbitals pinned full or empty enter through an active set. One
+  on the wrong side of the chemical potential has a descent
+  direction into the fractional region and joins the set; one on
+  its own side is at a legitimate bound and is left alone.</li>
+<li>Costs nothing where there is nothing to settle: oxygen at M = 1
+  and M = 3 and krypton are identical in energy and Fock count
+  with the refinement on and off.</li>
+<li>The refinement saves and restores the orbital history, the DIIS
+  caches and the rotation-step state around itself, handing back
+  only the improved iterate as one new entry. It moves the iterate
+  with <code>initialize_with_orbitals</code>, which restarts all of that,
+  and a routine that does so from inside an SCF leaves the state
+  machine running on histories that no longer describe where the
+  iterate has been -- measured, that segfaulted on the next
+  rotation step.</li>
+<li>Running it after every optimal-damping step rather than once at
+  the end, gated on the residual being in a range where the
+  orbital energies mean something, is safe with that in place and
+  costs about three and a half times more: on iron at M = 5 it
+  reached the same energy with 272 energy evaluations against 75.
+  The refinement is cheap once, where the orbitals have converged
+  and a single relaxation settles the fractions; run while they
+  are still moving it re-relaxes repeatedly and the next rotation
+  step discards the result.</li>
+<li><code>initialize_with_orbitals</code> no longer zeroes
+  <code>number_of_fock_evaluations</code> when a caller is relocating the
+  iterate rather than starting a calculation. It did, so the
+  counter restarted every time the refinement moved to a trial
+  point, and the cost of the in-loop experiment above read as 18
+  Fock builds against the true 272.</li>
+</ul>
+</li>
 <li>Each setting is now a single self-describing object. An option used
   to be named in three places -- the <code>options()</code> catalog and one
   branch each in the <code>set_*</code> and <code>get_*</code> if-else chains -- so 31
@@ -2329,33 +2243,6 @@
   rather than as an unknown key.</li>
 </ul>
 </li>
-<li>ODA now tries a "collapsed" polytope first: when the full
-  skeleton enumeration would exceed <code>n_particle_types</code>, each
-  particle's skeleton set is replaced by its arithmetic mean --
-  one smudged skeleton per particle, one lambda per particle.
-  <code>npars</code> drops from the pathological "high-symmetry guess"
-  case (e.g. 28 dimensions in the trace that motivated it) down
-  to a handful, cutting vertex evaluations by an order of
-  magnitude. If the collapsed pass fails to descend, the full
-  skeleton set retries transparently -- trust-region refits and
-  everything else apply only to the fallback path. Extra benefit:
-  the smudged density has support in every degenerate orbital, so
-  the SCF can't collapse onto a symmetry-broken saddle from the
-  first-iteration guess.</li>
-<li>Convergence-time full-polytope check. When <code>run()</code> sees
-  <code>converged() == true</code>, ODA is allowed, and the last ODA step
-  used the collapsed skeleton set, it invokes
-  <code>optimal_damping_step(force_full=true)</code> before breaking the
-  SCF loop. That confirms the converged iterate is stationary in
-  the full skeleton set and not just in the collapsed one;
-  sub-noise descents (below
-  <code>0.1 * max(convergence_threshold, K * noise_floor)</code>, the same
-  tolerance the trust-region refit loop uses) are rejected so an
-  already-converged SCF doesn't churn at the arithmetic floor.
-  After a genuine descent the state machine picks the same
-  <code>{OrbitalRotation, DIIS, ODA}</code> preference the normal post-ODA
-  transition uses, so the next step relaxes at the new
-  occupations before revisiting DIIS.</li>
 <li>The per-iteration orbital-occupations block in the verbose SCF
   trace now prints before the <code>converged()</code> check, so the
   occupations at the final iterate reach the log.</li>
@@ -2496,99 +2383,146 @@ O(nhist^2 * n_basis^3) naive to O(n_basis^2) steady-state
   bit. Measured 1.7x to 5.9x faster over block sizes 20 to 800.
   Per orbital-rotation step this runs once, next to the exponential
   above.</li>
-</ul>
-<h4 id="new-features-continued">New Features (continued)</h4>
-<ul>
-<li>Route all library log output through a caller-installable
-  callback. <code>SCFSolver::logger(std::function&lt;void(int level, const
-  std::string &amp; msg)&gt;)</code> registers a sink; the library builds each
-  formatted message via <code>vsnprintf</code> and either hands it to the sink
-  (when set) or writes it to stdout (the pre-callback default). The
-  <code>level</code> argument is the minimum <code>verbosity</code> at which the
-  message would print, so callers can route different severities to
-  different destinations. Python bindings expose it as
-  <code>solver.logger(callback)</code> / <code>solver.logger(None)</code> /
-  <code>solver.has_logger()</code>.</li>
-<li>Every <code>printf</code> call in <code>openorbitaloptimizer/scfsolver.hpp</code>
-  (60 sites, excluding commented-out debug prints) migrated to
-  <code>log_(level, fmt, ...)</code>. Every <code>std::cout &lt;&lt; ...</code> matrix / vector
-  dump (12 live sites) migrated to <code>log_stream_(level) &lt;&lt; ...</code>,
-  an ostream-style companion proxy that RAII-flushes into the same
-  sink. The internal levels reflect the pre-existing
-  <code>if(verbosity_ &gt;= N)</code> gates; unconditional diagnostic warnings
-  and the print_history dump use level 0.</li>
-</ul>
-<h4 id="breaking-changes_1">Breaking Changes</h4>
-<ul>
-<li>The per-option typed getters and setters on <code>SCFSolver</code> have been
-  removed. Use the string-keyed façade instead:
-  <code>solver.set(key, value)</code>, <code>solver.get_real / get_int /
-  get_string(key)</code>, <code>SCFSolver::options()</code>. The Armadillo compatibility
-  shim keeps its typed forwarders and now routes them through the
-  façade.</li>
-<li><code>SCFSolver::run()</code> no longer takes a method-mix argument; it
-  consumes the <code>methods</code> setting, which is normalised to canonical
-  uppercase on <code>set()</code>. Migrate <code>solver.run("ODA + CG")</code> to
-  <code>solver.set("methods", "ODA + CG"); solver.run()</code>.</li>
-<li>Python bindings dropped the per-option typed methods (<code>verbosity</code>,
-  <code>convergence_threshold</code>, <code>maximum_iterations</code>, ...). Use
-  <code>solver.set(key, value)</code> or the attribute-style
-  <code>solver.settings.&lt;key&gt; = value</code>. <code>SCFSolver</code> and <code>OptionInfo</code> are
-  now importable from the <code>openorbital</code> package top level.</li>
-</ul>
-<h4 id="new-features_1">New Features</h4>
-<ul>
-<li>SCF convergence threshold is now clamped to an arithmetic-precision
-  floor: the effective threshold is
-  <code>max(convergence_threshold, K * noise_floor)</code>, where <code>noise_floor</code>
-  is a per-run estimate of the roundoff floor of the DIIS residual
-  <code>C^dagger [F, P] C</code> frozen from the initial Fock. <code>K</code> defaults to
-  10 and is tunable via <code>noise_safety_factor</code>. <code>__float128</code> runs are
-  unaffected because their epsilon is tiny; the clamp mainly rescues
-  low-precision runs from spinning below what the arithmetic can
-  resolve. Callback-driven convergence
-  (<code>callback_convergence_function</code>) is untouched.</li>
-<li>Introduce a string-keyed settings façade on <code>SCFSolver</code>:
-  <code>set(key, value)</code>, <code>get_real/get_int/get_string(key)</code>, and a
-  static <code>options()</code> catalog listing every knob and read-only
-  diagnostic with its type and one-line description. Downstream
-  callers now only need to know this triple to reach any setting,
-  making JSON/dict-shaped configuration pipe-throughs trivial.</li>
-<li>Add <code>openorbital.Settings</code>: an attribute-style proxy that dispatches
-  through the C++ catalog, so
-  <code>solver.settings.convergence_threshold = 1e-9</code> is equivalent to
-  <code>solver.set("convergence_threshold", 1e-9)</code> with the same catalog
-  validation, <code>dir()</code> completion, and read-only diagnostic guards.</li>
-<li>Add <code>SCFSolver::print_settings()</code> which dumps every catalog entry
-  with its current value. Read-only diagnostics that aren't yet
-  computable (e.g. <code>converged</code> before the first <code>initialize_with_*</code>)
-  print as <code>n/a</code> instead of throwing. Python bindings expose it as
-  <code>solver.print_settings()</code> and the same output backs
-  <code>str(solver.settings)</code>.</li>
-<li>Add <code>SCFSolver::citation()</code> and <code>SCFSolver::print_citation()</code> so
-  downstream drivers can echo the canonical reference (Lehtola &amp;
-  Burns, J. Phys. Chem. A <strong>129</strong>, 5651 (2025);
-  doi:10.1021/acs.jpca.5c02110) without hardcoding it, and add a
-  <code>CITATION.cff</code> at the repository root so GitHub's "Cite this
-  repository" button and citation-tracking tools resolve it
-  automatically.</li>
-<li>The three PySCF drivers grew an <code>options=None</code> dict argument on
-  <code>kernel()</code>; entries are forwarded via <code>solver.set(key, value)</code>
-  before the run.</li>
-</ul>
-<h4 id="enhancements_1">Enhancements</h4>
-<ul>
 <li><code>L-BFGS</code> history depth is now controlled by the shared
   <code>maximum_history_length</code> setting; the private
   <code>lbfgs_history_size_</code> knob has been folded away.</li>
 <li><code>brute_force_search_for_lowest_configuration</code> now saves and
   restores <code>verbosity</code> and <code>frozen_occupations</code>, so calling it no
   longer permanently silences and thaws the parent solver.</li>
-<li>Removed the deprecated <code>run_optimal_damping()</code> alias on the
-  Armadillo compatibility shim.</li>
 </ul>
 <h4 id="bug-fixes">Bug Fixes</h4>
 <ul>
+<li>Open shells whose orbitals share particles unequally converge more
+  reliably. After a damping step the solver takes one orbital rotation for
+  each pair of nearly degenerate orbitals with different occupations. It
+  counted one for the whole shell. On such model energies, 107 of 108 runs
+  now converge with <code>ODA + LBFGS</code> instead of 35, in half the Fock
+  builds. Complex orbitals get two rotations for each pair, one for either
+  part of the mixing. Shells of more than five orbitals still get a single
+  rotation, since they need the iterations for the damping steps.</li>
+<li>The optimal-damping step learns from trials that fail. It modelled the
+  energy on whole-number fillings, which can be far off, and shortened
+  the same step until it gave up. The run could then stall with some
+  1e-5 particles left in high orbitals. The slopes found by the trials
+  now correct the model. On model energies that are far from quadratic,
+  all runs converge, with <code>DIIS + ODA + LBFGS</code> in an eighth of the Fock
+  builds. Nothing changes for energies that are exactly quadratic.
+  Once a step has gained most of what it can, it stops trying after a
+  failure. In large systems far from convergence the next orbital
+  rotation gains far more.</li>
+<li>A run in which every method has failed no longer ends at a much higher
+  energy. It moved to the density with the smallest gradient it had seen,
+  which could lie 0.2 Eh higher. It now considers only densities whose
+  energy equals the lowest one to within a tenth of the convergence
+  threshold.</li>
+<li>The search for the final occupations of an open shell no longer rejects
+  all of its own steps. It compared them with the density it leaves out,
+  which is lower until the orbitals are relaxed. On model energies with an
+  open shell this saves about 30 % of all Fock builds.</li>
+<li>The L-BFGS and conjugate-gradient steps make full use of earlier
+  steps. Between two steps the solver mixes orbitals of equal occupation
+  and can flip their signs, but the stored vectors stayed in the old
+  orbitals, so much of what they told was wrong. On model energies with a
+  strong coupling between the rotations, L-BFGS now takes 4 to 25 times
+  fewer Fock builds and converges in many runs that used to stall.<ul>
+<li>Conjugate gradients take the curvature along the last step into
+  account, which the Polak-Ribiere formula does only if that step
+  ended at the lowest point. Atoms from Ti to Ni need a third fewer
+  Fock builds with <code>ODA + CG</code>.</li>
+<li>A solver that is started again no longer uses what it remembers of
+  the earlier run.</li>
+<li>L-BFGS drops earlier steps whose gradient change is almost
+  perpendicular to them. They only added noise to the model.</li>
+</ul>
+</li>
+<li>The refinement of partial occupations no longer moves to a maximum or a
+  saddle point of the energy, where orbitals have equal energies but sink
+  as they fill up. It leaves such shells to the optimal-damping step.
+  A correction to the curvature that would make a minimum look like such a
+  point is left out.</li>
+<li>The model minimisation of the optimal-damping step
+  (<code>solve_polytope_qp</code>) reaches the minimum also when the model has no
+  curvature in some or all directions. It stopped early, in the worst
+  case without moving at all, so the step could fail although a vertex it
+  had just evaluated lay lower in energy.<ul>
+<li>The result no longer depends on the unit of energy. With a large
+  enough curvature the weights could sum to more than one, which
+  gives the reference density a negative weight.</li>
+<li>Models that curve downward in some directions are followed to a
+  minimum. The search could run out of iterations on the way if the
+  curvature was large compared to the slope, or stop at a saddle
+  point.</li>
+<li>Curvatures that cancel to roundoff count as zero. They could stop
+  the search short of the minimum, more often on processors that fuse
+  multiplications and additions, such as ARM.</li>
+</ul>
+</li>
+<li>The occupation refinement moves all particle types in one step. It used
+  to move them one at a time, although moving one spin shifts the orbital
+  energies of the other, so with fractional occupations in both it made
+  little progress and could run out of sweeps. On 334 model systems with
+  two coupled particle types, 87 % now reach the target residual instead
+  of 55 %, in about half the Fock builds. Nothing changes when only one
+  particle type has occupations to refine.</li>
+<li>The convergence threshold is no longer raised much further than
+  roundoff requires. The noise estimate assumed the largest possible
+  error in every element of the commutator, which made it 6 to 300 times
+  too high for the <code>rms</code> and <code>fro</code> error norms in bases with steep
+  functions, and even more for <code>1</code>.</li>
+<li><code>add_entry</code> checks a Fock build before storing it. A build with a
+  NaN or infinite energy or Fock matrix was refused with an exception but
+  stayed in the history, where a caller that caught the exception would
+  go on with it.</li>
+<li>Changing <code>error_norm</code> during a run no longer leaves cached density
+  differences measured in the old norm.</li>
+<li>The A/EDIIS weights are the lowest minimum on the simplex. The search
+  threw away its result and returned the newest density alone if that one
+  had zero weight, could stop at a maximum, and took thousands of
+  iterations on indefinite problems.</li>
+<li>The curvature update of the occupation refinement can no longer divide
+  by roundoff in single precision.</li>
+<li>The optimal-damping step considers every filling of a cluster of
+  orbitals with unequal capacities when the particle number is exactly at
+  the tolerance between a partly and a completely filled orbital.</li>
+<li>The line searches find the extremum of a nearly quadratic cubic fit
+  accurately. One of the two solutions was lost to cancellation, and
+  fits to small energies were mistaken for constants.</li>
+<li>The line search rejects an orbital rotation in which any block is not
+  finite, instead of sizing the step from the remaining blocks.</li>
+<li><code>cleanup()</code> no longer reads past the end of an empty vector when the
+  orbital history holds a single entry, which segfaulted every SCF that
+  reached it. It assumed at least two entries: it sized its
+  <code>density_differences</code> vector as <code>orbital_history_.size()-1</code> -- an
+  unsigned expression that wraps on an empty history -- and then
+  indexed both that vector and the sorted-index vector at 0. The
+  <code>idx(0)</code> read is the one that crashes, and it is unconditional, so
+  the failure does not depend on the verbosity.<ul>
+<li>Reachable only without DIIS in the method set, i.e. exactly
+  <code>"ODA + CG"</code> and <code>"ODA + LBFGS"</code>, which is why the defaults
+  never showed it. The stall exit is not the trigger; it <code>break</code>s
+  before <code>cleanup()</code> runs. A history falls to one entry in
+  <code>cleanup()</code>'s own erase loop, and the crash comes on the next
+  iteration if the step taken there declines to evaluate any
+  density -- <code>add_entry</code> appends before judging the energy, so any
+  step that evaluates leaves at least two.</li>
+<li>Pruning a history of fewer than two entries is a no-op by
+  definition, so the guard changes no converging calculation.
+  Reported against HelFEM's <code>gensap</code>, where a hydrogen atom with
+  <code>--lmax=0 --nelem=3 --method=HF --scfmethods="ODA + CG"</code> died at
+  iteration 2 and now converges to -0.4999999941.</li>
+</ul>
+</li>
+<li>The orbital rotations treat energies that are equal within the noise
+  more carefully.<ul>
+<li>With a loose convergence threshold, a step could end at a maximum
+  of the energy.</li>
+<li>Augmented Roothaan-Hall steps that improve only the occupations are
+  accepted.</li>
+<li>A step that converges the orbital gradient is accepted also if it
+  makes the occupations slightly worse. Runs could stall there.</li>
+</ul>
+</li>
+<li>A run that stalls and is then converged by the Aufbau cleanup says so.</li>
 <li>The Aufbau cleanup is no longer rejected on atoms with a fractionally
   occupied Fermi level. It swapped the occupation vector but judged it
   on orbitals that were relaxed for the <em>old</em> occupations, so it lost
@@ -2795,11 +2729,8 @@ O(nhist^2 * n_basis^3) naive to O(n_basis^2) steady-state
   automatically in <code>__float128</code>.</li>
 </ul>
 </li>
-<li><code>initialize_with_orbitals</code> now resets <code>last_oda_via_collapsed_</code>
-  and <code>last_polytope_dimension_</code> along with the rest of the
-  per-run state. Left set from an earlier run on the same solver,
-  the former made the convergence-time full-polytope check fire on
-  a run that never took a collapsed ODA step.</li>
+<li><code>initialize_with_orbitals</code> now resets <code>last_polytope_dimension</code>
+  along with the rest of the per-run state.</li>
 <li>The degenerate-cluster walk had two implementations with opposite
   boundaries: the ODA skeleton enumeration included an orbital
   exactly one threshold away from the cluster start, the
@@ -2858,14 +2789,14 @@ O(nhist^2 * n_basis^3) naive to O(n_basis^2) steady-state
   same reason.</li>
 </ul>
 <h2 id="v040-2026-07-20">v0.4.0 / 2026-07-20</h2>
-<h4 id="breaking-changes_2">Breaking Changes</h4>
+<h4 id="breaking-changes_1">Breaking Changes</h4>
 <ul>
 <li>The linear-algebra backend switched from Armadillo to Eigen 3.4. The public
   API keeps the <code>SCFSolver&lt;Torb, Tbase&gt;</code> template signature via a compat shim,
   but callers that reached into Armadillo types directly must migrate to the
   new <code>OpenOrbitalOptimizer::Matrix&lt;T&gt;</code> / <code>Vector&lt;T&gt;</code> / <code>IndexVector</code> aliases.</li>
 </ul>
-<h4 id="new-features_2">New Features</h4>
+<h4 id="new-features_1">New Features</h4>
 <ul>
 <li><a href="https://github.com/SusiLehtola/OpenOrbitalOptimizer/pull/38">#38</a> Port the
   library and <code>atomtest</code> from Armadillo to Eigen 3, unlocking arbitrary-precision
@@ -2883,7 +2814,7 @@ O(nhist^2 * n_basis^3) naive to O(n_basis^2) steady-state
 <li><a href="https://github.com/SusiLehtola/OpenOrbitalOptimizer/pull/10">#10</a> New
   <code>--oda</code> / <code>--odadegthresh</code> / <code>--maxiter</code> flags in the <code>atomtest</code> driver.</li>
 </ul>
-<h4 id="enhancements_2">Enhancements</h4>
+<h4 id="enhancements_1">Enhancements</h4>
 <ul>
 <li>Python bindings expose the new API surface: <code>run(methods=...)</code>,
   <code>set_batched_fock_builder</code>, <code>has_batched_fock_builder</code>,
@@ -2902,8 +2833,8 @@ O(nhist^2 * n_basis^3) naive to O(n_basis^2) steady-state
   explicitly opts in.</li>
 </ul>
 <h2 id="v030-2026-05-21">v0.3.0 / 2026-05-21</h2>
-<h4 id="breaking-changes_3">Breaking Changes</h4>
-<h4 id="new-features_3">New Features</h4>
+<h4 id="breaking-changes_2">Breaking Changes</h4>
+<h4 id="new-features_2">New Features</h4>
 <ul>
 <li><a href="https://github.com/SusiLehtola/OpenOrbitalOptimizer/pull/34">#34</a> Add Python interface!
   This covers the most common <code>SCFSolver&lt;double, double&gt;</code> case; others added upon request.</li>
@@ -2913,7 +2844,7 @@ O(nhist^2 * n_basis^3) naive to O(n_basis^2) steady-state
   to set the number of steps with no DIIS energy improvement after which to use ODA independently of
   DIIS history length. Previously used <code>maximum_history_length</code>/2</li>
 </ul>
-<h4 id="enhancements_3">Enhancements</h4>
+<h4 id="enhancements_2">Enhancements</h4>
 <ul>
 <li><a href="https://github.com/SusiLehtola/OpenOrbitalOptimizer/pull/35">#35</a> Explicitly symmetrize matices
   for DIIS error calculation to avoid numerical issues.</li>
@@ -2938,9 +2869,9 @@ O(nhist^2 * n_basis^3) naive to O(n_basis^2) steady-state
 <li>Added a <code>CLAUDE.md</code> file to aid agents.</li>
 </ul>
 <h2 id="v020-2025-08-12">v0.2.0 / 2025-08-12</h2>
-<h4 id="breaking-changes_4">Breaking Changes</h4>
-<h4 id="new-features_4">New Features</h4>
-<h4 id="enhancements_4">Enhancements</h4>
+<h4 id="breaking-changes_3">Breaking Changes</h4>
+<h4 id="new-features_3">New Features</h4>
+<h4 id="enhancements_3">Enhancements</h4>
 <ul>
 <li><a href="https://github.com/SusiLehtola/OpenOrbitalOptimizer/pull/26">#26</a> add callback so caller can
    apply its own convergence criteria.</li>
@@ -2963,7 +2894,7 @@ O(nhist^2 * n_basis^3) naive to O(n_basis^2) steady-state
 <li>Fix GCC 15 warnings</li>
 </ul>
 <h2 id="v010-2025-03-30">v0.1.0 / 2025-03-30</h2>
-<h4 id="new-features_5">New Features</h4>
+<h4 id="new-features_4">New Features</h4>
 <ul>
 <li><a href="https://github.com/SusiLehtola/OpenOrbitalOptimizer/pull/20">#20</a> Intf -- allow OOO and
    IntegratorXX to work on Windows.</li>

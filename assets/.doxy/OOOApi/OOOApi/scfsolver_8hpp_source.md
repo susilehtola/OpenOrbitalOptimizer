@@ -2219,9 +2219,7 @@ namespace OpenOrbitalOptimizer {
       size_t npars = 0;
       for(auto & trial: trial_occupations_per_particle)
         npars += trial.size();
-      // Record the polytope dimension so the outer SCF state machine
-      // can size its post-ODA orbital-rotation burst when the user has not overridden
-      // orbital_rotation_steps_after_oda_.
+      // Only a diagnostic
       last_polytope_dimension_ = npars;
       log_(5, "%i parameters in optimal damping\n", (int) npars);
       log_flush_();
