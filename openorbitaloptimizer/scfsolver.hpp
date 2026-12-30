@@ -9809,6 +9809,16 @@ namespace OpenOrbitalOptimizer {
         cleanup();
       }
 
+      // The last iteration can be the one that converges the orbital
+      // gradient. The occupations still have to be settled: until then
+      // converged() can hold well above the minimum.
+      const bool out_of_iterations =
+        rs.iteration > maximum_iterations_ + rs.rescue_iterations;
+      if(out_of_iterations && maximum_iterations_ > 0 && converged()) {
+        begin_iteration_(rs);
+        finish_converged_(rs);
+      }
+
       // A run that stalled a few percent above the threshold is not
       // meaningfully different from one that reached it, and without
       // this the two would hand back utterly different things: an
