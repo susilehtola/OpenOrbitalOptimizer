@@ -9777,6 +9777,9 @@ namespace OpenOrbitalOptimizer {
     /// failed in succession.
     void run() {
       RunState rs = start_run_();
+      // Whether the last iteration settled the occupations and found that
+      // the run should go on
+      bool resumed = false;
       for(rs.iteration = 1;
           rs.iteration <= maximum_iterations_ + rs.rescue_iterations;
           rs.iteration++) {
@@ -9788,10 +9791,12 @@ namespace OpenOrbitalOptimizer {
         if(converged() && untested_guess)
           rs.step = StepKind::ODA;
         else if(converged()) {
-          if(finish_converged_(rs) == LoopAction::Stop)
+          resumed = finish_converged_(rs) == LoopAction::Resume;
+          if(!resumed)
             break;
           continue;
         }
+        resumed = false;
 
         leave_stalled_diis_(rs);
         old_energy_ = get_energy();
@@ -9814,9 +9819,14 @@ namespace OpenOrbitalOptimizer {
       // converged() can hold well above the minimum.
       const bool out_of_iterations =
         rs.iteration > maximum_iterations_ + rs.rescue_iterations;
-      if(out_of_iterations && maximum_iterations_ > 0 && converged()) {
-        begin_iteration_(rs);
-        finish_converged_(rs);
+      if(out_of_iterations && maximum_iterations_ > 0) {
+        if(!resumed && converged()) {
+          begin_iteration_(rs);
+          resumed = finish_converged_(rs) == LoopAction::Resume;
+        }
+        if(resumed)
+          log_(1, "Out of iterations at energy % .10f before the occupations"
+                  " were settled.\n", (double) get_energy());
       }
 
       // A run that stalled a few percent above the threshold is not
