@@ -195,7 +195,7 @@ int main() {
   check_convergence<double>("real", "LBFGS", 12, 60);
   check_convergence<double>("real", "CG", 11, 400);
   check_convergence<std::complex<double>>("complex", "LBFGS", 12, 60);
-  check_convergence<std::complex<double>>("complex", "CG", 11, 400);
+  check_convergence<std::complex<double>>("complex", "CG", 11, 150);
   for (int seed = 1; seed <= 6; ++seed) {
     check_restart("LBFGS", seed);
     check_restart("CG", seed);

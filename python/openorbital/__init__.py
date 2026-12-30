@@ -6,7 +6,7 @@ expects the caller to supply a Fock-builder callback that maps a
 density matrix to an energy and Fock matrix in an orthonormal basis;
 the library then performs DIIS / A-DIIS / E-DIIS extrapolation,
 optimal damping with skeleton density matrices for degenerate shells,
-and preconditioned Polak-Ribiere conjugate-gradient orbital rotations.
+and preconditioned conjugate-gradient or L-BFGS orbital rotations.
 
 The single class exposed by this binding is ``SCFSolver`` (for real
 orbital coefficients and real bases at double precision); the four

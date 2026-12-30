@@ -930,12 +930,10 @@ namespace OpenOrbitalOptimizer {
     /// What the CG and L-BFGS steps remember of earlier rotations.
     ///
     /// ``gradient`` is the gradient the last accepted step started from,
-    /// and ``displacement`` the rotation it made. CG continues from the
-    /// ``direction`` of that step, with ``slope`` the product of the
-    /// gradient and its preconditioned self. L-BFGS turns the first two
-    /// into a curvature pair once the gradient at the end of the step is
-    /// known, and keeps the last maximum_history_length_ of the pairs in
-    /// ``s``, ``y`` and ``rho``.
+    /// and ``displacement`` the rotation it made. They become a
+    /// curvature pair once the gradient at the end of the step is known.
+    /// ``s``, ``y`` and ``rho`` hold the pairs: the last one for CG, and
+    /// the last maximum_history_length_ for L-BFGS.
     ///
     /// All of these are expressed in the orbitals ``frame``, those the
     /// step ended at. The next step works in other orbitals, since
@@ -948,8 +946,6 @@ namespace OpenOrbitalOptimizer {
       std::deque<Tbase> rho;
       Vector<Tbase> gradient;
       Vector<Tbase> displacement;
-      Vector<Tbase> direction;
-      Tbase slope = 0;
       Orbitals<Torb> frame;
       std::vector<OrbitalRotation> dofs;
     };
@@ -3916,8 +3912,7 @@ namespace OpenOrbitalOptimizer {
     /// of freedom, or line search exhausted).
     // --- Orbital-rotation step infrastructure ----------------------
     //
-    // scaled_steepest_descent_step() (PR+ CG) and lbfgs_step()
-    // (limited-memory BFGS, follow-up) both follow the same outline:
+    // cg_step() and lbfgs_step() both follow the same outline:
     //
     //   1. Pseudo-diagonalise F within equal-occupation sub-blocks to
     //      get a canonical orbital basis and orbital energies eps.
@@ -3925,13 +3920,12 @@ namespace OpenOrbitalOptimizer {
     //      different occupations.
     //   3. Compute the gradient g_alpha and diagonal Hessian h_alpha.
     //   4. Build a descent direction d, possibly with curvature
-    //      correction (PR+ CG or L-BFGS).
+    //      correction.
     //   5. Run a sigma-line-search along C(t) = C_pseudo * exp(t K).
     //
     // Steps 1-3 and the K, t_max, evaluate-at, slope-at-trial pieces
-    // of step 5 are shared. The two algorithms differ only in how
-    // step 4 builds the trial-1 direction (PR+ CG mix vs L-BFGS two-
-    // loop recursion) and in what state they carry between calls.
+    // of step 5 are shared with ARH. CG and L-BFGS differ only in how
+    // many earlier steps correct the direction in step 4: one or several.
     struct RotationStepContext {
       Orbitals<Torb> C_pseudo;
       OrbitalOccupations<Tbase> n_ref;
@@ -4336,7 +4330,7 @@ namespace OpenOrbitalOptimizer {
     /// n(t) = n_ref + t * d_occ. trial_0_direction(sigma, d_occ)
     /// returns the initial rotation direction at
     /// sigma = initial_level_shift_, including whatever curvature
-    /// correction the caller applies (PR+ CG, L-BFGS, ARH), and writes
+    /// correction the caller applies (CG, L-BFGS, ARH), and writes
     /// the occupation direction to d_occ if it has one. Leaving d_occ
     /// empty, which is what every step but the joint ARH one does,
     /// gives a search at fixed occupations.
@@ -4370,10 +4364,6 @@ namespace OpenOrbitalOptimizer {
     ///     thing under suspicion.
     /// Returns true on success, writing the accepted direction to
     /// d_accepted and the step length taken along it to t_accepted.
-    /// The two are reported separately because callers want different
-    /// things: the CG recursion conjugates against the previous
-    /// direction, whereas L-BFGS needs the displacement t*d that the
-    /// step actually made in parameter space.
     template<typename Trial0DirectionFunc>
     bool sigma_line_search_(const RotationStepContext & ctx,
                             Trial0DirectionFunc trial_0_direction,
@@ -4647,7 +4637,6 @@ namespace OpenOrbitalOptimizer {
       for(auto & y : history.y) transport_rotation_(y, W, ctx);
       transport_rotation_(history.gradient, W, ctx);
       transport_rotation_(history.displacement, W, ctx);
-      transport_rotation_(history.direction, W, ctx);
       history.frame = ctx.C_pseudo;
     }
 
@@ -4656,65 +4645,13 @@ namespace OpenOrbitalOptimizer {
                           const Vector<Tbase> & d, Tbase t) {
       RotationHistory & history = rotation_history_;
       history.gradient = ctx.g;
-      history.direction = d;
       history.displacement = t * d;
-      history.slope =
-        -preconditioned_sd_direction_(ctx, initial_level_shift_).dot(ctx.g);
       history.frame = get_orbitals();
       history.dofs = ctx.dofs;
     }
 
-    /// Apply the PR+ CG mix in place to a preconditioned-SD direction
-    /// if there is an earlier step to continue from. Leaves d unchanged
-    /// if not, or if the CG direction has lost descent character.
-    /// Gradients are multiplied in the metric of the preconditioner, so
-    /// that stiff rotations do not dominate the mixing factor.
-    void apply_pr_plus_cg_mix_(Vector<Tbase> & d,
-                               const RotationStepContext & ctx) const {
-      const RotationHistory & history = rotation_history_;
-      if(history.direction.size() != ctx.g.size()
-         || !(history.slope > std::numeric_limits<Tbase>::min()))
-        return;
-      Tbase beta_PR = -d.dot(ctx.g - history.gradient) / history.slope;
-      Tbase beta = std::max(beta_PR, Tbase(0));
-      Vector<Tbase> d_cg = d + beta * history.direction;
-      if(d_cg.dot(ctx.g) < 0) {
-        log_(5, "Scaled SD: CG update with beta = %e (PR = %e).\n", (double) (beta), (double) (beta_PR));
-        d = d_cg;
-      } else if(verbosity_ >= 5) {
-        log_(5, "Scaled SD: CG direction not descent, resetting to preconditioned SD.\n");
-      }
-    }
-
-    /// Preconditioned PR+ scaled-steepest-descent step on the orbital
-    /// rotations at fixed occupations.
-    bool scaled_steepest_descent_step() {
-      RotationStepContext ctx;
-      if(!build_rotation_step_context_(ctx)) return false;
-      transport_rotation_history_(ctx);
-
-      Vector<Tbase> d_accepted;
-      Tbase t_accepted = 0;
-      bool success = sigma_line_search_(
-          ctx,
-          [&](Tbase sigma, Vector<Tbase> &) {
-            Vector<Tbase> d = preconditioned_sd_direction_(ctx, sigma);
-            apply_pr_plus_cg_mix_(d, ctx);
-            return d;
-          },
-          d_accepted,
-          t_accepted,
-          "Scaled SD");
-
-      if(success)
-        record_rotation_(ctx, d_accepted, t_accepted);
-      else
-        clear_orbital_rotation_history_();
-      return success;
-    }
-
     /// Forget everything the orbital-rotation steps carry between
-    /// calls -- the PR+ CG direction and the L-BFGS curvature pairs.
+    /// calls: the last step and the curvature pairs.
     ///
     /// Both describe a trajectory of successive rotation steps, so
     /// they are only meaningful while the rotations are the only thing
@@ -4784,27 +4721,41 @@ namespace OpenOrbitalOptimizer {
     /// that, and the curvature history then compounds it, since the
     /// step it produces becomes the next s.
     void apply_lbfgs_correction_(Vector<Tbase> & d,
-                                 const RotationStepContext & ctx) const {
+                                 const RotationStepContext & ctx,
+                                 const char * tag) const {
       if(rotation_history_.s.empty()) return;
       Vector<Tbase> d_lbfgs = lbfgs_direction_(ctx, initial_level_shift_);
       Tbase rate_lbfgs = -d_lbfgs.dot(ctx.g) / d_lbfgs.norm();
       Tbase rate_sd = -d.dot(ctx.g) / d.norm();
       if(rate_lbfgs >= lbfgs_minimum_relative_descent_ * rate_sd) {
-        log_(5, "L-BFGS: applying two-loop direction (history size %zu).\n",
+        log_(5, "%s: applying two-loop direction (history size %zu).\n", tag,
                rotation_history_.s.size());
         d = d_lbfgs;
       } else if(verbosity_ >= 5) {
-        log_(5, "L-BFGS: two-loop direction descends at %e per unit length "
-                "against preconditioned SD's %e, keeping SD.\n",
+        log_(5, "%s: two-loop direction descends at %e per unit length "
+                "against preconditioned SD's %e, keeping SD.\n", tag,
              (double) (rate_lbfgs), (double) (rate_sd));
       }
     }
 
-    /// L-BFGS step on the orbital rotations. Mirrors
-    /// scaled_steepest_descent_step but builds the trial-1 direction
-    /// from a limited-memory BFGS approximation to the inverse Hessian
-    /// rather than from PR+ CG.
+    /// Conjugate-gradient step on the orbital rotations, in the
+    /// memoryless quasi-Newton form of Shanno, Math. Oper. Res. 3, 244
+    /// (1978). It equals the Polak-Ribiere form for exact line searches,
+    /// but uses the curvature along the last step also when that did not
+    /// end at the minimum, as here where the first descent is accepted.
+    bool cg_step() {
+      return quasi_newton_rotation_step_(/*memory=*/1, "CG");
+    }
+
+    /// L-BFGS step on the orbital rotations.
     bool lbfgs_step() {
+      return quasi_newton_rotation_step_((size_t) maximum_history_length_,
+                                         "L-BFGS");
+    }
+
+    /// Orbital rotation along the two-loop direction from up to ``memory``
+    /// curvature pairs, at fixed occupations.
+    bool quasi_newton_rotation_step_(size_t memory, const char * tag) {
       RotationStepContext ctx;
       if(!build_rotation_step_context_(ctx)) return false;
       transport_rotation_history_(ctx);
@@ -4818,13 +4769,19 @@ namespace OpenOrbitalOptimizer {
           history.s.push_back(history.displacement);
           history.y.push_back(y);
           history.rho.push_back(Tbase(1) / ys);
-          while(history.s.size() > (size_t) maximum_history_length_) {
+          while(history.s.size() > memory) {
             history.s.pop_front();
             history.y.pop_front();
             history.rho.pop_front();
           }
-        } else if(verbosity_ >= 5) {
-          log_(5, "L-BFGS: curvature condition violated (y.s = %e), pair dropped.\n", (double) (ys));
+        } else {
+          log_(5, "%s: curvature condition violated (y.s = %e), pair dropped.\n", tag, (double) (ys));
+          if(memory == 1) {
+            // Conjugate gradients continue from the last step or not at all
+            history.s.clear();
+            history.y.clear();
+            history.rho.clear();
+          }
         }
         history.displacement.resize(0);
       }
@@ -4835,12 +4792,12 @@ namespace OpenOrbitalOptimizer {
           ctx,
           [&](Tbase sigma, Vector<Tbase> &) {
             Vector<Tbase> d = preconditioned_sd_direction_(ctx, sigma);
-            apply_lbfgs_correction_(d, ctx);
+            apply_lbfgs_correction_(d, ctx, tag);
             return d;
           },
           d_accepted,
           t_accepted,
-          "L-BFGS");
+          tag);
 
       if(success)
         record_rotation_(ctx, d_accepted, t_accepted);
@@ -5784,7 +5741,7 @@ namespace OpenOrbitalOptimizer {
     }
 
     /// Augmented Roothaan-Hall step on the orbital rotations. Sibling
-    /// of lbfgs_step and scaled_steepest_descent_step: same context,
+    /// of quasi_newton_rotation_step_: same context,
     /// same line search, and the same fall back to preconditioned SD
     /// when the curvature model has nothing to add.
     ///
@@ -5919,7 +5876,7 @@ namespace OpenOrbitalOptimizer {
     /// rejected a request for more than one.
     bool orbital_rotation_step_(const AllowedMethods & allowed) {
       if(allowed.arh) return arh_step();
-      return allowed.lbfgs ? lbfgs_step() : scaled_steepest_descent_step();
+      return allowed.lbfgs ? lbfgs_step() : cg_step();
     }
 
     /// Display name of the selected orbital-rotation step.
@@ -8633,8 +8590,10 @@ namespace OpenOrbitalOptimizer {
       if(rs.rotation_steps_remaining > 0 && rotation_ok && !burst_tripped
          && rs.burst.until_relaxed) {
         const Tbase residual = fermi_level_error();
-        burst_tripped = energy_before - get_energy()
-          < Tbase(1) / Tbase(100) * residual * residual;
+        // Close to convergence the energy can go up by roundoff
+        burst_tripped = residual > effective_convergence_threshold_()
+          && energy_before - get_energy()
+               < Tbase(1) / Tbase(100) * residual * residual;
         if(burst_tripped)
           log_(5, "Burst exit: the occupations have more to gain.\n");
       }
@@ -9786,8 +9745,8 @@ namespace OpenOrbitalOptimizer {
     /// coefficients and implies ``"DIIS"``, so asking for both is an
     /// error rather than a silent preference), ``"ODA"``
     /// (optimal-damping polytope step on the skeleton density
-    /// matrices), and ``"CG"`` (preconditioned PR+ scaled steepest
-    /// descent on orbital rotations at fixed occupations). The
+    /// matrices), and ``"CG"`` (preconditioned conjugate gradients
+    /// on orbital rotations at fixed occupations). The
     /// orbital-rotation slot also accepts ``"LBFGS"`` and ``"ARH"``
     /// (augmented Roothaan-Hall: the Roothaan-Hall diagonal made exact
     /// on the directions the density history spans).
@@ -9798,7 +9757,7 @@ namespace OpenOrbitalOptimizer {
     ///   ``"LCIIS"``               least-squares commutator extrapolation
     ///   ``"ODA"``                 standalone polytope minimisation
     ///   ``"DIIS + ODA + LBFGS"``  full compound algorithm (default)
-    ///   ``"DIIS + ODA + CG"``     PR+ CG in place of L-BFGS
+    ///   ``"DIIS + ODA + CG"``     CG in place of L-BFGS
     ///   ``"DIIS + ODA + ARH"``    augmented Roothaan-Hall rotations
     ///   ``"ODA + CG"``            DIIS-less compound
     ///

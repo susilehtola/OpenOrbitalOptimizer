@@ -569,8 +569,10 @@
   orbitals, so much of what they told was wrong. On model energies with a
   strong coupling between the rotations, L-BFGS now takes 4 to 25 times
   fewer Fock builds and converges in many runs that used to stall.
-    - The conjugate-gradient mixing factor is evaluated with the
-      preconditioned gradients. Stiff rotations dominated it before.
+    - Conjugate gradients take the curvature along the last step into
+      account, which the Polak-Ribiere formula does only if that step
+      ended at the lowest point. Atoms from Ti to Ni need a third fewer
+      Fock builds with ``ODA + CG``.
     - A solver that is started again no longer uses what it remembers of
       the earlier run.
     - L-BFGS drops earlier steps whose gradient change is almost
