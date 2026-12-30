@@ -22,9 +22,11 @@ using OpenOrbitalOptimizer::SCFSolver;
 using OpenOrbitalOptimizer::Matrix;
 using OpenOrbitalOptimizer::Vector;
 using OpenOrbitalOptimizer::IndexVector;
+using OpenOrbitalOptimizer::FockBuilder;
 using OpenOrbitalOptimizer::FockBuilderReturn;
 using OpenOrbitalOptimizer::DensityMatrix;
 
+#include "model_energies.hpp"
 #include "test_common.hpp"
 
 namespace {
@@ -412,6 +414,55 @@ void check_noisy_energies_converge() {
   REQUIRE(exits == 0);
 }
 
+/// The roundoff of a large total energy hides the last steps to a tight
+/// threshold, and the density that happened to round lowest must not block
+/// them. The energy is quadratic, with closed shells and a large constant.
+void check_tight_threshold_with_a_large_energy() {
+  const int n = 12, occupied = 4;
+  for (const char * methods : {"DIIS", "DIIS + ODA + LBFGS", "ODA + LBFGS",
+                               "ODA + CG", "ODA + ARH"}) {
+    int converged = 0, runs = 0, builds = 0;
+    for (int seed = 1; seed <= 40; ++seed) {
+      ooo_models::Sequence next{(unsigned long long) seed};
+      for (int i = 0; i < 10; ++i) next();
+      Matrix<double> h(n, n), A(n, n);
+      for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j) A(i, j) = next();
+      for (int i = 0; i < n; ++i)
+        for (int j = 0; j <= i; ++j) h(i, j) = h(j, i) = 0.1 * next();
+      for (int i = 0; i < n; ++i)
+        h(i, i) += i < occupied ? -20.0 / (1 + 3 * i) : 0.2 * (i - occupied + 1);
+      const Matrix<double> J = 0.05 * A * A.transpose() / n;
+      const FockBuilder<double, double> fock =
+        [&](const DensityMatrix<double, double> & dm) {
+          const Matrix<double> D = dm.first[0] * dm.second[0].asDiagonal()
+                                   * dm.first[0].transpose();
+          const Matrix<double> JDJ = J * D * J;
+          // Adding to the constant term by term rounds every time
+          double E = -560.0;
+          for (int i = 0; i < n; ++i)
+            for (int j = 0; j < n; ++j)
+              E += D(i, j) * (h(i, j) + 0.5 * JDJ(i, j));
+          return FockBuilderReturn<double, double>(E, {Matrix<double>(h + JDJ)});
+        };
+      Solver s(IndexVector::Ones(1), Vector<double>::Constant(1, 2.0),
+               Vector<double>::Constant(1, 2.0 * occupied), fock, {"a"});
+      s.set(std::string("verbosity"), 0);
+      s.set(std::string("methods"), std::string(methods));
+      s.set(std::string("convergence_threshold"), 1e-12);
+      s.initialize_with_fock({h});
+      s.run();
+      ++runs;
+      if (s.converged()) ++converged;
+      builds += s.get_int("number_of_fock_evaluations");
+    }
+    std::printf("  tight threshold, %s: %d of %d runs converged, %.1f builds "
+                "on average\n", methods, converged, runs,
+                (double) builds / runs);
+    REQUIRE(converged == runs);
+  }
+}
+
 // With a loose threshold, a rise in energy can be smaller than a tenth of
 // it without being noise. Here the first step ends at a maximum, where the
 // gradient is small, beyond a minimum.
@@ -475,6 +526,7 @@ int main() {
   check_fermi_level_error_of_entries();
   check_noisy_energies_converge();
   check_maximum_is_not_accepted();
+  check_tight_threshold_with_a_large_energy();
   if (ooo_test::failures > 0) {
     std::printf("%d check(s) failed\n", ooo_test::failures);
     return 1;

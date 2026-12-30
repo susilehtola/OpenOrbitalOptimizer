@@ -365,7 +365,8 @@ namespace OpenOrbitalOptimizer {
     /// the clamp. K > 0 keeps low-precision runs (float, and
     /// eventually MPFR at reduced precision) from spinning below
     /// what the arithmetic can resolve, while __float128 users see
-    /// no change because their epsilon is tiny.
+    /// no change because their epsilon is tiny. The estimated roundoff
+    /// of the total energy is proportional to K as well.
     Setting<Tbase> noise_safety_factor_{
         settings_, "noise_safety_factor",
         "K in effective threshold max(convergence_threshold, K * noise_floor)",
@@ -1686,6 +1687,34 @@ namespace OpenOrbitalOptimizer {
       return effective_convergence_threshold_() / Tbase(10);
     }
 
+    /// Roundoff of the total energy. It grows with the energy, which is a
+    /// sum of many terms that cancel in part. The factor is 1000 by default.
+    /// The energies of a converged krypton atom scatter by about 500 times
+    /// the machine epsilon with numerical integration.
+    Tbase energy_noise_() const {
+      return Tbase(100) * noise_safety_factor_
+        * std::numeric_limits<Tbase>::epsilon() * std::abs(lowest_energy_);
+    }
+
+    /// Energies that differ by less than this count as equal: the
+    /// difference does not matter for convergence, or is roundoff.
+    Tbase energy_resolution_() const {
+      return std::max<Tbase>(minimum_useful_descent_(), energy_noise_());
+    }
+
+    /// Whether an entry is so close to the lowest energy, and so nearly
+    /// converged, that it is compared to others on its gradients. The
+    /// energy changes with the square of the gradient. With a tight
+    /// threshold the change drops below the roundoff long before the
+    /// gradient has converged, so the roundoff has a limit of its own.
+    bool judged_on_gradient_(Tbase energy, Tbase gradient) const {
+      const Tbase rise = energy - lowest_energy_;
+      const Tbase noise = energy_noise_();
+      return (rise <= minimum_useful_descent_()
+              && gradient <= Tbase(10) * effective_convergence_threshold_())
+        || (rise <= noise && gradient <= std::sqrt(noise));
+    }
+
     /// Whether the last entry of the history should replace its first
     /// one, the current iterate. It does if its energy is lower than any
     /// before it.
@@ -1713,13 +1742,11 @@ namespace OpenOrbitalOptimizer {
       const Tbase energy = get_energy(newest);
       if(energy < lowest_energy_) return true;
 
-      const Tbase highest = lowest_energy_ + minimum_useful_descent_();
-      const Tbase largest = Tbase(10) * effective_convergence_threshold_();
       const Tbase orbital_now = diis_error_norm();
-      if(get_energy() > highest || orbital_now > largest)
+      if(!judged_on_gradient_(get_energy(), orbital_now))
         return energy < get_energy();
       const Tbase orbital = diis_error_norm(newest);
-      if(energy > highest || orbital > largest) return false;
+      if(!judged_on_gradient_(energy, orbital)) return false;
 
       // Differences well below the convergence threshold do not count
       const Tbase negligible = effective_convergence_threshold_() / Tbase(10);
@@ -1751,7 +1778,7 @@ namespace OpenOrbitalOptimizer {
         log_(5, "Energies are equal to within %e: continuing from the new"
                 " entry, with orbital gradient %e instead of %e and"
                 " Fermi-level error %e instead of %e.\n",
-             (double) minimum_useful_descent_(), (double) orbital,
+             (double) energy_resolution_(), (double) orbital,
              (double) orbital_now, (double) occupation,
              (double) occupation_now);
       return better;
@@ -4344,7 +4371,7 @@ namespace OpenOrbitalOptimizer {
     ///     t_trial) and "non-monotonic" (slope < 0 still but the
     ///     energy has risen and fallen).
     ///     A trial whose energy equals the reference to within
-    ///     minimum_useful_descent_() is judged on the gradient, since
+    ///     energy_resolution_() is judged on the gradient, since
     ///     roundoff can exceed the energy difference. It is accepted if
     ///     the gradient is clearly smaller, the next t is where the
     ///     slope vanishes by linear interpolation, and the walk ends
@@ -4427,7 +4454,7 @@ namespace OpenOrbitalOptimizer {
           // for is not taken for noise. The step may then have reached a
           // maximum, where the gradient is small as well.
           const Tbase dE = E_t - ctx.E_ref;
-          const bool energies_equal = std::abs(dE) <= minimum_useful_descent_()
+          const bool energies_equal = std::abs(dE) <= energy_resolution_()
             && !(dE > 0 && dE < t * std::abs(slope_0));
           if(energies_equal && d_occ.size() == 0 && diis_error_norm()
              <= effective_convergence_threshold_() / Tbase(10))
@@ -8730,7 +8757,7 @@ namespace OpenOrbitalOptimizer {
         Tbase best_gradient = diis_error_norm();
         // Rejected trials and whole-number fillings are in the history
         // too, and one with a small gradient can lie far higher.
-        const Tbase highest = lowest_energy_ + minimum_useful_descent_();
+        const Tbase highest = lowest_energy_ + energy_resolution_();
         for(size_t ihist = 1; ihist < orbital_history_.size(); ihist++) {
           if(get_energy(ihist) > highest) continue;
           const Tbase gradient = diis_error_norm(ihist);
