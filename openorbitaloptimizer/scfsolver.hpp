@@ -4740,8 +4740,9 @@ namespace OpenOrbitalOptimizer {
 
     /// Conjugate-gradient step on the orbital rotations, in the
     /// memoryless quasi-Newton form of Shanno, Math. Oper. Res. 3, 244
-    /// (1978). It equals the Polak-Ribiere form for exact line searches,
-    /// but uses the curvature along the last step also when that did not
+    /// (1978). For exact line searches it equals the Hestenes-Stiefel
+    /// form, and with a fixed preconditioner also the Polak-Ribiere form.
+    /// It uses the curvature along the last step also when that did not
     /// end at the minimum, as here where the first descent is accepted.
     bool cg_step() {
       return quasi_newton_rotation_step_(/*memory=*/1, "CG");
