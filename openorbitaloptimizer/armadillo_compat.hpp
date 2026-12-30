@@ -14,7 +14,7 @@
 ///
 /// with all containers Armadillo-typed (arma::Mat, arma::Col, arma::uvec,
 /// etc.). Internally wraps the new Eigen-based
-/// OpenOrbitalOptimizer::SCFSolver<Tbase, IsComplex>, with Armadillo<->
+/// OpenOrbitalOptimizer::SCFSolver<Torb, Tbase>, with Armadillo<->
 /// Eigen conversion at the SCFSolver boundary. The conversions are
 /// memcpy-cost (column-major to column-major) and the Fock-builder
 /// callback is bridged transparently.

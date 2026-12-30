@@ -15,7 +15,7 @@ The library is templated on two types: `SCFSolver<Torb, Tbase>` where `Torb` is 
 - `openorbitaloptimizer/eigen_compat.hpp` — small inline helpers filling gaps in Eigen's API (`vectorise_real_imag`, `find_indices_where`, `sort_index_ascending`, `has_nan`/`has_inf`, `expm_antihermitian`, `sym_eig`, `spectral_norm_antihermitian`, `apply_expm_antihermitian_lowrank`).
 - `openorbitaloptimizer/polytope_qp.hpp` — the product-of-simplices QP (`HelperRoutines::solve_polytope_qp`) used by the ODA step and the relaxed occupation search. Depends on nothing but `types.hpp`, so it can be included and tested on its own.
 - `openorbitaloptimizer/simplex_weights.hpp` — the A/EDIIS weight minimisation (`HelperRoutines::aediis_weights`) over the probability simplex. Eliminates one weight and leaves the rest to `solve_polytope_qp`, once per weight, since the form can have several minima.
-- `openorbitaloptimizer/skeletons.hpp` — the occupations the ODA step searches over: `AufbauFilling` (closed orbitals plus open degenerate clusters), the extremal fillings of a cluster (`enumerate_cluster_vertices`, `vertex_skeletons`), and the single skeletons that stand in for them. Filling up to the Fermi level stays in the solver, which owns the thresholds and the log.
+- `openorbitaloptimizer/skeletons.hpp` — the occupations the ODA step searches over: `AufbauFilling` (closed orbitals plus open degenerate clusters) and the extremal fillings of a cluster (`enumerate_cluster_vertices`, `vertex_skeletons`), or the even filling if there are too many. Filling up to the Fermi level stays in the solver, which owns the thresholds and the log.
 - `openorbitaloptimizer/occupation_newton.hpp` — the linear algebra of the KKT occupation refinement: the Newton step to a common chemical potential within the occupation bounds (`bounded_occupation_step`), and the secant correction of its curvature (`symmetric_rank_one_update`).
 - `openorbitaloptimizer/quad_support.hpp` — opt-in `_Float128` glue: `numeric_limits`, math overloads and `Eigen::NumTraits`. Only include it if you want quad precision.
 - `openorbitaloptimizer/armadillo_compat.hpp` — opt-in compatibility shim exposing the pre-Eigen Armadillo-typed API, kept so downstream Armadillo-only codes (e.g. ERKALE) need not migrate. The core library does not depend on Armadillo.
@@ -57,9 +57,9 @@ cmake --build objdir
 ctest --output-on-failure --test-dir objdir
 ```
 
-A pre-existing `objdir/` is checked into the working tree and is the conventional build directory.
+`objdir/` is the conventional build directory; git ignores it.
 
-Test dependencies (only when `OpenOrbitalOptimizer_BUILD_TESTING=ON`, the default for top-level builds): Armadillo for the compatibility shim, and Libxc, IntegratorXX and nlohmann_json for the atomic driver only. The last three are found quietly: without them the driver and its four runs are skipped and the remaining 26 tests still configure, build and pass. CI installs them via conda-forge.
+Test dependencies (only when `OpenOrbitalOptimizer_BUILD_TESTING=ON`, the default for top-level builds): Armadillo for the compatibility shim, and Libxc, IntegratorXX and nlohmann_json for the atomic driver only. The last three are found quietly: without them the driver and its four runs are skipped and the remaining 27 tests still configure, build and pass. CI installs them via conda-forge.
 
 Tests are labelled by tier, so a subset can be run on its own:
 ```bash

@@ -14,7 +14,8 @@ Grassmann and Stiefel manifolds are possibly forthcoming. However,
 direct minimization can already be more readily undertaken with the
 second-order implementations in the
 [OpenTrustRegion](https://github.com/eriksen-lab/opentrustregion)
-library, which does require
+library, which does require second derivatives of the energy, as
+products of the Hessian with trial vectors.
 
 The library is open source, licensed under the permissive Mozilla
 Public License 2.0.
@@ -66,7 +67,8 @@ scfsolver.set("convergence_threshold", maximum_diis_error);
 // set convergence threshold for orbital gradient
 
 scfsolver.callback_function(callback_function);
-// set a custom callback function, used to customize the printout of the library
+// optional: receives a std::map of the iteration number, energy, orbital gradient, etc. at every step.
+// The printout is controlled with scfsolver.set("verbosity", 0) and redirected with scfsolver.logger(sink)
 
 scfsolver.initialize_with_fock(guess_fock_matrix);
 // initializes the orbitals and occupations by diagonalizing the given guess for the Fock matrix
@@ -86,7 +88,7 @@ The arguments to the constructor are as follows
 * `block_descriptions` is a `std::vector` of `std::string` that contains human-readable descriptions of the blocks.
 
 To use the library, you basically only need to write the Fock build function. For a non-trivial example, see the test code for [spin-restricted](https://github.com/susilehtola/OpenOrbitalOptimizer/blob/e4d54d016ded33fc2ff97e353fc9047d32f34316/tests/atomtest.cpp#L472) and [spin-unrestricted](https://github.com/susilehtola/OpenOrbitalOptimizer/blob/e4d54d016ded33fc2ff97e353fc9047d32f34316/tests/atomtest.cpp#L610) atoms using spherically symmetric orbitals and orbital occupations, as in [Phys. Rev. A 101, 012516 (2020)](https://doi.org/10.1103/PhysRevA.101.012516) and [J. Chem. Theory Comput. 19, 2502 (2023)](https://doi.org/10.1021/acs.jctc.3c00183).
-In these examples, the `s`, `p`, `d`, and `f` orbitals are all treated equivalently, and the SCF problem splits into coupled radial subproblems. Each `s`, `p`, `d`, and `f` orbital fits 2, 6, 10, and 14 (1, 3, 5, and 7) electrons in spin-unrestricted (spin-unrestricted) mode.
+In these examples, the `s`, `p`, `d`, and `f` orbitals are all treated equivalently, and the SCF problem splits into coupled radial subproblems. Each `s`, `p`, `d`, and `f` orbital fits 2, 6, 10, and 14 (1, 3, 5, and 7) electrons in spin-restricted (spin-unrestricted) mode.
 
 For another example, see [the implementation of the nuclear-electronic orbital method in the ERKALE code](https://github.com/susilehtola/erkale/blob/141d6ffe458534d5babbcecd1c2d72c4ca9f07d4/src/contrib/neo.cpp#L470), which was used in the article describing OpenOrbitalOptimizer.
 

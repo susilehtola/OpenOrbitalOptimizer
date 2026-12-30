@@ -198,10 +198,10 @@
       cleanup returns early instead of relaxing anyway. Measured on
       integer-occupied atoms (Ne, Ar, Kr, O at M = 3), this takes the
       cleanup from dozens of evaluations to zero.
-    - The cleanup runs on a converged exit and on a stalled one, and
-      not on the ``maximum_iterations`` exit. The useful distinction
-      is proximity to a fixed point, not convergence: a run cut off at
-      the iteration cap is nowhere near one, and the relaxation the
+    - The cleanup runs on a converged exit, also on the last allowed
+      iteration, and on a stalled one, but not when
+      ``maximum_iterations`` cuts off a run that has not converged.
+      Such a run is nowhere near a fixed point, and the relaxation the
       cleanup performs is only meaningful near one. ``--maxiter 1`` on
       iron costs one Fock build.
 * The Aufbau cleanup is adopted on the energy alone. A rise smaller
@@ -503,15 +503,6 @@
       on the wrong side of the chemical potential has a descent
       direction into the fractional region and joins the set; one on
       its own side is at a legitimate bound and is left alone.
-    - The curvature is a second difference of perturbatively relaxed
-      energies, which agree to nine decimals, so it is too noisy to
-      set a step length; a trust region bounds the step instead. It
-      doubles on success and quarters on failure. Tying it to the
-      length actually accepted, so that it contracts as the problem
-      does, measured worse on both counts -- the residual ended 6 to
-      50 times higher with *more* rejections -- because the rejections
-      are not about the length. A shorter step in a direction taken
-      from noisy curvature is still a poor step.
     - Costs nothing where there is nothing to settle: oxygen at M = 1
       and M = 3 and krypton are identical in energy and Fock count
       with the refinement on and off.
@@ -663,20 +654,6 @@
     - A step that converges the orbital gradient is accepted also if it
       makes the occupations slightly worse. Runs could stall there.
 * A run that stalls and is then converged by the Aufbau cleanup says so.
-* ``run()`` no longer announces a convergence the Aufbau cleanup has
-  spent. The cleanup is adopted on the energy and says nothing about
-  the commutator, so it can settle the occupations at the cost of the
-  gradient criterion that was met before it ran; the closing message
-  was printed regardless, and a spin-polarised iron atom would report
-  ``Converged to energy -1263.4350147951!`` and then be told by the
-  driver that the SCF had not converged. The message now reports which
-  of the two happened, and names the gradient it settled at against
-  the threshold it missed.
-    - Restoring the veto on the swap is the worse trade and was
-      measured as such -- it is what makes the spin-restricted atom
-      report occupations 0.13 outside the Fermi-level window as
-      converged. What the cleanup buys is worth keeping; the claim
-      about the gradient is what gives.
 
 #### Misc.
 -->
@@ -780,10 +757,7 @@
       The residuals differed by a factor of two and say plainly which
       one is converged.
     - The bounds are what the cases reach rather than round numbers.
-      M = 5 settles at a residual of 2e-7 to 8e-7 and is held to
-      1e-5; M = 0 stalls at 3e-6, an occupation there sitting against
-      a bound where the equality condition no longer applies, and is
-      held to 1e-4.
+      Both are held to 1e-5.
 * New ``"ARH"`` method token implementing the augmented Roothaan-Hall
   step of Høst, Olsen, Jansík, Thøgersen, Jørgensen and Helgaker,
   J. Chem. Phys. **128**, 124106 (2008),
@@ -803,9 +777,9 @@
       worst.
     - The curvature comes from the quasi-Newton condition
       ``H (D_i - D_0) = 2 (F_i - F_0)``, read off matrices the
-      history already holds: no additional Fock builds, and a
-      rejected trial step still leaves its pair behind as free
-      curvature. Exact for Hartree-Fock, where ``F`` is linear in
+      history already holds: no additional Fock builds, and
+      trials that an optimal-damping step rejected count as well.
+      Exact for Hartree-Fock, where ``F`` is linear in
       ``D``; approximate for Kohn-Sham, with the line search
       absorbing the difference.
     - The two pieces of the Hessian add rather than replace. The
@@ -854,16 +828,14 @@
       the diagonal once -- which is where the factor of 2 on the
       rotation coordinates comes from. The test verifies this to
       round-off.
-    - The step itself is still taken in the rotation coordinates
-      alone: the model is orthonormalised and the secant imposed in
-      the extended space, then restricted to the rotation rows of
-      ``Q`` and ``W``, leaving ``B`` -- built from the full inner
-      products, and so carrying what the occupation coordinates
-      contributed -- alone. Occupations remain ODA's to move.
     - What this recovers is large. On iron at M = 5 with
       ``"ODA + ARH"``, the calls that found no usable curvature at all
       fall from 29 to 7, and the typical subspace goes from two
       directions to the full nine the history holds.
+    - The step moves the occupations together with the rotations,
+      unless ``arh_joint_occupations`` is 0 or the occupations are
+      fixed. ``arh_occupation_trust_radius`` (default 1e-2) limits how
+      far. Larger changes remain ODA's to make.
     - The occupation and rotation coordinates are measured in one
       Euclidean metric when the directions are orthonormalised, so
       their relative scale decides which combinations of history
@@ -991,33 +963,6 @@
       if-else chains.
     - Setting a read-only diagnostic now reports it as read-only
       rather than as an unknown key.
-* ODA now tries a "collapsed" polytope first: when the full
-  skeleton enumeration would exceed ``n_particle_types``, each
-  particle's skeleton set is replaced by its arithmetic mean --
-  one smudged skeleton per particle, one lambda per particle.
-  ``npars`` drops from the pathological "high-symmetry guess"
-  case (e.g. 28 dimensions in the trace that motivated it) down
-  to a handful, cutting vertex evaluations by an order of
-  magnitude. If the collapsed pass fails to descend, the full
-  skeleton set retries transparently -- trust-region refits and
-  everything else apply only to the fallback path. Extra benefit:
-  the smudged density has support in every degenerate orbital, so
-  the SCF can't collapse onto a symmetry-broken saddle from the
-  first-iteration guess.
-* Convergence-time full-polytope check. When ``run()`` sees
-  ``converged() == true``, ODA is allowed, and the last ODA step
-  used the collapsed skeleton set, it invokes
-  ``optimal_damping_step(force_full=true)`` before breaking the
-  SCF loop. That confirms the converged iterate is stationary in
-  the full skeleton set and not just in the collapsed one;
-  sub-noise descents (below
-  ``0.1 * max(convergence_threshold, K * noise_floor)``, the same
-  tolerance the trust-region refit loop uses) are rejected so an
-  already-converged SCF doesn't churn at the arithmetic floor.
-  After a genuine descent the state machine picks the same
-  ``{OrbitalRotation, DIIS, ODA}`` preference the normal post-ODA
-  transition uses, so the next step relaxes at the new
-  occupations before revisiting DIIS.
 * The per-iteration orbital-occupations block in the verbose SCF
   trace now prints before the ``converged()`` check, so the
   occupations at the final iterate reach the log.
@@ -1437,11 +1382,8 @@
       triggers only on occupations negative enough to mean a
       genuinely corrupt density, and the thresholds still tighten
       automatically in ``__float128``.
-* ``initialize_with_orbitals`` now resets ``last_oda_via_collapsed_``
-  and ``last_polytope_dimension_`` along with the rest of the
-  per-run state. Left set from an earlier run on the same solver,
-  the former made the convergence-time full-polytope check fire on
-  a run that never took a collapsed ODA step.
+* ``initialize_with_orbitals`` now resets ``last_polytope_dimension``
+  along with the rest of the per-run state.
 * The degenerate-cluster walk had two implementations with opposite
   boundaries: the ODA skeleton enumeration included an orbital
   exactly one threshold away from the cluster start, the
