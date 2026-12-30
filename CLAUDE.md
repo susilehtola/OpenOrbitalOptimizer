@@ -93,7 +93,7 @@ Run the atom driver directly (useful when iterating on the solver):
   --xfunc GGA_X_PBE --cfunc GGA_C_PBE \
   --basis tests/cc-pvdz.json
 ```
-Other notable flags: `--Q` (charge), `--restricted` (-1=auto), `--Ngrid`, `--sto` (parse ADF STO basis instead of BSE JSON GTO), `--pbasis` (enables NEO mode), `--convthr`, `--lindepthresh`, `--verbosity`.
+Other notable flags: `--Q` (charge), `--M` (multiplicity; 0 runs the spin-restricted code), `--Ngrid`, `--sto` (parse ADF STO basis instead of BSE JSON GTO), `--pbasis` (enables NEO mode), `--convthr`, `--lindepthresh`, `--verbosity`.
 
 ## Conventions
 

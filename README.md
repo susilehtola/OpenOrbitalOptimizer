@@ -40,7 +40,7 @@ arbitrary number of particle types, and it can solve both real-valued
 and complex-valued self-consistent field equations. The library does
 not know anything about the problem it is solving; this is defined by
 the user. The library employs
-[Armadillo](https://arma.sourceforge.net/) for linear algebra in C++, and
+[Eigen](https://eigen.tuxfamily.org/) for linear algebra in C++, and
 is templated as
 ```
   template<typename Torb, typename Tbase> class SCFSolver;
@@ -48,8 +48,9 @@ is templated as
 `Torb` is the datatype for the orbitals, while `Tbase` is the datatype
 for the orbital energies and occupations.  The template arguments
 `<double, double>` request the library to be instantiated with
-`arma::Mat<double>` for the orbitals, and `arma::Col<double>` for the
-orbital energies. Since the Fock matrix is Hermitian, the orbital
+`Matrix<double>` for the orbitals, and `Vector<double>` for the
+orbital energies; these are column-major dense Eigen types defined in
+`openorbitaloptimizer/types.hpp`. Since the Fock matrix is Hermitian, the orbital
 energy datatype should always be real. Valid choices for the template
 types are therefore `<float, float>` or `<double, double>` for
 single-precision or double-precision orbitals, and
@@ -61,13 +62,13 @@ A minimal example of using the library is as follows:
 ```c++
 OpenOrbitalOptimizer::SCFSolver<double, double> scfsolver(number_of_blocks_per_particle_type, maximum_occupations, number_of_particles, fock_builder, block_descriptions);
 
-scfsolver.convergence_threshold(maximum_diis_error);
+scfsolver.set("convergence_threshold", maximum_diis_error);
 // set convergence threshold for orbital gradient
 
 scfsolver.callback_function(callback_function);
 // set a custom callback function, used to customize the printout of the library
 
-scfsolver.initialize_with_fock_matrix(guess_fock_matrix);
+scfsolver.initialize_with_fock(guess_fock_matrix);
 // initializes the orbitals and occupations by diagonalizing the given guess for the Fock matrix
 
 // scfsolver.initialize_with_orbitals(guess_orbitals, guess_orbital_occupations);
@@ -78,7 +79,7 @@ scfsolver.run();
 ```
 
 The arguments to the constructor are as follows
-* `number_of_blocks_per_particle_type` is an unsigned integer vector (`arma::uvec`) specifying the number of symmetry blocks for each particle. The number of elements specifies the number of particle types `Ntypes`, and the sum of the elements specifies the total number of symmetry blocks `Nblocks`.
+* `number_of_blocks_per_particle_type` is an integer vector (`IndexVector`) specifying the number of symmetry blocks for each particle. The number of elements specifies the number of particle types `Ntypes`, and the sum of the elements specifies the total number of symmetry blocks `Nblocks`.
 * `maximum_occupations` is a floating-point vector of the orbital energy datatype of length `Nblocks`. The elements specify the maximum occupation per orbital in each symmetry block.
 * `number_of_particles` is a floating-point vector of the orbital energy datatype of length `Ntypes`. The elements specify the number of particles of each type.
 * `fock_builder` is a function that takes in a `DensityMatrix`, which is an alias for `std::pair<Orbitals<Torb>,OrbitalOccupations<Tbase>>`: this is a pair of a vector of orbital coefficient matrices, and a vector of orbital occupation vectors. The function returns a `std::pair` of the total energy (`Tbase`) and a vector of Fock matrices for each block.
@@ -93,10 +94,12 @@ For another example, see [the implementation of the nuclear-electronic orbital m
 
 #### header-only library
 
-* [Armadillo](https://gitlab.com/conradsnicta/armadillo-code)
+* [Eigen](https://eigen.tuxfamily.org/)
+* [Armadillo](https://gitlab.com/conradsnicta/armadillo-code), only for the optional interface with Armadillo types in `openorbitaloptimizer/armadillo_compat.hpp`
 
 #### testing
 
+* [Armadillo](https://gitlab.com/conradsnicta/armadillo-code)
 * [Libxc](https://gitlab.com/libxc/libxc)
 * [IntegratorXX](https://github.com/wavefunction91/IntegratorXX)
 * [nlohmann-JSON](https://github.com/nlohmann/json)

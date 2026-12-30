@@ -5749,9 +5749,10 @@ namespace OpenOrbitalOptimizer {
     /// Unlike L-BFGS it carries no state between calls. The curvature
     /// is rebuilt from orbital_history_ every step, so an entry that
     /// another method contributed counts as much as one this step
-    /// made, a rejected trial still leaves its (D, F) pair behind as
-    /// free curvature, and there is nothing to invalidate when the
-    /// iterate is relocated by an ODA or extrapolation step.
+    /// made, and there is nothing to invalidate when the iterate is
+    /// relocated by an ODA or extrapolation step. Trials that an ODA
+    /// step rejected are in the history as well, but the line search of
+    /// the rotations does not store those that raise the energy.
     bool arh_step() {
       RotationStepContext ctx;
       if(!build_rotation_step_context_(ctx)) return false;

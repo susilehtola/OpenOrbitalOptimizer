@@ -6,6 +6,8 @@
 #### Breaking Changes
 * Building the library or its tests needs CMake 3.21. An installed copy
   can still be used from older versions.
+* ``SCFSolver`` can no longer be default-constructed. That gave a solver
+  without a Fock builder.
 
 #### New Features
 * ``optimal_damping_maximum_fillings`` sets how many ways of filling the
