@@ -1368,6 +1368,8 @@
   orbitals still differ in energy and the optimal-damping step can lower
   the energy. The orbital gradient could converge before the occupations
   did, most often with several rotation steps after each damping step.
+  A run whose gradient converges on the last allowed iteration now also
+  settles the occupations before it reports convergence.
 * The occupation refinement lengthens its steps while they are accepted,
   so it can divide a wide degenerate shell completely.
   `kkt_occupation_trust_radius` is now the initial limit on the step.
